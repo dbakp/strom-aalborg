@@ -10,6 +10,8 @@ import { CarView, cones } from './view.js';
 import { Streets, Solid } from './streets.js';
 import { Drive, STEP } from './roamsim.js';
 import { body, size, touch, knock, coast } from './crash.js';
+// cruising speed on a phone by kind of street, m/s: on an ordinary day, and with the police behind you
+const CALM = [27, 21, 16, 11, 9], HOT = [34, 28, 22, 15, 12];
 import { Hud } from './ui.js';
 import { Taxi } from './taxi.js';
 const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), cl = (v, a, b) => Math.max(a, Math.min(b, v)), $ = s => document.getElementById(s);
@@ -143,9 +145,10 @@ export class Roam {
     const u = this.u ??= { steer: 0, gas: 0, brake: 0, slide: false, boost: false, top: 38, auto: false }, c = this.car, inp = this.x.input, k = inp.k, touch = this.touch = inp.touch && !inp.pad0; u.steer = I.steer; if (this.foot && inp.go[0]) { inp.go[0] = false; this.out(false); } if (this.photo || this.foot) { u.gas = u.brake = u.steer = 0; u.slide = u.boost = false; u.brake = c.v > .3 ? 1 : 0; return u; }
     if (touch) {
       if (!this.cruise && inp.go[0]) { this.cruise = true; inp.go[0] = false; inp.t.clear(); this.look.t = 9; I.boost = I.drift = I.brake = false; } if (c.empty) inp.go[0] = false; if (!this.cruise) { u.steer = 0; }
-      u.slide = I.drift && Math.abs(I.steer) > .2 && c.v > 8; u.brake = (I.brake || (I.drift && !u.slide)) && c.v > .1 ? 1 : 0; if (this.cruise && u.brake && c.v < 1) { this.cruise = false; inp.t.clear(); } u.gas = this.cruise && !u.brake ? 1 : 0; if (!this.cruise) u.brake = c.v > 0 ? 1 : 0; u.boost = I.boost && this.cruise; { const r = this.ur, w = [27, 21, 16, 11, 9][r?.e ? r.e.k : 2] ?? 13; this.tp = ease(this.tp ?? w, w, 1.2, dt); } u.top = this.tp; u.auto = true; u.soft = false;
+      u.slide = I.drift && Math.abs(I.steer) > .2 && c.v > 8; u.brake = (I.brake || (I.drift && !u.slide)) && c.v > .1 ? 1 : 0; if (this.cruise && u.brake && c.v < 1) { this.cruise = false; inp.t.clear(); } u.gas = this.cruise && !u.brake ? 1 : 0; if (!this.cruise) u.brake = c.v > 0 ? 1 : 0; u.boost = I.boost && this.cruise; { const r = this.ur, w = (this.watch?.on ? HOT : CALM)[r?.e ? r.e.k : 2] ?? 13; this.tp = ease(this.tp ?? w, w, 1.2, dt); } u.top = this.tp; u.auto = true; u.soft = false;
       this.unjam(u, dt);
-    } else { const pad = I.pad; u.gas = k.KeyW || k.ArrowUp ? 1 : pad ? I.gas : 0; u.brake = k.KeyS || k.ArrowDown || (pad && I.brake) ? 1 : 0; u.slide = !!k.Space || (pad && I.drift); u.boost = !!(k.ShiftLeft || k.ShiftRight || (pad && I.boost)); if (u.boost) u.gas = 1; { const r = this.ur, w = pad ? c.p.top : [40, 32, 25, 18, 15][r?.e ? r.e.k : 2] ?? 20; this.tp = ease(this.tp ?? w, w, 1.2, dt); } u.top = this.tp; u.auto = false; u.soft = true; if (u.gas || u.brake) this.self = false; if (this.self) { u.gas = 1; u.auto = true; u.top = 14; this.unjam(u, dt); } }
+    } else { const pad = I.pad; u.gas = k.KeyW || k.ArrowUp ? 1 : pad ? I.gas : 0; u.brake = k.KeyS || k.ArrowDown || (pad && I.brake) ? 1 : 0; u.slide = !!k.Space || (pad && I.drift); u.boost = !!(k.ShiftLeft || k.ShiftRight || (pad && I.boost)); if (u.boost) u.gas = 1; { const r = this.ur, w = pad || this.watch?.on ? c.p.top : [40, 32, 25, 18, 15][r?.e ? r.e.k : 2] ?? 20; this.tp = ease(this.tp ?? w, w, 1.2, dt); } u.top = this.tp; u.auto = false; u.soft = true; if (u.gas || u.brake) this.self = false; if (this.self) { u.gas = 1; u.auto = true; u.top = 14; this.unjam(u, dt); } }
+    u.hot = !!this.watch?.on;
     if (u.auto && u.gas && !u.boost && !(this.back > 0) && Math.abs(u.steer) < .1) { const g = this.gap(this.self); if (g < 2.2 + c.v * c.v / 15) { u.gas = 0; if (c.v > .2) u.brake = cl((2.6 + c.v * c.v / 13 - g) / 4, .15, 1); this.jam = 0; } if (this.self) { const w = this.wt = c.v < .4 ? (this.wt || 0) + dt : 0; if (w > 16) { this.wt = 0; this.x.veil(() => { const a = c.a + (Math.random() < .5 ? 1.57 : -1.57); this.go(c.x + Math.sin(a) * 110, c.z - Math.cos(a) * 110); }); } } }
     return u;
   }

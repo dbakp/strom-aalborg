@@ -5,7 +5,7 @@ const cl = (v, a, b) => v < a ? a : v > b ? b : v, abs = Math.abs, sgn = Math.si
 export const STEP = 1 / 120;
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // free drive is not a race: the tyres give less sideways than on the track unless you slide on purpose, and a tap on a key at speed is a small correction
-export const ROAM = { grip: .68, rise: 8, riseA: 5.5, riseV: 22, hands: [.06, .3], scrub: 9.5, spin: [2.0, 1.5] };
+export const ROAM = { grip: .68, hot: .9, rise: 8, riseA: 5.5, riseV: 22, hands: [.06, .3], scrub: 9.5, spin: [2.0, 1.5] };
 export class Drive {
   constructor(p, streets, solid, ground, box) { this.p = p; this.S = streets; this.W = solid; this.G = ground; this.box = box; this.posts = new Map(); this.dyn = []; this.q = {}; this.g2 = [0, 0]; this.ev = () => { }; this.assist = 1; this.bod = null; this.me = body('car', p.hl, p.hw); this.c = { kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, hitT: 0, x: 0, y: 0, z: 0, a: 0, hd: 0, hr: 0, v: 0, st: 0, phi: 0, phv: 0, D: 0, dt: 0, k: 0, brake: 0, boost: 0, batt: 1, empty: false, spin: 0, roll: 0, pitch: 0, heave: 0, hv: 0, slip: 0, load: 0, surf: 0, s: 0, d: 0, sl: 0, off: 0, h: 0, vh: 0, human: true, i: 0, pl: 0, p, km: 0, free: 0, hw: p.hw, hl: p.hl, turnT: 0, green: 0 }; }
   // round things that stand still: trunks, posts, parked cars
@@ -24,7 +24,7 @@ export class Drive {
     c.brake = (u.brake && c.v > .1) || (!u.gas && !u.brake && c.v < .05 && c.v > -.05) ? 1 : 0; c.load += (((u.gas ? cl(ac / 12 + .25, .1, 1) : u.brake ? -1 : -.25)) - c.load) * Math.min(1, dt * 8);
     // slide: hold it and steer
     if (!c.D && u.slide && abs(u.steer) > .25 && c.v > 9) { c.D = sgn(u.steer); c.dt = 0; this.ev('drift'); } if (c.D) { c.dt += dt; if ((!u.slide && (abs(u.steer) < .2 || u.steer * c.D < 0)) || c.v < 6 || fly) c.D = 0; }
-    const v2 = Math.max(7, c.v * c.v), km = Math.min(1 / 5.0, G * (c.guard ? 1 : ROAM.grip) / v2); let kt = c.D ? c.D * Math.min(1 / 5.6, G * P.drift / v2) * cl(.62 + .5 * st * c.D, .1, 1.15) : st * km * (1 - .25 * cl(av / 60, 0, 1));
+    const v2 = Math.max(7, c.v * c.v), km = Math.min(1 / 5.0, G * (c.guard ? 1 : u.hot ? ROAM.hot : ROAM.grip) / v2); let kt = c.D ? c.D * Math.min(1 / 5.6, G * P.drift / v2) * cl(.62 + .5 * st * c.D, .1, 1.15) : st * km * (1 - .25 * cl(av / 60, 0, 1));
     // nobody turning the wheel: follow the street
     const hw = 1 - ss(ROAM.hands[0], ROAM.hands[1], abs(u.steer)); c.free = hw > 0 && !c.D ? c.free + dt : 0; c.help = 0; if (this.assist && c.free > .12 && c.v > 1.5 && !fly) { const hx = Math.sin(c.a), hz = -Math.cos(c.a), r = this.S.near(c.x, c.z, hx, hz, 15); if (r) { const al = r.hx * hx + r.hz * hz; if (al > .35 && abs(r.d) < r.e.w * .5 + 4) { let look = 6.5 + c.v * .5, o = this.S.ahead(r, look, this.q, this.lane ?? 1); const tn = r.hx * o.hx + r.hz * o.hz; if (tn < .86) { look = Math.max(5.2, look * (.42 + .4 * Math.max(0, tn))); o = this.S.ahead(r, look, this.q, this.lane ?? 1); } const e = wrapA(Math.atan2(o.x - c.x, -(o.z - c.z)) - c.a); if (abs(e) < 2.5) { const w = Math.min(1, (c.free - .12) * 2.2) * hw, kw = 2 * Math.sin(cl(e, -1.35, 1.35)) / look; kt += (cl(kw, -km, km) - kt) * w; c.help = w;
             // slow down by itself for the bend that is coming, and stop where the street ends
