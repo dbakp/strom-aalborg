@@ -133,13 +133,16 @@ export const bark=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughn
   else{float r=abs(pN(vec2(vUvM.x*17.+pN(vUvM*2.)*2.,vUvM.y*2.6))-.5)*2.;bc*=.55+.75*mix(.45,r,ba);bc=mix(bc,vec3(.075,.095,.04),smoothstep(.55,.8,pN(vUvM*vec2(2.,.7)+4.))*.45);gB=r*.02*ba;}
   diffuseColor.rgb*=bc;`).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=pBump(normal,-vViewPosition,gB);')});
 export const leaf=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.62,metalness:0,side:THREE.DoubleSide,alphaTest:.5,alphaToCoverage:true,envMapIntensity:.75}),'leaf',s=>{
-  s.vertexShader='uniform float uTimeP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+SWAY+'transformed+=normal*sin(uTimeP*4.6+position.x*3.1+position.y*2.3+ph*3.)*.022;');
+  s.vertexShader='uniform float uTimeP,uNightP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+SWAY+'transformed+=normal*sin(uTimeP*4.6+position.x*3.1+position.y*2.3+ph*3.)*.022;').replace('#include <color_vertex>',`#include <color_vertex>
+  #ifdef USE_INSTANCING
+  {vec2 tq=instanceMatrix[3].xz;float t1=fract(sin(dot(tq,vec2(12.9898,78.233)))*43758.5),t2=fract(t1*57.3);vColor.rgb*=mix(vec3(1.),mix(vec3(.70,.88,.84),vec3(1.14,1.04,.74),t1*t1)*(.96+.30*t2),1.-min(uNightP*1.6,1.));}
+  #endif`);
   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   {vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(.02,.34,abs(dot(fn,normalize(vViewPosition))));}`).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.specularColor*=.35;').replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   normal=normalize(vNormal);`).replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=mix(1.,.42,uNightP);').replace('#include <common>','#include <common>\nuniform float uNightP;').replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
   void RE_Direct_Leaf(const in IncidentLight dl,const in vec3 gp,const in vec3 gn,const in vec3 gv,const in vec3 gc,const in PhysicalMaterial m,inout ReflectedLight r){
     RE_Direct_Physical(dl,gp,gn,gv,gc,m,r);float nl=dot(gn,dl.direction),bk=pow(saturate(dot(-dl.direction,gv)),3.);
-    vec3 tr=m.diffuseColor*vec3(1.2,1.25,.5);r.directDiffuse+=dl.color*tr*RECIPROCAL_PI*(saturate(.35-nl*.65)*.40+bk*.75+.05);r.directSpecular*=.45;}
+    vec3 tr=m.diffuseColor*vec3(1.15,1.16,.55);r.directDiffuse+=dl.color*tr*RECIPROCAL_PI*(saturate(.35-nl*.65)*mix(.62,.40,uNightP)+bk*.95+.05);r.directSpecular*=.45;}
   #undef RE_Direct
   #define RE_Direct RE_Direct_Leaf`)});
 export const MATERIALS=[opaque,glass,bark,leaf,clear,distant];

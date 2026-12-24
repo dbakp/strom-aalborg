@@ -20,6 +20,12 @@ export function buildRoad(tr, T, r, land) {
     if(ad<hw){
       if(st>.5){ float tr=min(abs(ad-hw*.5)-1.5,0.); if(ad>hw*.5+1.6||ad<hw*.5-1.6) setts(q,xz); else slabs(q.yx,xz); float gut=bx(hw*.5+1.6,hw*.5+1.95,ad,ax)+bx(hw*.5-1.95,hw*.5-1.6,ad,ax); sCol*=1.-.45*min(gut,1.); low+=gut*.10; }
       else { asphalt(q,xz); float whl=exp(-pow((abs(ad-hw*.42)-.8)*2.2,2.)); sCol*=1.-.16*whl; sR-=.10*whl; // two worn wheel tracks per lane
+        
+#ifndef LOWQ
+        { float of=ad-hw*.42; sCol*=1.-.20*exp(-of*of*4.5)*(.5+.6*nf(vec2(s*.05,2.))); // oil down the middle of each lane
+          vec2 pc=vec2(floor(s/19.),floor(d/(hw*.5)+4.)); float h1=n1(pc+.7); if(h1<.30){ float h2=n1(pc+5.3),ps=s-pc.x*19.-1.-6.*h2,pd=fract(d/(hw*.5)+4.)*hw*.5; float e=max(max(-ps,ps-4.-9.*h2),max(.25-pd,pd-hw*.5+.2+h2)); float in_=smoothstep(as+ax,-as-ax,e); sCol*=mix(1.,h2<.6?.70:1.22,in_)*(1.-.45*smoothstep(.07+ax+as,.02,abs(e))); } } // squares cut out and filled again
+#endif
+
         float cr=smoothstep(.015,.0,abs(nf(vec2(s*.045,d*.35)+9.)-.5)*.35); sCol*=1.-.35*cr*step(.5,ns(vec2(s*.02,3.)));
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
         ${wide ? `float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42));` : `pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36);`}

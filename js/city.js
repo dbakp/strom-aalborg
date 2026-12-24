@@ -26,8 +26,8 @@ void wetten(vec2 xz,float low,vec3 V){ if(uWet<=.01){
 #ifdef DRYREF
  sRef=.11*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),7.);
 #endif
- return; } float p=nf(xz*.13+4.)+low; float pud=smoothstep(.60,.70,p)*step(.1,uWet), damp=uWet*(.62+.3*smoothstep(.3,.6,p)); pud*=smoothstep(.12,.3,uWet)*.35+.65*smoothstep(.12,.5,uWet)+.0;
-  float nv=max(dot(V,vec3(0.,1.,0.)),0.), f=.035+.965*pow(1.-nv,4.2); sCol*=mix(1.,.55,max(damp,pud)); sR=mix(sR,mix(.42,.09,pud),max(damp,pud)); sN.xy*=mix(1.,mix(.55,.05,pud),max(damp,pud)); sRef=clamp(f*mix(uWet>.5?damp*.62:0.,1.,pud)*1.15,0.,.92); }`;
+ return; } float p=nf(xz*.13+4.)+low; float pud=smoothstep(uWet<.5?.66:.60,uWet<.5?.80:.70,p)*step(.1,uWet), damp=uWet*(.62+.3*smoothstep(.3,.6,p)); pud*=smoothstep(.12,.3,uWet)*.35+.65*smoothstep(.12,.5,uWet)+.0;
+  float nv=max(dot(V,vec3(0.,1.,0.)),0.), f=.035+.965*pow(1.-nv,4.2); sCol*=mix(1.,uWet<.5?.74:.55,max(damp,pud)); sR=mix(sR,mix(.42,.09,pud),max(damp,pud)); sN.xy*=mix(1.,mix(.55,.05,pud),max(damp,pud)); sRef=clamp(f*mix(uWet>.5?damp*.62:0.,1.,pud)*1.15,0.,.92); }`;
 export function surface(params, o) {
   const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...params }); m.name = o.name; m.defines = { STANDARD: '', ...(surface.dry ? { DRYREF: '' } : {}), ...(o.reflects ? { REFLECTS: '' } : {}), ...(o.defines || {}) };
   m.onBeforeCompile = sh => {
@@ -43,16 +43,26 @@ export function surface(params, o) {
 }
 // ---------------------------------------------------------------- walls and roofs
 const FACADE = /* glsl */`
- float mt=floor(vMt.x+.5),seed=vMt.y,nfl=vMt.z,fl=floor(vMt.w+.5); vec3 wp=vFogW; sW=normalize(vWN); sT=abs(sW.y)>.995?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),sW)); sB=cross(sW,sT); vec3 base=vCol.rgb*vCol.rgb; base=mix(vec3(dot(base,vec3(.33,.5,.17))),base,mt<8.5?.56:.58)*1.10; float s1=n1(vec2(seed,1.7)),s2=n1(vec2(seed,5.3)),s3=n1(vec2(seed,9.1)),s4=n1(vec2(seed,12.9));
+ float mt=floor(vMt.x+.5),seed=vMt.y,nfl=vMt.z,fl=floor(vMt.w+.5); vec3 wp=vFogW; sW=normalize(vWN); sT=abs(sW.y)>.995?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),sW)); sB=cross(sW,sT); vec3 base=vCol.rgb*vCol.rgb; base=mix(vec3(dot(base,vec3(.33,.5,.17))),base,mix(mt<8.5?.72:.74,.57,uNight))*1.10; float s1=n1(vec2(seed,1.7)),s2=n1(vec2(seed,5.3)),s3=n1(vec2(seed,9.1)),s4=n1(vec2(seed,12.9));
  float al=dot(wp,sT),up=dot(wp,sB);
  if(mt>8.5){ // roofs
-   vec2 q=vec2(al,up); int l=mt<9.5?4:mt<10.5?3:10; vec4 t=tc(l,q); vec3 nn=tn(l,q); sN=vec3(nn.xy*(l==3?1.1:.6),1.); sCol=base*t.rgb*2.*(.82+.36*nf(q*.35+seed)); sR=t.a;
+   vec2 q=vec2(al,up); int l=mt<9.5?4:mt<10.5?3:10; vec4 t=tc(l,q); vec3 nn=tn(l,q); sN=vec3(nn.xy*(l==3?1.1:.6),1.); sCol=base*t.rgb*2.*(.82+.36*nf(q*.35+seed)); sR=t.a; 
+#ifndef LOWQ
+ if(uNight<.5){ float w=ns(vec2(q.x*.9,q.y*.16)+seed); sCol*=mix(vec3(.66,.70,.66),vec3(1.12,1.0,.88),smoothstep(.30,.62,w)); }
+#endif
+
    if(l==10){ sCol*=.8+.3*nf(wp.xz*.2); } else { float y=up*1.; vec2 c=vec2(al/3.6+s1,y/3.3+s2),i=floor(c),f=(fract(c)-.5)*vec2(3.6,3.3); if(n1(i+seed)<.16&&abs(sW.y)<.94){ float d=max(abs(f.x)-.42,abs(f.y)-.62),aa=fwidth(al)+fwidth(up); float fr=smoothstep(aa,-aa,d),gl=smoothstep(aa,-aa,d+.07); sCol=mix(sCol,vec3(.10),fr); sN=mix(sN,vec3(0.,0.,1.),fr); sR=mix(sR,.08,gl); sM=.35*gl; sCol=mix(sCol,vec3(.12),gl); sEm+=gl*uNight*step(.55,n1(i+seed+.7))*vec3(1.,.62,.30)*1.1; } }
  } else {
    float ub=vU.x,v=vU.y-2.,bw=max(vCol.a*255.*.02,.6),code=mod(floor(fl/32.),4.),fh=code<.5?3.2:code<1.5?2.9:4.2; float blank=mod(fl,2.),shop=mod(floor(fl/2.),2.);
    float aa=max(fwidth(v),fwidth(al))*.75+.002; vec2 q=vec2(al,wp.y); float fi=floor(v/fh); bool brick=mt<1.5; bool old=mt<2.5||mt>7.5;
    int l=brick?0:mt<2.5||mt>7.5?1:mt<3.5?2:mt<4.5?2:9; if(mt>4.5&&mt<5.5)l=0; vec4 t=tc(l,q); vec3 nn=tn(l,l==9?q.xy:q); float far=smoothstep(.02,.14,aa); sN=vec3(nn.xy*(l==0?.75:l==9?1.2:.35)*(1.-far),1.); vec3 tx=mix(t.rgb*2.,vec3(l==0?.90:.97),far*.9); sCol=base*tx; sR=t.a;
-   float grime=nf(vec2(al*.45,v*.12)+seed); sCol*=.86+.26*grime; 
+   float grime=nf(vec2(al*.45,v*.12)+seed); float day=1.-min(uNight*2.,1.); sCol*=(.86-.10*day+(.26+.18*day)*grime)*(1.+day*.10*vec3(s1-.5,.4*(s2-.5),.5-s1));
+#ifndef LOWQ
+ if(!brick)sCol*=1.-day*.22*smoothstep(.45,.8,ns(vec2(al*1.9+seed,v*.10)))*smoothstep(3.,0.,nfl*fh-v)*(1.-far);
+#endif
+ // each house its own tone, rain runs under the eaves
+   // day glass shows what stands opposite: sky above the roofs, sunlit walls below
+   vec3 gsky=vec3(0.); float gm=0.; if(day>0.&&aa<.9){ vec3 R=reflect(-V,sW); float lim=clamp((21.-wp.y)*.045,.10,.75)*(.70+.6*s2); gm=smoothstep(-.05,.05,R.y-lim); float op=max(dot(-sW,uSun),0.); vec3 wall=mix(uHorA*.16,vec3(.62,.40,.24)*op,op*.75); gsky=mix(wall,mix(uMidA,uHorB,.35)*1.05,gm)*day; float g4=1.-max(dot(V,sW),0.); g4*=g4; gsky*=.115+.85*g4*g4; }
    float dark=0.; // fine shade lines
    if(old&&s3>.52&&v<fh-.12&&blank<.5){ vec3 g=mix(vec3(.30,.29,.27),vec3(.13,.13,.14),step(.6,s4)); sCol=g*(.86+.2*grime)*mix(vec3(1.),tc(1,q).rgb*2.,.7); sN.xy*=.3; }
    if(old){ float band=bx(fh-.16,fh+.02,v,aa); sCol=mix(sCol,mix(sCol*1.25,vec3(.46,.43,.37),step(.5,s2)*.7),band*step(.35,s1)); dark+=.4*bx(fh-.24,fh-.16,v,aa)*step(.35,s1); float ev=nfl*fh+.62; float co=bx(ev-.34,ev+.1,v,aa); sCol=mix(sCol,mix(sCol*1.2,vec3(.52,.49,.43),step(.4,s4)*.6),co); dark+=.55*bx(ev-.52,ev-.34,v,aa); }
@@ -72,7 +82,7 @@ const FACADE = /* glsl */`
      // stone sill, arch of standing bricks, soot below
      if(old&&!sh&&cross_<2.5){ float sl=smoothstep(aa,-aa,max(x-hx-.09,abs(y+.045)-.05)); sCol=mix(sCol,vec3(.38,.36,.33),sl*.9); dark+=.45*smoothstep(aa,-aa,max(x-hx-.09,abs(y+.15)-.05)); if(brick){ float ar=smoothstep(aa,-aa,max(x-hx-.06,abs(y-wh-.12)-.12)); float stp=smoothstep(.06,.2,abs(fract(cx/.075)-.5)); sCol=mix(sCol,base*mix(.52,.80,mix(stp,.7,far)),ar); } dark+=.16*bx(-hx*.9,hx*.9,cx,.1)*smoothstep(-1.1,-.1,y)*step(y,-.1)*grime; }
      if(win>0.&&aa>.085){ // far off: a dark pane, or a lit one
-       float litp=sh?.72:mt>3.5&&mt<5.5?.44:.34; float on=step(1.-litp,n1(id*3.1+seed*1.3))*uNight; vec3 lc=mix(vec3(1.,.55,.22),vec3(1.,.80,.56),r2); if(sh)lc=mix(vec3(1.,.74,.44),vec3(.9,.92,1.),step(.7,s1)); float w=win*(cross_>2.5?.6:1.); vec3 pane=mix(vec3(.085,.09,.095),fc,cross_<.5?.10:.30); sCol=mix(sCol,pane,w*.92); sR=mix(sR,.22,w*.8); sM=.25*w; sEm+=on*lc*w*(sh?.62:.72); dark*=1.-w; }
+       float litp=sh?.72:mt>3.5&&mt<5.5?.44:.34; float on=step(1.-litp,n1(id*3.1+seed*1.3))*uNight; vec3 lc=mix(vec3(1.,.55,.22),vec3(1.,.80,.56),r2); if(sh)lc=mix(vec3(1.,.74,.44),vec3(.9,.92,1.),step(.7,s1)); float w=win*(cross_>2.5?.6:1.); vec3 pane=mix(vec3(.085,.09,.095),fc,cross_<.5?.10:.30); sCol=mix(sCol,pane,w*.92); sR=mix(sR,.22,w*.8); sM=.25*w; sEm+=on*lc*w*(sh?.62:.72)+gsky*w*(cross_<.5?.95:.72); sM*=1.-.6*day; dark*=1.-w; }
      else if(win>0.){
        vec3 vt=vec3(dot(V,sT),dot(V,sB),max(dot(V,sW),.08)); vec2 pr=clamp(vt.xy/vt.z,-3.,3.); float rec=.11; vec2 g=vec2(cx,y)-pr*rec*(1.-far); // set back into the wall
        float ex=max(abs(g.x)-hx,max(-g.y,g.y-wh)); float reveal=smoothstep(-aa,aa,ex); vec2 e=vec2(hx-abs(g.x),min(g.y,wh-g.y)); float fm=1.-smoothstep(fr-aa,fr+aa,min(e.x,e.y));
@@ -84,7 +94,7 @@ const FACADE = /* glsl */`
        vec3 inside=mix(room*.35,vec3(.55,.52,.47)*(.6+.4*clamp(g.y/wh,0.,1.)),cur*.8); vec3 door=mix(vec3(.10,.20,.17),vec3(.30,.09,.06),step(.5,s1));
        vec3 em=on*lc*(room*3.1*(1.-cur)+cur*.62*(.55+.6*clamp(g.y/wh,0.,1.)))*(sh?.85:1.25); float gl=1.-fm; if(cross_>2.5){ gl*=step(wh*.62,g.y); inside=mix(door,inside,gl); }
        vec3 wc=mix(inside*.55,fc*(cross_>2.5?1.:.9)*mix(.55,1.,shd),fm); if(cross_>2.5&&gl<.5)wc=mix(door*mix(.55,1.,shd),wc,fm); wc=mix(wc,sCol*.42,reveal);
-       float w=win; sCol=mix(sCol,wc,w); sN=mix(sN,vec3((n1(id+.5)-.5)*.035,(n1(id+.9)-.5)*.03,1.),w*(1.-reveal)); float gg=gl*w*(1.-reveal); sR=mix(sR,mix(.55,.05,gl),w*(1.-reveal)); sM=.42*gg*(1.-cur*.35); sCol=mix(sCol,sCol+vec3(.05,.06,.065),gg); sEm+=em*gg; dark*=1.-w;
+       float w=win; sCol=mix(sCol,wc,w); sN=mix(sN,vec3((n1(id+.5)-.5)*.035,(n1(id+.9)-.5)*.03,1.),w*(1.-reveal)); float gg=gl*w*(1.-reveal); sR=mix(sR,mix(.55,.05,gl),w*(1.-reveal)); sM=.42*gg*(1.-cur*.35); sCol=mix(sCol,sCol+vec3(.05,.06,.065),gg); sEm+=em*gg+gsky*gg*(1.-.4*cur)*(.45+1.1*n1(id+seed)); sM*=1.-.6*day*gg; dark*=1.-w;
      }
      if(sh){ float fa=bx(si+wh+.08,fh-.10,cy,aa); vec2 bi=vec2(floor(ub/2.),seed); float rw=floor(n1(bi)*12.); vec2 tu=vec2((fract(ub/2.)-.5)*2.*bw/4.4+.5,clamp(1.-(cy-si-wh-.08)/max(fh-.18-si-wh,.1),0.,1.)); float tx2=(tu.x>.01&&tu.x<.99&&n1(bi+3.)<.8&&bw>2.1&&far<.95)?texture2D(uSign,vec2(tu.x,(rw+tu.y)/12.)).r:0.; vec3 sg=mix(vec3(.05,.06,.07),mix(vec3(.25,.06,.05),vec3(.06,.16,.20),step(.5,s1)),step(.55,s4)); sg=mix(sg,s1<.5?vec3(.78,.75,.66):vec3(.80,.62,.28),tx2); sCol=mix(sCol,sg,fa*.95); sEm+=tx2*fa*uNight*(s2<.5?vec3(1.,.85,.62):vec3(.62,.88,1.))*1.5; sR=mix(sR,.4,fa); if(uNight>0.){ float up=smoothstep(.45,.0,fh-.1-cy)*fa; sEm+=up*vec3(1.,.72,.45)*.32*step(.3,s2); } }
      if(mt>2.5&&mt<3.5&&s1<.5&&nfl>3.5&&fi>.5){ float bal=bx(-.1,.85,cy,aa)*step(.5,fract(floor(ub)*.5+.25)); vec3 bc=mix(vec3(.30,.33,.34),vec3(.55,.54,.50),s2); sCol=mix(sCol,bc,bal*.85); dark+=.4*bx(.85,1.15,cy,aa)*step(.5,fract(floor(ub)*.5+.25)); sR=mix(sR,.35,bal); }
@@ -108,10 +118,16 @@ export class Land {
   h(x, z) { const g = this.g, u = Math.max(0, Math.min(g.w - 1.001, (x - g.x0) / g.s)), v = Math.max(0, Math.min(g.h - 1.001, (z - g.z0) / g.s)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = this.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; }
 }
 const GROUND_FN = /* glsl */`
-void asphalt(vec2 q,vec2 xz){ vec4 t=tc(5,q),t2=tc(5,q*.31+.7); vec3 n=tn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)); sCol=vec3(.132,.131,.133)*mix(t.rgb,t2.rgb,.35)*2.*(.80+.42*f)*mix(1.,.74,pt); sR=.88; sN=vec3(n.xy*.55,1.); }
-void slabs(vec2 q,vec2 xz){ vec4 t=tc(6,q); vec3 n=tn(6,q); sCol=vec3(.165,.161,.156)*t.rgb*2.*(.78+.4*nf(xz*.3)); sR=t.a; sN=vec3(n.xy*.5,1.); }
-void setts(vec2 q,vec2 xz){ vec4 t=tc(7,q); vec3 n=tn(7,q); sCol=vec3(.185,.182,.180)*t.rgb*2.*(.8+.35*nf(xz*.27)); sR=t.a; sN=vec3(n.xy*.8,1.); }
-void grass(vec2 q,vec2 xz){ vec4 t=tc(8,q),t2=tc(8,q*.23+.4); vec3 n=tn(8,q); float dry=nf(xz*.035+3.); sCol=mix(vec3(.072,.094,.040),vec3(.118,.108,.062),smoothstep(.48,.74,dry)*.7)*mix(t.rgb,t2.rgb,.45)*2.*(.66+.62*nf(xz*.13)); sR=.95; sN=vec3(n.xy*.5,1.); }`;
+void asphalt(vec2 q,vec2 xz){ vec4 t=tc(5,q),t2=tc(5,q*.31+.7); vec3 n=tn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)); sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(1.),min(uNight*1.6,1.))*mix(t.rgb,t2.rgb,.35)*2.*(.80+.42*f)*mix(1.,.74,pt); sR=mix(.80,.88,uNight); sN=vec3(n.xy*.55,1.); }
+void slabs(vec2 q,vec2 xz){ vec4 t=tc(6,q); vec3 n=tn(6,q); sCol=vec3(.165,.161,.156)*(1.14-.14*uNight)*t.rgb*2.*(.78+.4*nf(xz*.3)); sR=t.a; sN=vec3(n.xy*.5,1.); }
+void setts(vec2 q,vec2 xz){ vec4 t=tc(7,q); vec3 n=tn(7,q); sCol=vec3(.185,.182,.180)*mix(vec3(1.10,1.06,1.0),vec3(1.),uNight)*t.rgb*2.*(.8+.35*nf(xz*.27)); sR=t.a; sN=vec3(n.xy*.8,1.); }
+void grass(vec2 q,vec2 xz){ vec4 t=tc(8,q),t2=tc(8,q*.23+.4); vec3 n=tn(8,q); float dry=nf(xz*.035+3.); sCol=mix(vec3(.072,.094,.040),vec3(.118,.108,.062),smoothstep(.48,.74,dry)*.7)*mix(t.rgb,t2.rgb,.45)*2.*(.66+.62*nf(xz*.13)); if(uNight<.6){ vec3 v=normalize(cameraPosition-vFogW); float g=1.-max(v.y,0.),b=max(dot(-normalize(v.xz+1e-4),normalize(uSun.xz)),0.); 
+#ifdef LOWQ
+ float m=t2.g;
+#else
+ float m=ns(xz*.42+7.);
+#endif
+ sCol*=mix(vec3(.80,.92,.76),vec3(1.40,1.34,.98),m)*(1.+.30*g*g*g+.55*b*b*g); } sR=.95; sN=vec3(n.xy*.5,1.); }`;
 export function buildLand(J, T, land, scene, stride = 1) {
   const g = land.g, mask = { uMask: { value: null }, uMaskOn: { value: 0 } };
   const mat = surface({}, { name: 'ground', reflects: true, uniforms: { ...T, ...mask }, fp: 'uniform sampler2D uMask;uniform float uMaskOn;' + GROUND_FN, fs: /* glsl */`
@@ -122,6 +138,7 @@ export function buildLand(J, T, land, scene, stride = 1) {
     float patchy=nf(xz*.06+11.); float opn=in_?texture2D(uGB,u).g:1.; if(yd>.4+.3*(patchy-.5)||(opn>.90+.12*(patchy-.5)&&lw.x>13.)){ grass(q,xz); sCol*=vec3(.95,.95,1.); } else { vec4 t=tc(10,q); sCol=vec3(.185,.180,.172)*t.rgb*2.*(.7+.55*patchy); sR=.93; sN=vec3(tn(10,q).xy*.5,1.); if(patchy>.56){ asphalt(q,xz); sCol*=1.25; } }
     if(sd.g>-.1){ vec3 c0=sCol; grass(q,xz); float e=smoothstep(-aa*.5,aa*.5,sd.g+.25*(ns(xz*1.7)-.5)); sCol=mix(sCol,vec3(.115,.098,.070)*(.7+.6*ns(xz*3.)),.55*smoothstep(.9,.1,sd.g+.6*(ns(xz*.8)-.5))); sCol=mix(c0,sCol,e); }
     float cu=0.; if(sd.r>-3.2){ vec2 gd=vec2(dFdx(sd.r),dFdy(sd.r)); if(sd.r<0.){ if(sd.g<.6){ if(sd.r>-.75||sd.r<-2.75) setts(q,xz); else slabs(q,xz); } cu=bx(-.34,-.02,sd.r,aa*.5)*smoothstep(150.,60.,length(vFogW-cameraPosition)); } else { asphalt(q,xz); sCol*=1.-.35*bx(0.,.35,sd.r,.12); } sCol=mix(sCol,vec3(.34,.335,.32),cu*.85); sN=mix(sN,vec3(0.,0.,1.),cu); }
+    sCol*=1.-.50*(1.-uNight*.6)*smoothstep(-1.9,-.05,sd.b)*smoothstep(3.,0.,abs(sd.b)); // houses darken the ground at their feet
     wetten(xz,(sd.r>0.?.02+.10*smoothstep(1.6,.2,sd.r):-.05)-(sd.g>.2||yd>.5?.5:0.),V);
     if((sd.g>-.05&&sd.r<.0)||yd>.45) sRef=0.;` });
   mat.side = THREE.FrontSide; const grp = new THREE.Group(), CH = 33;
