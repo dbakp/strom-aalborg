@@ -47,7 +47,7 @@ void pose(inout vec3 p,inout vec3 n){ rd();
   float wc=1.;
   if(lb<.5)wc=aB.y;
   else if(lb<2.5){ vec4 q=lb<1.5?iL:iR; float x0=lb<1.5?-.092:.092; if(sl==4.&&aM.z==0.)rx(p,n,.015,-.13,max(0.,-(q.x-q.y+q.z))*.85*smoothstep(-.10,-.15,p.z)); rx(p,n,.085,0.,q.z*aB.w); rx(p,n,.495,0.,-q.y*aB.z); rx(p,n,.92,0.,q.x*aB.y); rz(p,n,x0,.92,q.w*aB.y); p.z+=x0*sin(iT.z); p.xy+=iT.yx; }
-  else if(lb<4.5){ vec4 q=lb<3.5?iA:iE; float s=lb<3.5?-1.:1.,sx=s*(.185-.026*fem+(g-1.)*.07),up=smoothstep(1.1,2.3,q.x)*aB.y; if(aM.z==${HAS.phone}.&&q.w>2.)ry(p,n,s*.197,-.02,1.4); if(aM.z==${HAS.phone}.)rx(p,n,.80,-.02,1.0*smoothstep(1.12,1.24,q.x)); q.x+=up*iO.z*sin(oz*(lb<3.5?1.:.93)); q.w+=up*iO.z*.8*sin(oz+1.2); rx(p,n,1.135,0.,q.w*aB.z); ry(p,n,sx+s*.02,0.,-s*q.z*aB.y); rx(p,n,1.43,0.,q.x*aB.y); rz(p,n,sx,1.43,s*q.y*aB.y); p.y+=.045*up; p.x-=s*.025*up; }
+  else if(lb<4.5){ vec4 q=lb<3.5?iA:iE; float s=lb<3.5?-1.:1.,sx=s*(.185-.026*fem+(g-1.)*.07),up=smoothstep(1.1,2.3,q.x)*aB.y; if(aM.z==${HAS.phone}.&&q.w>2.)ry(p,n,s*.197,-.02,1.4); if(aM.z==${HAS.shop}.)rx(p,n,.79,-.01,-(q.x+q.w)); if(aM.z==${HAS.phone}.)rx(p,n,.80,-.02,1.0*smoothstep(1.12,1.24,q.x)); q.x+=up*iO.z*sin(oz*(lb<3.5?1.:.93)); q.w+=up*iO.z*.8*sin(oz+1.2); rx(p,n,1.135,0.,q.w*aB.z); ry(p,n,sx+s*.02,0.,-s*q.z*aB.y); rx(p,n,1.43,0.,q.x*aB.y); rz(p,n,sx,1.43,s*q.y*aB.y); p.y+=.045*up; p.x-=s*.025*up; }
   else if(lb<5.5){ float f=mix(iL.x,iR.x,smoothstep(-.10,.10,p.x)),m=p.z<0.?max(iL.x,iR.x):min(iL.x,iR.x),e=mix(f,m,.55*smoothstep(0.,.07,abs(p.z))); if(iT.x>-.25)e=e/(1.+.9*abs(e))*.95; rx(p,n,.92,0.,e*aB.y); p.xy+=iT.yx; wc=-1.; }
   else { rx(p,n,1.52,-.005,iU.w*aB.z); ry(p,n,0.,-.005,iU.z*aB.z); }
   if((lb<.5||lb>2.5)&&wc>=0.){ ry(p,n,0.,0.,iU.x*wc); rx(p,n,1.0,0.,-iT.w*wc); rz(p,n,0.,.92,iU.y); ry(p,n,0.,0.,iT.z); p.xy+=iT.yx; }
@@ -137,7 +137,7 @@ vec3 dress(vec3 c){ float s=floor(vR.w+.5); vec3 r=vR.xyz; pAo=vA; float px=max(
   if(s==16.){ pEm=vec3(1.,.95,.85)*uNight*2.6; return c; } if(s==17.){ pEm=vec3(1.,.05,.03)*(uNight*2.2); return c; }
   if(s==18.){ float w=sin(r.y*210.)*sin((r.x+r.z)*190.+floor(r.y*67.)*3.1416); c*=.75+.35*w*det; pH=.002*w*det; return c; }
   return c; }
-`.replace('vec3 dress(', 'float aStrap(float x,vec3 r){return step(.080,x)*step(x,.122)*step(r.z,.04);}\nvec3 dress(');
+`.replace('vec3 dress(', 'float aStrap(float x,vec3 r){return step(.080,x)*step(x,.122)*step(r.z,.04+.10*step(1.36,r.y));}\nvec3 dress(');
 const BUMP = /* glsl */`
 #ifdef NEAR
 { vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition); vec2 dh=vec2(dFdx(pH),dFdy(pH)); vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1); vec3 gr=sign(dt)*(dh.x*r1+dh.y*r2); vec3 nn=normalize(max(abs(dt),1e-12)*normal-gr); normal=normalize(mix(normal,nn,.85)); }
@@ -147,7 +147,7 @@ function cloth(near, rider, low) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85 }); m.name = 'folk'; m.defines = { ...(m.defines || {}), LIVEAO: 'pAo' }; if (near) m.defines.NEAR = ''; if (rider) m.defines.RIDER = '';
   m.onBeforeCompile = s => { s.uniforms.uT2 = U.uTime;
     s.vertexShader = POSE + PAINT_V + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 pP=position,objectNormal=normal;pose(pP,objectNormal);paint();').replace('#include <begin_vertex>', 'vec3 transformed=pP;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', PAINT_F + 'void main() {').replace('#include <color_fragment>', 'diffuseColor.rgb=dress(vC)*mix(1.,pAo,.45);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pRo;').replace('#include <normal_fragment_maps>', BUMP).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pEm;'); };
+    s.fragmentShader = s.fragmentShader.replace('void main() {', PAINT_F + 'void main() {').replace('#include <color_fragment>', 'diffuseColor.rgb=dress(vC)*mix(1.,pAo,.45);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=pRo;').replace('#include <normal_fragment_maps>', BUMP).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=pEm;\nif(uNight>0.){ float lm=street(vFogW,vec3(0.,1.,0.)).x,rm=1.-abs(dot(normalize(vViewPosition),normal)); totalEmissiveRadiance+=diffuseColor.rgb*(uLamp*lm*(1.7+1.6*rm*rm)+vec3(.020,.024,.034)*(1.+3.*rm*rm))*uNight*pAo; }'); };
   const key = `folk${+!!near}${+!!rider}`; m.customProgramCacheKey = () => key; if (low) lite(m); return hook(m);
 }
 function shade(rider) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.defines = { ...(m.defines || {}), CAST: '' }; if (rider) m.defines.RIDER = ''; m.onBeforeCompile = s => { s.uniforms.uT2 = U.uTime; s.vertexShader = POSE + s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed=position,pN=normal;pose(transformed,pN);'); }; m.customProgramCacheKey = () => 'folkD' + +!!rider; return m; }
@@ -194,26 +194,28 @@ let shapes; const build = () => shapes ??= [0, 1, 2].map(d => person(d));
 // ---- everybody on foot in free roam ----
 export class Folk {
   constructor(scene, q, max = 90) {
-    const low = !!q.taps, G = build(); this.max = max; this.rn = q.nearR ? (q.taps < 5 ? 9 : 11) : 14; this.nn = q.nearR ? (q.taps < 5 ? 8 : 12) : 16; this.rm = q.cube === 0 ? 32 : 45; this.kn = 1;
+    const low = !!q.taps, G = build(); this.max = max; this.rn = q.nearR ? (q.taps < 5 ? 9 : 11) : 14; this.nn = q.nearR ? (q.taps < 5 ? 8 : 12) : 16; this.rm = q.cube === 0 ? 32 : 45; this.D = new Float32Array(max);
     this.g = [new Gang(G[0].geometry(), cloth(1, 0, low), this.nn, scene, 0), new Gang(G[1].geometry(), cloth(0, 0, low), max, scene, 1), new Gang(G[2].geometry(), cloth(0, 0, low), max, scene, 0)]; this.pets = friends(scene, low, 24); this.ct = new Patch(max + 40, scene);
     this.v = new Float32Array(max * F); this.V = Array.from({ length: max }, (_, i) => this.v.subarray(i * F, i * F + F)); this.J = Array.from({ length: max }, (_, i) => this.v.subarray(i * F + 8, i * F + 8 + N)); this.from = Array.from({ length: max }, () => new Float32Array(N)); this.w = Array.from({ length: max }, () => ({ seed: null, pose: '', since: 0, u: 0, x: 0, z: 0, V: 0, look: 0, blend: 1 }));
     this.m = [...this.g.map(g => g.m), this.pets.m, this.ct.m]; }
+  // the finest figure is for the nearest few only: how far out does it reach just now?
+  close(list, n, cams) { const D = this.D, R2 = this.rn ** 2; let c = 0; for (let i = 0; i < n; i++) { const o = list[i]; D[i] = o.on ? near2(o.x, o.z, cams) : 1e9; if (D[i] < R2) c++; } if (c <= this.nn) return R2; let lo = 0, hi = R2; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; c = 0; for (let i = 0; i < n; i++) if (D[i] <= m) c++; if (c > this.nn) hi = m; else lo = m; } return lo; }
   draw(list, cams, dt) {
-    const g = this.g, n = min(list.length, this.max); for (const q of g) q.begin(); this.pets.begin(); this.ct.begin(); let nn = 0; const rn = (this.rn * this.kn) ** 2, rm = this.rm ** 2;
+    const g = this.g, n = min(list.length, this.max); for (const q of g) q.begin(); this.pets.begin(); this.ct.begin(); const rn = this.close(list, n, cams), rm = this.rm ** 2;
     for (let i = 0; i < n; i++) { const o = list[i], w = this.w[i], v = this.V[i], p = this.J[i]; if (!o.on) { w.seed = null; continue; } let fresh = false;
       if (w.seed !== o.seed) { who(o.seed, v, w); w.seed = o.seed; w.pose = o.pose; w.since = 9; w.blend = 1; w.u = w.ph; w.x = o.x; w.z = o.z; w.V = o.v; w.look = 0; fresh = true; }
       // how far they really went since the last picture drives the stride
       const dx = o.x - w.x, dz = o.z - w.z, k = v[4], fwd = dx * sin(o.a) - dz * cos(o.a), st = hypot(dx, dz); w.x = o.x; w.z = o.z; const far = st > 2, sp = o.pose === 'sit' || o.pose === 'dodge' ? 0 : o.v; w.V += (sp / k - w.V) * (fresh ? 1 : min(1, dt * 7)); if (!far && w.V > .1) w.u = (w.u + max(0, fwd) / k / (stride(max(w.V, .15)) * w.pace)) % 1;
-      const d = near2(o.x, o.z, cams); if (d > 28900) continue;
+      const d = this.D[i]; if (d > 28900) continue;
       if (o.pose !== w.pose) { if (!(w.pose === 'walk' && o.pose === 'run' || w.pose === 'run' && o.pose === 'walk')) { this.from[i].set(p); w.blend = 0; } w.pose = o.pose; w.since = 0; } w.since += dt; const t = o.t ?? U.uTime.value, lift = act(p, o.pose, t, w.since, w.V, w.u, w);
       if (w.blend < 1) { w.blend = min(1, w.blend + dt / (o.pose === 'dodge' ? .10 : .32)); const e = sm(0, 1, w.blend), a = this.from[i]; for (let j = 0; j < N; j++) p[j] = a[j] + (p[j] - a[j]) * e; }
       // the head follows what they look at, the chest a little too
       const lk = clamp(o.look || 0, -1.35, 1.35); w.look += (lk - w.look) * (fresh ? 1 : min(1, dt * 6)); if (abs(w.look) > .01) { const f = o.pose === 'photo' || o.pose === 'phone' && !w.ear ? .3 : 1; p[22] = p[22] * (1 - min(1, abs(w.look) * 3)) + w.look * .72 * f; p[20] += w.look * .26 * f; }
-      v[0] = o.x; v[1] = o.y + lift * k; v[2] = o.z; v[3] = o.a; let mk = w.mask; if (o.pose === 'phone' || o.pose === 'photo') mk = mk & ~HAS.cup | HAS.phone; if (w.idle === 1 && w.V < .1 && w.blend >= 1 && (o.pose === 'stand' || o.pose === 'walk')) mk |= HAS.tuck; v[7] = mk;
-      if (d < rn && ++nn && g[0].put(v)) g[1].put(v, 1); else g[d < rm ? 1 : 2].put(v);
+      v[0] = o.x; v[1] = o.y + lift * k; v[2] = o.z; v[3] = o.a; let mk = w.mask; if (o.pose === 'phone' || o.pose === 'photo') mk = mk & ~(HAS.cup | (o.pose === 'photo' ? HAS.shop : 0)) | HAS.phone; else if (o.pose === 'wave') mk &= ~HAS.cup; if (w.idle === 1 && w.V < .1 && w.blend >= 1 && (o.pose === 'stand' || o.pose === 'walk')) mk |= HAS.tuck; v[7] = mk;
+      if ((this.force ? !o.lod : d <= rn) && g[0].put(v)) g[1].put(v, 1); else g[(this.force ? o.lod === 1 : d < rm) ? 1 : 2].put(v);
       if (d < 3600) { const s = o.pose === 'sit' ? .30 : .27, e = max(0, 1 - lift * 2.2); this.ct.put(o.x, o.y, o.z, o.a, s * k + .07, (s + (w.V > .3 ? .10 : 0)) * k + .07, .62 * e, 0); }
       if (d < 4900 && (w.pram || w.dog) && o.pose !== 'sit' && o.pose !== 'dodge') this.pets.put(o, w, k, this.ct);
-    } this.kn = nn > this.nn ? max(.5, this.kn * .96) : min(1, this.kn * 1.01); for (const q of g) q.end(); this.pets.end(); this.ct.end(); }
+    } for (const q of g) q.end(); this.pets.end(); this.ct.end(); }
 }
 // ---- the crowd at a race: they stay where they are, so everything is worked out once and the shader makes them jump and shout ----
 export function spectators(scene, q, max = 260) {
@@ -234,6 +236,6 @@ export class Riders {
       for (let k = 0; k < 2; k++) { const e = k ? 1 : -1, c = w.crank, py = .285 - e * .17 * cos(c), pz = .05 + e * .17 * sin(c); leg(p, k * 4, hip, (.27 - pz) / s - .115, (py + .02) / s + .085 + .03, e * .020 / s, -.28 + .16 * sin(c + (k ? 0 : PI))); }
       put4(p, 8, w.arm[0]); put4(p, 12, w.arm[1]); const sw = sin(w.crank); p[16] = up; p[17] = .008 * sw; p[18] = 0; p[19] = w.lean; p[20] = 0; p[21] = .02 * sw; p[22] = .22 * sin(t * .4 + w.ph * 30) + w.st; p[23] = w.lean * .5; if (o.v < .3) { leg(p, 0, hip, .02, .085 / s, -.16, 0); }
       v[0] = o.x; v[1] = o.y; v[2] = o.z; v[3] = o.a; v[40] = o.spin ?? 0; v[41] = w.crank; v[42] = (o.lean || 0) - (o.v < .3 ? .07 : 0); v[43] = w.st; b.put(v, d < this.rn ** 2 && a.put(v));
-      const S1 = sin(o.a), C1 = cos(o.a); if (d < 3600) this.ct.put(o.x + S1 * .05, o.y, o.z - C1 * .05, o.a, w.cargo ? .5 : .26, w.cargo ? 1.35 : 1.0, .60, 0); if (U.uNight.value > .1) { const f = w.cargo ? 1.42 : .70, y = w.cargo ? .62 : .80, face = c => 1; this.ct.put(o.x + S1 * f, o.y + y, o.z - C1 * f, 0, 0, 0, 1, 1); this.ct.put(o.x - S1 * .80, o.y + .62, o.z + C1 * .80, 0, 0, 0, .9, 2); }
+      const S1 = sin(o.a), C1 = cos(o.a); if (d < 3600) this.ct.put(o.x + S1 * .05, o.y, o.z - C1 * .05, o.a, w.cargo ? .5 : .26, w.cargo ? 1.35 : 1.0, .60, 0); if (U.uNight.value > .1) { const f = w.cargo ? 1.42 : .555, y = w.cargo ? .62 : .80; this.ct.put(o.x + S1 * f, o.y + y, o.z - C1 * f, 0, 0, 0, 1, 1); this.ct.put(o.x - S1 * .80, o.y + .62, o.z + C1 * .80, 0, 0, 0, .9, 2); }
     } a.end(); b.end(); this.ct.end(); }
 }
