@@ -135,7 +135,7 @@ const SOLID = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-
  else if(kd<14.5){ vec2 p=dU; float x=smoothstep(.0,.004+fwidth(p.x),.0541-abs(p.x-.378)), y=smoothstep(.0,.004+fwidth(p.y),.0714-abs(p.y-.5)); sCol=mix(vec3(.56,.012,.03),vec3(.74,.73,.70),max(x,y))*(.8+.3*g); sR=.9; sCol*=1.+max(-dot(W,uSun),0.)*.6; }
  else { sR=.7; sCol*=.8+.3*g; }
  sN=normalize(sN+T*bp.x+H*bp.y); sCol*=mix(.62,1.,smoothstep(-1.,-.1,W.y)); if(kd<13.5&&uWet>.5&&W.y>.6){ sCol*=.62; sR=min(sR,.32); } diffuseColor.rgb=sCol; }`;
-const AIR = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-kd*8.+.5), nt=clamp(uNight*1.6,0.,1.); vec3 W=normalize(dW)*(gl_FrontFacing?1.:-1.), V=normalize(cameraPosition-vFogW), c=dC.rgb*dC.rgb; float f=pow(1.-clamp(abs(dot(W,V)),0.,1.),4.); sN=W; sCol=vec3(0.); sEm=vec3(0.); sR=.06; sM=0.; aLit=1.; aA=0.; aAdd=vec3(0.);
+const AIR = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-kd*8.+.5), nt=clamp(uNight*1.6,0.,1.); vec3 W=normalize(dW)*(gl_FrontFacing?1.:-1.), V=normalize(cameraPosition-vFogW), c=dC.rgb*dC.rgb; float f=pow(abs(1.-clamp(abs(dot(W,V)),0.,1.)),4.); sN=W; sCol=vec3(0.); sEm=vec3(0.); sR=.06; sM=0.; aLit=1.; aA=0.; aAdd=vec3(0.);
  if(kd<.5){ aA=.10+.55*f; }
  else if(kd<1.5){ sCol=c; aA=.42+.4*f; }
  else if(kd<2.5){ vec2 p=dU*2.-1.; float r=dot(p,p); float s=max(1.-r,0.); aLit=0.; aAdd=c*s*s*(.35+.65*exp(-r*4.))*nt*(.10+lv*.14); }

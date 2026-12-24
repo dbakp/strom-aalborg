@@ -23,10 +23,10 @@ export function buildRoad(tr, T, r, land, main, roam) {
     ${GROUND}
     float d=vR.x,s=vR.y,hw=vR.z,ad=abs(d),st=step(.5,vR.w)*step(vR.w,1.5),gv=step(1.5,vR.w); float ax=fwidth(d)*.6+.004, as=fwidth(s)*.6+.004; float low=0.;
     if(gv>.5&&ad<hw+.5){ // packed gravel, two ruts, grass creeping in from the edges
-      float g1=nf(q*3.1),g2=ns(q*26.),rut=exp(-pow((ad-hw*.36)*1.5,2.)); sCol=mix(vec3(.20,.165,.12),vec3(.36,.31,.24),g1*.6+g2*.4)*(1.-.22*rut); sR=.95; sN.xy=vec2(ns(q*21.)-.5,ns(q*21.+7.)-.5)*.5; float gr=smoothstep(hw-1.3,hw+.1,ad+(g1-.5)*1.6); sCol=mix(sCol,vec3(.075,.125,.03)*(.7+.6*g2),gr); low+=.05*rut-.04; }
+      float g1=nf(q*3.1),g2=ns(q*26.),rut=exp(-pow(abs((ad-hw*.36)*1.5),2.)); sCol=mix(vec3(.20,.165,.12),vec3(.36,.31,.24),g1*.6+g2*.4)*(1.-.22*rut); sR=.95; sN.xy=vec2(ns(q*21.)-.5,ns(q*21.+7.)-.5)*.5; float gr=smoothstep(hw-1.3,hw+.1,ad+(g1-.5)*1.6); sCol=mix(sCol,vec3(.075,.125,.03)*(.7+.6*g2),gr); low+=.05*rut-.04; }
     else if(ad<hw){
       if(st>.5){ float tr=min(abs(ad-hw*.5)-1.5,0.); if(ad>hw*.5+1.6||ad<hw*.5-1.6) setts(q,xz); else slabs(q.yx,xz); float gut=bx(hw*.5+1.6,hw*.5+1.95,ad,ax)+bx(hw*.5-1.95,hw*.5-1.6,ad,ax); sCol*=1.-.45*min(gut,1.); low+=gut*.10; }
-      else { asphalt(q,xz); float whl=exp(-pow((abs(ad-hw*.42)-.8)*2.2,2.)); sCol*=1.-.16*whl; sR-=.10*whl; // two worn wheel tracks per lane
+      else { asphalt(q,xz); float whl=exp(-pow(abs((abs(ad-hw*.42)-.8)*2.2),2.)); sCol*=1.-.16*whl; sR-=.10*whl; // two worn wheel tracks per lane
         
 #ifndef LOWQ
         { float of=ad-hw*.42; sCol*=1.-.20*exp(-of*of*4.5)*(.5+.6*nf(vec2(s*.05,2.))); // oil down the middle of each lane
@@ -41,7 +41,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
       // chequered start and finish, grid boxes
       float ss=s; if(uStart.z>.5&&ss>uStart.w*.5) ss-=uStart.w; float a0=ss-uStart.x; float l1=uStart.z>.5?a0:ss-uStart.y; if(abs(l1)<.9){ vec2 c=floor(vec2(d/.6,(l1+.9)/.6)); float ck=mix(mod(c.x+c.y,2.),.5,smoothstep(.35,1.1,(ax+as)*2.)); sCol=mix(vec3(.025),vec3(.62),ck)*(.8+.3*nf(q*2.)); sR=.6; }
       float gb=-a0-4.; if(gb>0.&&gb<46.){ float row=floor(gb/7.5),f=gb-row*7.5; float side=mod(row,2.)<.5?-1.:1.; float dx=abs(d-side*hw*.42); float bxm=smoothstep(.06+ax,.06-ax,abs(dx-1.25))*step(f,2.6)+step(dx,1.25)*smoothstep(.09+as,.09-as,abs(f-.1)); if(row<6.) sCol=mix(sCol,vec3(.55),clamp(bxm,0.,1.)*.85); }
-      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow((abs(ad-hw*.42)-.8)*2.,2.))-.03;
+      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow(abs((abs(ad-hw*.42)-.8)*2.),2.))-.03;
     } else {
       if(sd.r>.4&&ad>hw+.4){ asphalt(q,xz); } else if(sd.g>.1||(yd>.5&&sd.r<-3.4)){ grass(q,xz); low-=.6; } else if(ad<hw+.95){ setts(q,xz); } else if(ad>hw+3.2) setts(q,xz); else slabs(q,xz);
       float cu=smoothstep(hw+.30+ax,hw+.30-ax,ad); vec3 ks=vec3(.34,.335,.325)*tc(2,vec2(d,s)*.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;

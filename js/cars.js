@@ -1198,7 +1198,7 @@ if (vPt > .5) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float u
   reflectedLight.directDiffuse *= mix(1., .74, smoothstep(.35, .85, dot(diffuseColor.rgb, vec3(.333))));
   { float dy = vFl.y - uTailY, rz = smoothstep(-.42, -.02, vFl.z - uBody.y); reflectedLight.indirectDiffuse += (diffuseColor.rgb + .02) * vec3(1., .035, .015) * exp(-dy * dy * 60.) * rz * uNight * uE[3].x * .030; }
   #ifdef USE_CLEARCOAT
-  { vec3 r = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix); float fr = material.clearcoat * (.062 + .34 * pow(1. - saturate(dot(geometryClearcoatNormal, geometryViewDir)), 4.)); float along = abs(dot(r.xz, uAx)), y = r.y;
+  { vec3 r = inverseTransformDirection(reflect(-geometryViewDir, geometryClearcoatNormal), viewMatrix); float fr = material.clearcoat * (.062 + .34 * pow(abs(1. - saturate(dot(geometryClearcoatNormal, geometryViewDir))), 4.)); float along = abs(dot(r.xz, uAx)), y = r.y;
     float fw = 1.5 * fwidth(y); float card = smoothstep(.015 - fw, .11 + fw, y) * exp(-max(y - .11, 0.) * 9.) * smoothstep(.985, .60, along); float strip = smoothstep(.030, .012, abs(y - .62)) * smoothstep(.75, .5, along);
     clearcoatSpecularIndirect *= 1. + .20 * nk; clearcoatSpecularIndirect += vec3(1., .985, .96) * (card * 5.2 + strip * 4.) * uShow * fr * mix(.4, 1., vM.w); }
   #endif
