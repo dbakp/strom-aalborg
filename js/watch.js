@@ -1,0 +1,58 @@
+// The Watch in free drive: two guards who come after you when you have asked for it, and who can be lost.
+import { CarView } from './view.js';
+import { Drive } from './roamsim.js';
+import { Car } from './sim.js';
+const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wr = a => Math.atan2(Math.sin(a), Math.cos(a)), PI = Math.PI;
+export const LOSE = 6, LONG = 100;
+export class Watch {
+  constructor(R) {
+    this.R = R; this.on = false; this.t = 0; this.heat = 0; this.rest = 0; this.bad = 0; const x = R.x, g = x.guard(); this.U = [0, 1].map(i => {
+      const D = new Drive({ ...new Car(0, g.id, {}).p }, R.S, R.W, R.ground, R.S.J.box); D.posts = R.D.posts; D.assist = 0; D.c.i = i; D.c.guard = true; D.ev = () => { }; const v = new CarView(x.cars, g.id, g.color, 1, x.g.scene, false, 11 + i, g.tune); v.m.root.visible = false; D.c.len = v.dims.l / 2; D.c.name = 'Unit ' + (i + 1); return { D, c: D.c, v, on: false, u: { steer: 0, gas: 0, brake: 0, slide: false, boost: false, top: 40, auto: false }, st: 0, bk: 0, r: null, rt: 0, wait: 0, sees: false, pan: 0 };
+    });
+  }
+  dispose() { this.clear(); for (const u of this.U) u.v.dispose(this.R.x.g.scene); }
+  clear() { if (this.on) { this.on = false; this.R.task('', 0, 'w'); } this.show(false); for (const u of this.U) { u.on = false; u.v.m.root.visible = false; } }
+  show(on) { const e = document.getElementById('rheat'); if (e && e.hidden === on) e.hidden = !on; }
+  // reasons to call them: a speed camera at over 130, or three hard knocks at other people's cars in half a minute
+  speed(v) { if (v >= 130) this.start('That was over 130. The Watch is coming'); }
+  hit(v) { if (this.on || v < 4) return; this.bad = Math.min(3, this.bad + 1); if (this.bad >= 2.4) { this.bad = 0; this.start('Too many dents. The Watch is coming'); } }
+  start(why) {
+    const R = this.R; if (this.on || this.rest > 0 || R.foot || R.photo) return false; this.on = true; this.soft = R.x.easy() ? .65 : 1; this.t = 0; this.heat = 0; this.gone = 0; this.lv = 0; this.sir = .6; this.U[0].wait = 1.2; this.U[1].wait = 9; this.met = false; for (const u of this.U) u.back = 0; R.say(why, 3.2); R.x.sfx('siren'); return true;
+  }
+  // somewhere behind you or in a side street, out of the picture
+  enter(u) {
+    const R = this.R, c = R.car, S = R.S; for (let k = 0; k < 26; k++) { const a = c.a + PI + (Math.random() - .5) * (k < 14 ? 1.5 : 4), d = 62 + Math.random() * 60, x = c.x + Math.sin(a) * d, z = c.z - Math.cos(a) * d, r = S.near(x, z, c.x - x, c.z - z, 26, this.r0 ??= { ...S.r }); if (!r || r.e.k > 2) continue; const p = R.fit(r); if (!p) continue; const dx = p.x - c.x, dz = p.z - c.z, al = dx * Math.sin(c.a) - dz * Math.cos(c.a), l = Math.hypot(dx, dz); if (l < 48 || al > 20 && this.free(p.x, p.z, c.x, c.z)) continue; u.D.put(p.x, p.z, p.a); u.c.v = Math.min(24, 8 + c.v * .6); u.c.batt = 1; u.on = true; u.st = u.bk = 0; u.r = null; u.rt = 0; u.v.m.root.visible = true; return true; } return false;
+  }
+  free(x, z, X, Z) { const l = Math.hypot(X - x, Z - z), W = this.R.W; for (let d = 2; d < l - 1;) { const w = W.at(x + (X - x) * d / l, z + (Z - z) * d / l); if (w < .3) return false; d += Math.max(1.4, w * .8); } return true; }
+  step(dt) {
+    const R = this.R, c = R.car, f = R.foot, T = R.town; this.bad = Math.max(0, this.bad - dt / 14); this.rest = Math.max(0, this.rest - dt); if (!this.on) return; if (R.photo) return; this.t += dt; const px = f ? f.x : c.x, pz = f ? f.z : c.z, pv = f ? 0 : Math.abs(c.v); let near = 999, sees = false;
+    for (const u of this.U) {
+      if (!u.on) { if ((u.wait -= dt) < 0) u.wait = this.enter(u) ? 0 : .7; continue; } const o = u.c, dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); u.d = d; near = Math.min(near, d); if (((R.tick + o.i * 5) % 9) === 0) u.sees = d < 130 && this.free(o.x, o.z, px, pz); if (u.sees) sees = true; this.drive(u, dt, px, pz, pv, d, dx, dz);
+      // whoever is left far behind gives up and comes back from another street, as long as somebody still sees you
+      if (this.t < LONG && (d > 210 && this.U.some(q => q !== u && q.on && q.sees) || d > 130 && !u.sees && !this.met)) { if (this.met) u.back++; u.on = false; u.v.m.root.visible = false; u.wait = 1.5; }
+    }
+    this.near = near; if (near < 42 && sees) this.met = true; const up = this.U.some(u => u.on); if (!up && !this.met && this.t < 14) { R.task('The Watch is coming', 2, 'w'); return; }
+    // boxed in: close to you while you stand still or crawl
+    this.heat = cl(this.heat + (near < 8.5 ? dt * (pv < 5 ? .25 : pv < 12 ? .06 : .015) * this.soft : -dt * (near > 22 ? .22 : .09)), 0, 1); const lv = this.heat > .75 ? 2 : this.heat > .4 ? 1 : 0; if (lv > this.lv) { R.say(lv > 1 ? 'They have you' : 'Watch your back', 1.2); } this.lv = lv; this.show(true); const b = document.getElementById('rheat'); b.firstChild.style.transform = `scaleX(${this.heat.toFixed(3)})`; b.classList.toggle('hot', this.heat > .6);
+    this.gone = up && !this.met && this.t < 35 ? 0 : !sees && near > 38 || near > 165 ? this.gone + dt : Math.max(0, this.gone - dt * 3); const left = Math.ceil(LOSE - this.gone); R.task(this.gone > .4 ? `Out of sight. ${left}` : `Lose them, ${near < 99 ? Math.round(near) + ' m' : '100+ m'}`, this.gone > .4 ? 3 : lv ? 2 : 1, 'w');
+    if ((this.sir -= dt) < 0) { this.sir = 2.0; if (near < 140) { const u = this.U.reduce((a, q) => q.on && (!a || q.d < a.d) ? q : a, null); if (u) { const X = u.c.x - px, Z = u.c.z - pz; R.x.sfx('siren', { vol: cl(1.1 / (1 + near * .045), .06, .8), pan: cl((X * Math.cos(R.va) + Z * Math.sin(R.va)) / (near + 4), -1, 1) }); } } }
+    if (R.taxi?.ride?.kind === 'thrill') R.taxi.joy(5 * dt);
+    if (this.heat >= 1) this.end(false); else if (this.gone >= LOSE && this.t > 8 || this.t > LONG + 30) this.end(true);
+  }
+  drive(u, dt, px, pz, pv, d, dx, dz) {
+    const R = this.R, D = u.D, o = u.c, I = u.u, c = R.car; let X, Z, bend = 0; if (u.sees || d < 14) { const l = Math.min(1.1, d / (o.v + 14)); X = px + Math.sin(c.a) * c.v * l; Z = pz - Math.cos(c.a) * c.v * l; if (d < 26 && pv > 8 && !R.foot) { const s = o.i ? 1 : -1, w = 1.7; X += Math.cos(c.a) * w * s; Z += Math.sin(c.a) * w * s; } u.r = null; u.rt = 0; } else {
+      if ((u.rt -= dt) < 0) { u.rt = .8 + o.i * .13; const p = R.taxi.path(o.x, o.z, px, pz, Math.sin(o.a), -Math.cos(o.a)); u.r = p ? p.p : null; } const P = u.r; if (P) { let bi = 0, bd = 1e9; for (let i = 0; i < P.length; i += 2) { const e = (P[i] - o.x) ** 2 + (P[i + 1] - o.z) ** 2; if (e < bd) { bd = e; bi = i; } } const at = L => { let j = bi, a = 0; while (j > 0 && a < L) { a += Math.hypot(P[j - 2] - P[j], P[j - 1] - P[j + 1]); j -= 2; } return j; }; const j = at(6 + o.v * .5), q = at(12 + o.v * 1.5); X = P[j]; Z = P[j + 1]; bend = Math.abs(wr(Math.atan2(P[q] - X, -(P[q + 1] - Z)) - o.a)); if (q === j) bend = 0; } else { X = px; Z = pz; } }
+    const e = wr(Math.atan2(X - o.x, -(Z - o.z)) - o.a), ae = Math.abs(e); u.st = Math.abs(o.v) < 1.4 && d > 7 ? u.st + dt : 0; if (u.st > 1.1 && u.bk <= 0) { u.bk = 1.3; u.n = (u.n || 0) + 1; if (u.n > 3 && d > 30) { u.n = 0; u.on = false; u.v.m.root.visible = false; u.wait = 1; return; } } if (o.v > 10) u.n = 0;
+    if (u.bk > 0) { u.bk -= dt; I.steer = -Math.sign(e || 1); I.gas = 0; I.brake = 1; I.slide = I.boost = false; if (u.bk <= 0) { o.v = 0; o.stopT = 0; } } else {
+      const want = Math.min(ae > 1.2 ? 7 : ae > .6 ? 12 : ae > .32 ? 20 : 60, bend > 1.0 ? 11 : bend > .55 ? 17 : bend > .3 ? 26 : 60, d < 9 ? Math.max(pv + 2.5, 5) : d < 30 ? pv + 9 : d < 80 ? Math.max(23, pv + 6) : Math.max(28, pv + 10)) - (this.soft < 1 ? 2.5 : 0); I.steer = cl(e * 2.4, -1, 1); I.gas = o.v < want ? 1 : 0; I.brake = o.v > want + 3 ? 1 : 0; I.top = 56; I.slide = ae > .5 && o.v > 13; I.boost = d > 70 && ae < .15 && bend < .2; if (d < 6.5 && pv < 2) { I.gas = 0; I.brake = o.v > .4 ? 1 : 0; } }
+    // what is in their way: you, the traffic, each other
+    const L = D.dyn; L.length = 0; const body = (q, l, w, off = 260) => { const X = q.x - o.x, Z = q.z - o.z; if (X * X + Z * Z > off) return; for (const k of [-1, 0, 1]) L.push(q.x + Math.sin(q.a) * (l - w) * k, q.z - Math.cos(q.a) * (l - w) * k, w - .06, 'car'); }; body(c, c.len || 2.2, .95); for (const q of this.U) if (q !== u && q.on) body(q.c, 2.3, .95); if (R.town) for (const q of R.town.cars) if (q.on) body(q, q.len || 2.2, q.hw || .93, 160);
+    const n = Math.max(1, Math.round(dt * 90)); for (let i = 0; i < n; i++) D.step(I, dt / n);
+  }
+  // for the player's own collisions
+  bodies(L, c) { if (this.on) for (const u of this.U) if (u.on) { const o = u.c; if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 200) for (const k of [-1.35, 0, 1.35]) L.push(o.x + Math.sin(o.a) * k, o.z - Math.cos(o.a) * k, .92, 'car'); } }
+  end(won) {
+    const R = this.R, x = R.x, t = this.t; this.on = false; this.show(false); R.task('', 0, 'w'); this.rest = 25; if (won) { const kr = Math.round((600 + Math.min(120, t) * 25) / 50) * 50; x.prize(kr); x.sfx('win'); R.say(`You got away, +${kr} kr`, 3); for (const u of this.U) { u.on = false; u.v.m.root.visible = false; } } else { const kr = Math.min(x.money(), 800); x.prize(-kr); x.sfx('lose'); R.say(kr ? `Boxed in. That cost ${kr} kr` : 'Boxed in', 3.4); R.cruise = false; setTimeout(() => x.veil(() => this.clear()), 2200); }
+  }
+  draw(dt, night) { for (const u of this.U) if (u.on) u.v.sync(u.c, u.tl ??= { slope: () => u.c.sl }, dt, Math.max(.35, night)); }
+}

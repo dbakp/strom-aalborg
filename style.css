@@ -129,3 +129,4 @@ body:has(#rfind.on) #rsty,body:has(#rfind.on) #rsay{visibility:hidden}#rfind{pos
 @media(max-aspect-ratio:1/1){#rfind{top:34%}#pbar{flex-wrap:wrap;padding:0 14px}#pbar span{order:-1;width:100%;text-align:center}#rbig footer{flex-wrap:wrap}#rbM{width:100%}}
 #phOut{background:#070b0df5}
 #pShot{display:none}.rphoto #pShot{display:block}.rphoto #pbar span{display:none}@media(max-aspect-ratio:1/1){.touch.roam #rhint{bottom:calc(clamp(74px,19vmin,104px) + 104px + var(--sb))!important}}
+@media(max-aspect-ratio:1/1){body:has(#mir:not([hidden])) #rsay{top:46%}}
