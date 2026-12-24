@@ -17,6 +17,6 @@ export const TRACKS = {
 export const ORDER = ['harbour', 'bridge', 'oldtown', 'hills'];
 export const Q = {
   high: { dpr: 1.5, msaa: 4, shadow: 2048, shadowR: 70, far: 4096, ssr: 34, ssrDiv: 2, blur: 1, tex: 512, trees: 210, view: 4200, cube: 160, cones: 6, part: 420, grid: 1 },
-  mid: { dpr: 1.25, msaa: 4, shadow: 2048, shadowR: 55, far: 2048, ssr: 22, ssrDiv: 2, blur: 1, tex: 512, trees: 140, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
+  mid: { dpr: 1.25, msaa: 4, shadow: 1536, shadowR: 52, far: 4096, ssr: 20, ssrDiv: 2, blur: 1, tex: 512, trees: 120, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
   low: { dpr: 1.0, msaa: 2, shadow: 1024, shadowR: 42, far: 2048, ssr: 14, ssrDiv: 3, blur: 0, tex: 256, trees: 90, view: 2200, cube: 0, cones: 3, part: 160, grid: 1 },
 };

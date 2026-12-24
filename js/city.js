@@ -3,8 +3,8 @@ import * as THREE from '../lib/three.module.min.js';
 import { U, attach } from './gfx.js';
 import { makeTextures, METRES, L } from './tex.js';
 export async function loadCity(url, onP) {
-  const res = await fetch(url), total = +res.headers.get('content-length') || 5.7e6, rd = res.body.getReader(), ch = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); got += value.length; onP?.(Math.min(1, got / total)); }
-  let blob = new Blob(ch); const h2 = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (h2[0] === 0x1f && h2[1] === 0x8b) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  const res = await fetch(url), total = +res.headers.get('content-length') || 7.6e6, rd = res.body.getReader(), ch = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); got += value.length; onP?.(Math.min(1, got / total)); }
+  const { gz } = JSON.parse(await new Blob(ch).text()), raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(gz) : Uint8Array.from(atob(gz), c => c.charCodeAt(0)); const blob = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
   const buf = await blob.arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const A = {};
   for (const a of J.arrays) { const u = new Uint8Array(buf, o, a.n); o += a.n; if (a.t === 'u8') A[a.k] = u; else if (a.t === 'd16') { const m = a.n / 2, r = new Int16Array(m); let s = 0; for (let i = 0; i < m; i++) { s = (s + (u[i] | u[m + i] << 8)) & 65535; r[i] = s; } A[a.k] = r; } else { const m = a.n / 4, r = new Uint32Array(m); let s = 0; for (let i = 0; i < m; i++) { s = (s + (u[i] | u[m + i] << 8 | u[2 * m + i] << 16 | u[3 * m + i] << 24)) | 0; r[i] = s; } A[a.k] = r; } }
   J.A = A; return J;
@@ -75,7 +75,7 @@ const FACADE = /* glsl */`
        vec2 rm=vec2(cx,y)-pr*(sh?2.6:1.5); float cur=max(smoothstep(hx*.52,hx*.62,abs(g.x))*step(.35,r),step(g.y,wh*.30)*step(.6,r2)*.6); vec3 room=mix(vec3(.20,.17,.14),vec3(.34,.32,.30),r2)*(.30+.55*clamp(rm.y/wh,0.,1.)); room*=.6+.8*step(.5,fract(rm.x*.43+r*7.))*step(rm.y,wh*.55)+.2;
        float litp=sh?.72:mt>3.5&&mt<5.5?.44:.34; float on=step(1.-litp,n1(id*3.1+seed*1.3))*uNight; vec3 lc=mix(vec3(1.,.55,.22),vec3(1.,.80,.56),r2); if(r>.93)lc=vec3(.50,.70,1.)*.8; if(sh)lc=mix(vec3(1.,.74,.44),vec3(.9,.92,1.),step(.7,s1));
        vec3 inside=mix(room*.35,vec3(.55,.52,.47)*(.6+.4*clamp(g.y/wh,0.,1.)),cur*.8); vec3 door=mix(vec3(.10,.20,.17),vec3(.30,.09,.06),step(.5,s1));
-       vec3 em=on*lc*(room*3.1*(1.-cur)+cur*.62*(.55+.6*clamp(g.y/wh,0.,1.)))*(sh?2.0:1.25); float gl=1.-fm; if(cross_>2.5){ gl*=step(wh*.62,g.y); inside=mix(door,inside,gl); }
+       vec3 em=on*lc*(room*3.1*(1.-cur)+cur*.62*(.55+.6*clamp(g.y/wh,0.,1.)))*(sh?.85:1.25); float gl=1.-fm; if(cross_>2.5){ gl*=step(wh*.62,g.y); inside=mix(door,inside,gl); }
        vec3 wc=mix(inside*.55,fc*(cross_>2.5?1.:.9)*mix(.55,1.,shd),fm); if(cross_>2.5&&gl<.5)wc=mix(door*mix(.55,1.,shd),wc,fm); wc=mix(wc,sCol*.42,reveal);
        float w=win; sCol=mix(sCol,wc,w); sN=mix(sN,vec3((n1(id+.5)-.5)*.035,(n1(id+.9)-.5)*.03,1.),w*(1.-reveal)); float gg=gl*w*(1.-reveal); sR=mix(sR,mix(.55,.05,gl),w*(1.-reveal)); sM=.42*gg*(1.-cur*.35); sCol=mix(sCol,sCol+vec3(.05,.06,.065),gg); sEm+=em*gg; dark*=1.-w;
      }
