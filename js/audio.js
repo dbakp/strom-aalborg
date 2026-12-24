@@ -479,6 +479,7 @@ const FX = {
   step: () => range(4, i => { const o = F(.16); add(o, thud(120 + 9 * i, .02, .09, i + 1), 0, .5); add(o, nz(.07, 170 + i, 'bp', 1500 + 260 * i, .8, env(.001, .016)), .004, .7); return o; }),
   // somebody calls out: two short vowels, no words
   hey: () => range(3, i => { const l = .34, o = F(l + .3), p = [205, 260, 330][i]; add(o, tone(l, [[0, p * 1.05], [.08, p * 1.25], [l, p * .86]], [[1, 1], [2, .8], [3, .62], [4, .3], [5, .22], [6, .26], [7, .12]], [[0, 0], [.03, 1], [l * .5, .8], [l, 0]], i + 3), 0, .8); return room(filt(filt(o, 'lp', 2400), 'hp', 180), .3, .85, 31); }),
+  shot: () => [(() => { const o = F(.4); add(o, nz(.03, 201, 'hp', 2200, .8, env(.0005, .006)), 0, .9); add(o, thud(150, .02, .1), .004, .5); add(o, nz(.04, 202, 'hp', 1800, .8, env(.0005, .009)), .085, .8); return o; })()],
   // the button in the wheel, and the bell on a bike
   honk: () => range(2, i => { const l = i ? .22 : .42, o = F(l + .4), h = [[1, .7], [2, 1], [3, .8], [4, .55], [5, .42], [6, .3], [7, .2], [9, .12]], e = [[0, 0], [.012, 1], [l - .03, .92], [l, 0]]; add(o, tone(l, 415, h, e, 1), 0, .6); add(o, tone(l, 523, h, e, 2), 0, .5); return room(filt(filt(o, 'lp', 3600), 'hp', 240), .35, .85, 21); }),
   bell: () => range(2, i => { const o = F(.9), a = modes(.5, [[2350 + 90 * i, .7, .16], [4720, .3, .08], [6900, .12, .04]], i + 1, .001); for (const t of [0, .09, .18, .30]) add(o, a, t, t > .2 ? .9 : .7); return o; }),
@@ -488,7 +489,7 @@ const FX = {
   joint: () => range(3, i => { const o = F(0.4); add(o, thud(84 + 6 * i, 0.04, 0.3, 2), 0, 0.7); add(o, metal(236 + 14 * i, 0.4, 0.04, i + 1)); add(o, nz(0.08, 150 + i, 'bp', 640, 0.7, env(0.001, 0.018)), 0, 1.9); return o; }),
 };
 // loudness of each effect on its own (LUFS, loudest 0.4 s, after the master); the table below is applied when the sound is built
-const LOUD = { hey: -26, step: -34, honk: -19, bell: -24, siren: -24, count: -19, go: -15, boostOn: -17, boostEmpty: -23, drift: -24, driftEnd: -25, regenFull: -23, bumpSoft: -18, bumpHard: -16, cones: -19, jump: -19, land: -17, scrape: -23, wall: -16, pass: -21, overtaken: -22, lap: -18, finalLap: -15.5, finish: -14.5, win: -15.5, lose: -18, ui: -24, uiSelect: -24, uiBack: -24, garage: -21, gull: -33, horn: -31, rainStart: -28, joint: -21 };
+const LOUD = { shot: -20, hey: -26, step: -34, honk: -19, bell: -24, siren: -24, count: -19, go: -15, boostOn: -17, boostEmpty: -23, drift: -24, driftEnd: -25, regenFull: -23, bumpSoft: -18, bumpHard: -16, cones: -19, jump: -19, land: -17, scrape: -23, wall: -16, pass: -21, overtaken: -22, lap: -18, finalLap: -15.5, finish: -14.5, win: -15.5, lose: -18, ui: -24, uiSelect: -24, uiBack: -24, garage: -21, gull: -33, horn: -31, rainStart: -28, joint: -21 };
 const TUNED = new Set(['count', 'go', 'boostOn', 'regenFull', 'overtaken', 'lap', 'finalLap', 'finish', 'win', 'lose', 'uiSelect', 'uiBack', 'driftEnd']), DUCK = { go: 0.6, finish: 0.35, win: 0.4, lose: 0.45, finalLap: 0.5, bumpHard: 0.75, wall: 0.7, lap: 0.75 };
 const REPEAT = { pass: 0.45, overtaken: 0.6, scrape: 0.25, bumpSoft: 0.09, cones: 0.16, bumpHard: 0.15, wall: 0.2, ui: 0.03, drift: 0.15, driftEnd: 0.15 };
 // K-weighted loudness, close enough to BS.1770 to balance a table
