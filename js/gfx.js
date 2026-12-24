@@ -6,7 +6,7 @@ export const CONES = 6;
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3() };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) } };
 export const SKY = /* glsl */`
 uniform vec3 uSun,uZen,uMidA,uMidB,uHorA,uHorB,uGlow,uClA,uClB; uniform vec4 uSkyP;
 vec3 skyBase(vec3 d){
@@ -54,7 +54,7 @@ uniform float uHaze,uNight,uWet,uShow; uniform highp sampler2DShadow uFar; unifo
 #ifdef LIVECUBE
 uniform samplerCube uCube;
 #endif
-uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS;
+uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS; uniform vec4 uFill;
 // clouds passing over the ground: one warped wave, about 300 m across
 float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
 #ifdef LOWQ
@@ -63,9 +63,10 @@ float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
  q+=.8*sin(q.yx*.7+vec2(1.3,4.1)); float n=sin(q.x)*sin(q.y+.6)+.42*sin(q.x*2.3+q.y*.8)*sin(q.y*2.7+.7); return 1.-uClS.x*smoothstep(.10,.42,n); }
 vec2 picUv(vec2 xz){return (xz-uPic.xy)/uPic.z;}
 vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0))).rg;}
-float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)),0.,.97); }
+float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); vec2 b=max(abs(w.xz-vec2(-115.,415.))-vec2(1520.,1520.),0.); // past the last street the air thickens
+ return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)-min(length(b)*.0032,1.6)*exp(-max(w.y-40.,0.)*.03)*smoothstep(60.,320.,d)),0.,.97); }
 vec3 applyHaze(vec3 c,vec3 w){ vec3 n=normalize(w-cameraPosition+1e-4); return mix(c,hazeCol(n),hazeF(w)); }
-float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; q.z-=.0018;
+float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; q.z-=.0005;
 #ifdef LITE
  return texture(uFar,q);
 #else
@@ -94,8 +95,13 @@ C.opaque_fragment = C.opaque_fragment.replace('gl_FragColor = vec4( outgoingLigh
 C.fog_fragment = '#ifdef USE_FOG\n{float hz=hazeF(vFogW);gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vFogW);\n#ifdef REFLECTS\ngl_FragColor.a=mix(gl_FragColor.a,1.,hz);\n#endif\n}\n#endif';
 C.lights_fragment_begin = C.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, m => m + `
   #ifdef USE_FOG
-  { float ff=smoothstep(uFocus.w*.72,uFocus.w,length(vFogW.xz-uFocus.xz)); if(ff>0.) directLight.color*=mix(1.,farShade(vFogW),ff); directLight.color*=cloudS(vFogW.xz); }
+  { float ff=smoothstep(uFocus.w*.72,uFocus.w,length(vFogW.xz-uFocus.xz)); if(ff>0.) directLight.color*=mix(1.,farShade(vFogW+inverseTransformDirection(geometryNormal,viewMatrix)*.55),ff); directLight.color*=cloudS(vFogW.xz); }
   #endif`);
+// sixteen looks at the shadow picture, weighed so that its squares never show
+C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#if defined\( SHADOWMAP_TYPE_PCF \)[\s\S]*?#elif defined\( SHADOWMAP_TYPE_PCF_SOFT \)/, `#if defined( SHADOWMAP_TYPE_PCF )
+ { vec2 tx=1./shadowMapSize,g=shadowCoord.xy*shadowMapSize-.5,f=fract(g),b=(floor(g)-.5)*tx; vec4 wx=vec4(1.-f.x,1.,1.,f.x),wy=vec4(1.-f.y,1.,1.,f.y); shadow=0.; for(int j=0;j<4;j++){ vec4 s; for(int i=0;i<4;i++) s[i]=texture2DCompare(shadowMap,b+vec2(float(i),float(j))*tx,shadowCoord.z); shadow+=dot(s,wx)*wy[j]; } shadow/=9.; }
+#elif defined( SHADOWMAP_TYPE_PCF_SOFT )`);
+if (!C.shadowmap_pars_fragment.includes('wx=')) console.warn('shadow filter missing');
 if (!C.lights_fragment_begin.includes('farShade')) console.warn('far shadow hook missing');
 C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse ) && defined( STANDARD )
 { vec3 wN=inverseTransformDirection(geometryNormal,viewMatrix);
@@ -112,7 +118,8 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   st.y*=LIVEAO;
   #endif
   #endif
-  iblIrradiance=mix(vec3(dot(iblIrradiance,vec3(.3,.5,.2))),iblIrradiance,mix(.48,.5,uNight))*mix(vec3(1.,1.02,.99),vec3(1.05,1.,.94),uNight)*st.y;
+  st.y=mix(st.y,1.,uFill.w); // by day even a narrow street sees plenty of sky
+  iblIrradiance=uFill.rgb*mix(vec3(dot(iblIrradiance,vec3(.3,.5,.2))),iblIrradiance,mix(.48,.5,uNight))*mix(vec3(1.,1.02,.99),vec3(1.05,1.,.94),uNight)*st.y;
   // sunlit street and walls throw warm light back into the shade
   iblIrradiance+=uBnc*(1.-max(wN.y,0.))*(.55-.45*dot(wN.xz,uSun.xz)*1.2)
   #ifndef LOWQ
@@ -123,7 +130,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   ; radiance*=mix(st.y,1.,.25); 
   #ifdef USE_CLEARCOAT
   #ifdef LIVECUBE
-  { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec3 cc=textureLod(uCube,cR,.4).rgb; clearcoatRadiance=mix(min(cc,vec3(30.)),clearcoatRadiance,.12)*mix(bl,1.,.5); radiance=mix(radiance,textureLod(uCube,cR,3.6).rgb,.6); }
+  { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec3 cc=textureLod(uCube,cR,.4).rgb; cc=mix(cc,vec3(dot(cc,vec3(.3,.5,.2))),.62*min(uFill.w*3.,1.)); clearcoatRadiance=mix(min(cc,vec3(30.)),clearcoatRadiance,.12)*mix(bl,1.,.5); radiance=mix(radiance,textureLod(uCube,cR,3.6).rgb,.6); }
   #else
   clearcoatRadiance*=mix(st.y,1.,.45);
   #endif
@@ -183,7 +190,7 @@ export class Gfx {
       float a=atan(d.x,-d.z)*6.; float sk=.10+.07*h21(vec2(floor(a*1.3),1.))+.05*h21(vec2(floor(a*3.1),4.)); // a soft line of houses around you
       vec3 hor=skyBase(normalize(vec3(d.x,.02,d.z))); vec3 town=hor*vec3(.30,.27,.25); vec2 g=vec2(a*5.,d.y*42.); float win=step(.62,h21(floor(g)))*step(.25,fract(g.x))*step(.3,fract(g.y)); town+=uNight*vec3(1.,.68,.36)*win*.55*step(d.y,sk-.02); town+=uNight*vec3(1.,.72,.42)*.9*smoothstep(.045,.0,abs(d.y-.055))*step(.8,h21(vec2(floor(a*2.),9.)));
       c=mix(town,c,smoothstep(sk-.012,sk+.012,d.y)); vec3 gr=hor*vec3(.26,.24,.22)+uGlow*.04+uNight*vec3(.05,.036,.02); gl_FragColor=vec4(d.y<0.?mix(town,gr,smoothstep(0.,.15,-d.y)):c,1.);}` })));
-    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(o.shadow, o.shadow); const sc = sun.shadow.camera, R = this.shR = o.shadowR; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 420; sun.shadow.bias = -.0005; sun.shadow.normalBias = .035; sun.shadow.radius = 1.15; this.scene.add(sun, sun.target); U.uFocus.value.w = R * .94;
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(o.shadow, o.shadow); const sc = sun.shadow.camera, R = this.shR = o.shadowR; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 420; sun.shadow.bias = -.00016; sun.shadow.normalBias = .085; sun.shadow.radius = 1.15; this.scene.add(sun, sun.target); U.uFocus.value.w = R * .94;
     this.lx = new THREE.Vector3(); this.ly = new THREE.Vector3();
     this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false; this.fsS = new THREE.Scene(); this.fsS.add(this.fs); this.fsC = new THREE.Camera(); this.passes();
     this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.sets = [];
@@ -227,7 +234,7 @@ export class Gfx {
   }
   light(p) { // a preset from config
     const s = (k, a) => U[k].value.fromArray(a); sunDir.fromArray(p.sun).normalize(); s('uZen', p.zen); s('uMidA', p.midA); s('uMidB', p.midB); s('uHorA', p.horA); s('uHorB', p.horB); s('uGlow', p.glow); s('uSkyP', p.sky); s('uClA', p.cloudA); s('uClB', p.cloudB); U.uHaze.value = p.haze; U.uNight.value = p.night; U.uWet.value = p.wet;
-    this.sun.color.setRGB(...p.sunCol); this.sun.intensity = p.sunI; this.p = p; const g = this.mOut.uniforms; g.sat.value = p.grade.sat; g.lo.value.fromArray(p.grade.lo); g.hi.value.fromArray(p.grade.hi); g.con.value = p.grade.con; g.expo.value = p.expo; g.vig.value = p.night > .5 ? .40 : .24; U.uClS.value.x = p.cl || 0; U.uBnc.value.fromArray(p.bnc || [0, 0, 0]); g.bk.value = p.night > .5 ? .115 : .07; this.mDown.uniforms.thr.value = p.night > .5 ? .9 : 1.7; this.mLit.uniforms.wetB.value = p.wet > .5 ? 1 : .6;
+    this.sun.color.setRGB(...p.sunCol); this.sun.intensity = p.sunI; this.p = p; const g = this.mOut.uniforms; g.sat.value = p.grade.sat; g.lo.value.fromArray(p.grade.lo); g.hi.value.fromArray(p.grade.hi); g.con.value = p.grade.con; g.expo.value = p.expo; g.vig.value = p.night > .5 ? .40 : .24; U.uClS.value.x = p.cl || 0; U.uBnc.value.fromArray(p.bnc || [0, 0, 0]); U.uFill.value.fromArray(p.fill || [1, 1, 1, 0]); g.bk.value = p.night > .5 ? .115 : .07; this.mDown.uniforms.thr.value = p.night > .5 ? .9 : 1.7; this.mLit.uniforms.wetB.value = p.wet > .5 ? 1 : .6;
     this.lx.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); this.ly.crossVectors(sunDir, this.lx).normalize();
     const pm = new THREE.PMREMGenerator(this.r); this.env?.dispose(); this.env = pm.fromScene(this.es, .008); this.scene.environment = this.env.texture; this.scene.environmentIntensity = p.env; pm.dispose(); this.skyCam.update(this.r, this.skyS); this.sun.castShadow = p.night < .9;
   }
