@@ -7,7 +7,11 @@ from scipy.ndimage import gaussian_filter,median_filter,gaussian_filter1d,distan
 from scipy.spatial import cKDTree
 T0=time.time();log=lambda *a:print('%5.1f'%(time.time()-T0),*a,flush=True)
 D=json.load(open('data/raw.json'));RT={k:np.array(v) for k,v in json.load(open('data/route.json')).items()}
-rnd=random.Random(5);C=ctypes.CDLL('data/raster.so');fp=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
+class Two: # the first four tracks keep their own dice, so a new track does not repaint the old town
+    def __init__(s): s.a=random.Random(5);s.b=random.Random(77);s.g=s.a
+    def new(s,v): s.g=s.b if v else s.a
+    def __getattr__(s,k): return getattr(s.g,k)
+OLD=('harbour','bridge','oldtown','hills');rnd=Two();C=ctypes.CDLL('data/raster.so');fp=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
 pts=lambda p:np.array(p,float).reshape(-1,2)/10  # metres east, north
 # ---------- region of the detailed ground picture ----------
 X0,N1,SZ=-1650.,1122.,3072.;M=4096;PX=SZ/M
@@ -90,7 +94,7 @@ yard[green>0]=0
 # ---------- buildings ----------
 bl=[]
 LM={}
-NAMES={'Budolfi Kirke':'budolfi','Jens Bangs Stenhus':'stenhus','Utzon Center':'utzon','Musikkens Hus':'musikkens','Nordkraft':'nordkraft','Aalborghus':'slot','Ansgars Kirken':'ansgar','Vor Frue Kirke':'frue','Vor Frelsers Kirke':'frelser','Aalborgtårnet':'tower','Kunsten':'kunsten','Aalborg Rådhus':'raadhus','Nørresundby Kirke':'nsbkirke','Aalborg Station':'station','Comwell Hotel Hvide Hus':'hvidehus','Aalborg Kongres- og Kulturcenter':'kongres','Kennedy Arkaden':'kennedy','Salling':'salling'}
+NAMES={'Budolfi Kirke':'budolfi','Jens Bangs Stenhus':'stenhus','Utzon Center':'utzon','Musikkens Hus':'musikkens','Nordkraft':'nordkraft','Aalborghus':'slot','Ansgars Kirken':'ansgar','Vor Frue Kirke':'frue','Vor Frelsers Kirke':'frelser','Aalborgtårnet':'tower','Kunsten':'kunsten','Aalborg Rådhus':'raadhus','Nørresundby Kirke':'nsbkirke','Aalborg Station':'station','Comwell Hotel Hvide Hus':'hvidehus','Aalborg Kongres- og Kulturcenter':'kongres','Kennedy Arkaden':'kennedy','Salling':'salling','Taffeltårnet':'taffel','Sankt Mariæ Kirke':'mariae','Sankt Markus Kirke':'markus'}
 parts_over=[]
 for e in D['b']:
     g=e['g']
@@ -120,11 +124,11 @@ for b in B:
         if b['a']>70: kp.append(b['c']);kv.append(b['lv'])
 KT=cKDTree(np.array(kp));kv=np.array(kv);ctr=np.array([-150.,-200.])
 low={'shed':1,'garage':1,'garages':1,'allotment_house':1,'detached':1.6,'house':1.6,'semidetached_house':2,'terrace':2,'service':1,'kindergarten':1,'industrial':1.6,'warehouse':1.6,'retail':1.4,'supermarket':1.3,'church':3}
-allp=np.vstack([r[::4] for r in RT.values()]);trT=cKDTree(allp)
+allp=np.vstack([r[::4] for r in RT.values()]);trT=cKDTree(allp);allO=np.vstack([RT[k][::4] for k in OLD]);trO=cKDTree(allO)
 keep=[]
 for b in B:
-    b['d']=trT.query(b['c'])[0]
-    if b['d']>950 or (b['d']>420 and b['a']<60) or (b['d']>600 and b['a']<150): continue
+    b['d']=trT.query(b['c'])[0];d=b['d0']=trO.query(b['c'])[0];b['new']=d>950 or (d>420 and b['a']<60) or (d>600 and b['a']<150);d=b['d']
+    if b['new'] and (d>540 or (d>170 and b['a']<60) or (d>290 and b['a']<150)): continue
     g=b['g'];k=g.get('building',g.get('building:part'));dc=np.hypot(*(b['c']-ctr))
     if 'lv' not in b:
         if k in low and b['a']<900: lv=low[k]
@@ -145,7 +149,7 @@ for b in B:
         HT=num(g['height']);b['eave']=max(2.2,HT-(3.5 if rs not in('flat',None) and b['a']<700 else 0));b['fl']=max(1,int(round(b['eave']/fh)))
     b['min']=num(g.get('min_height',0)) or (num(g.get('building:min_level',0))*fh if 'building:min_level' in g else 0)
     b['rs']=rs;b['k']=k;b['dc']=dc;keep.append(b)
-B=keep;log('in range',len(B))
+B=[b for b in keep if not b['new']]+[b for b in keep if b['new']];log('in range',len(B))
 P=[b['p'] for b in B];tr=STRtree(P)
 hr=np.zeros((M//2,M//2),np.float32) # height raster at 1.5 m
 for b in B: 
@@ -155,8 +159,9 @@ for b in B: fill(fpm,np.array(b['p'].exterior.coords),255)
 # ---------- tracks: height, width, how far to the walls ----------
 def sdf(m,cl=12.): return np.clip(cv2.distanceTransform(m,cv2.DIST_L2,5)-cv2.distanceTransform(255-m,cv2.DIST_L2,5),-cl/PX,cl/PX)*PX
 rs_=[(LineString(q),w,k) for k,q,w,g in lines if k in('primary','secondary','tertiary','residential','unclassified','living_street','primary_link','secondary_link','tertiary_link')];rt=STRtree([r[0] for r in rs_])
-TR={};bdist=cv2.distanceTransform(255-fpm,cv2.DIST_L2,5)*PX
-MINW={'harbour':6.6,'bridge':7.0,'oldtown':5.2,'hills':5.0}
+TR={};bdist=cv2.distanceTransform(255-fpm,cv2.DIST_L2,5)*PX;bw_=np.minimum(bdist,cv2.distanceTransform(255-wat,cv2.DIST_L2,5)*PX+5.*(wat==0)) # the race road may stand on a deck 5 m out over the quay
+bw_=np.where((wat>0)&(cv2.distanceTransform(wat,cv2.DIST_L2,5)*PX<5),bdist,bw_)
+MINW={'harbour':6.6,'bridge':7.0,'oldtown':5.2,'hills':5.0,'vestby':7.6,'ostby':7.4}
 br=None
 for id,q in RT.items():
     loop=id!='bridge';n=len(q);t=np.roll(q,-1,0)-np.roll(q,1,0)
@@ -172,16 +177,25 @@ for id,q in RT.items():
                 if abs(v@t[i])>.93: w=max(w,dd+wd/2)
         hw[i]=np.clip(w,MINW[id],10.5)
     md='wrap' if loop else 'nearest';hw=gaussian_filter1d(median_filter(hw,21,mode=md),9,mode=md)
+    if id not in OLD: # wider through the bends: there is room at the junctions
+        c2=np.roll(q,-2,0)+np.roll(q,2,0)-2*q;kk=np.hypot(*c2.T)/16;hw=np.maximum(hw,MINW[id]+2.*gaussian_filter1d(np.clip(np.max([np.roll(kk,j) for j in range(-6,11)],0)/.045,0,1),5,mode='wrap'))
     side=np.zeros((n,2))
     for sg,c in((-1,0),(1,1)):
         for i,p in enumerate(q):
             m=hw[i]+5.
             for dd in np.arange(2.5,hw[i]+5.2,.5):
                 x,y=p+R[i]*sg*dd;u,v=int((x-X0)/PX),int((N1-y)/PX)
-                if 0<=u<M and 0<=v<M and (bdist[v,u]<.7): m=dd-.1;break
+                if 0<=u<M and 0<=v<M and ((bdist[v,u] if id in OLD else bw_[v,u]+.1)<.7): m=dd-.1;break
+            if id not in OLD: # the exact distance to the house fronts
+                for o_ in(-1.,0.,1.):
+                    P1=Point(p+t[i]*o_);ray=LineString([P1,p+t[i]*o_+R[i]*sg*(hw[i]+6)])
+                    for j in tr.query(ray):
+                        if P[j].intersects(ray): m=min(m,P[j].intersection(ray).distance(P1)-.15)
             side[i,c]=m
     from scipy.ndimage import minimum_filter1d
-    for c in(0,1): side[:,c]=gaussian_filter1d(minimum_filter1d(side[:,c],9,mode=md),4,mode=md)
+    raw=side.copy()
+    for c in(0,1): side[:,c]=gaussian_filter1d(minimum_filter1d(side[:,c],9 if id in OLD else 13,mode=md),4,mode=md)
+    if id not in OLD: side=np.minimum(side,np.c_[minimum_filter1d(raw[:,0],3,mode='wrap'),minimum_filter1d(raw[:,1],3,mode='wrap')]);side=np.c_[gaussian_filter1d(side[:,0],1,mode='wrap'),gaussian_filter1d(side[:,1],1,mode='wrap')]
     hl=np.minimum(hw,side.min(1)-.5);z=H(q[:,0],q[:,1]);z=gaussian_filter1d(z,12,mode=md)
     if id=='bridge': # deck over the fjord
         ov=np.array([W.contains(Point(p)) for p in q]);i0,i1=np.where(ov)[0][[0,-1]];log('over water',i0*2,i1*2,q[i0],q[i1]);br=(i0,i1)
@@ -248,7 +262,7 @@ def addtris(m,v3,ix,meta,c):
         tri(m,(A,Bb,Cc),((0,0),(0,0),(0,0)),n,meta,c,(0,1,2))
 lmout={}
 for bi,b in enumerate(B):
-    p=b['p'];g=b['g'];name=NAMES.get(b['name']);par=b.get('par')
+    rnd.new(b['new']);p=b['p'];g=b['g'];name=NAMES.get(b['name']);par=b.get('par')
     if name is None and par is not None: name=NAMES.get(outl[par]['name'])
     if name is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: name='utzon'
     if name:
@@ -323,7 +337,7 @@ for bi,b in enumerate(B):
         if L<.05: continue
         hw_=0
         if hit is not None and hit>=eave-.3 and topf is None: u0+=L;continue
-        blank=1 if hit is not None or L<1.7 else 0
+        blank=1 if hit is not None or L<1.7 or name in('mariae','markus') else 0
         ps=[(a_,0.)];
         if topf is not None:
             sa,sb=(a_-cc)@N_,(b_-cc)@N_
@@ -335,7 +349,8 @@ for bi,b in enumerate(B):
         lowy=ybase if hit is None else max(ybase,ys-.4 if hit>=eave-.3 else y0+.4+hit-.5)
         nr=np.array([o[0],0,-o[1]])
         if not blank and b['d']<75 and b['a']>60:
-            mm=(a_+b_)/2;td,ti=tk.query(mm) if 0 else trT.query(mm);vv=allp[ti]-mm
+            mm=(a_+b_)/2;td,ti=trO.query(mm);vv=allO[ti]-mm;t2,i2=trT.query(mm);v2=allp[i2]-mm
+            if (t2<td or td>=62 or (vv@o)<=0) and t2<62 and (v2@o)>0: td,vv=t2,v2
             if td<62 and (vv@o)>0: WALLS.append([round(float(a_[0]),2),round(float(-a_[1]),2),round(float(b_[0]),2),round(float(-b_[1]),2),round(y0+.4,2),round(eave,2),floors,{3.2:0,2.9:1,4.2:2}[b['fh']],STY[st],seed,*[int(v) for v in cl],max(1,round(L/bay)),sh,round(float(td),1)])
         for (p0,t0),(p1,t1) in zip(ps,ps[1:]):
             h0=ys+(topf(p0) if topf else 0);h1=ys+(topf(p1) if topf else 0)
@@ -351,7 +366,7 @@ for bi,b in enumerate(B):
     rc=(jit((92,90,88),8) if not g.get('roof:colour') else tile) if flat else tile;rm=11 if flat else (9 if sum(tile)>210 else 10)
     for v3,ix in roofs: addtris(m,v3,ix,(rm,seed,0,0),rc)
     # dormers and chimneys along the street
-    if not flat and b['d']<170 and st in('red','yellow','white','plaster') and floors>=2 and b['a']>80:
+    if not flat and b['d']<170 and st in('red','yellow','white','plaster') and floors>=2 and b['a']>80 and name not in('mariae','markus'):
         dep=(ax[1]/2 if topf else r_);rr=random.Random(seed*7+bi);want=rr.random()<.62;zinc=(70,74,78);dc_=rr.choice([(226,222,212),(214,208,194),cl,(150,152,150)])
         for (a_,b_,L,d,o,hit) in wall:
             if L<5.5 or hit is not None or (topf and (topf(a_)>.4 or topf(b_)>.4)): continue
@@ -369,13 +384,14 @@ for bi,b in enumerate(B):
                 for o2,t2 in((o,d),(d,-o),(-o,-d),(-d,o)): A=ch+o2*w-t2*w;Bb=ch+o2*w+t2*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([o2[0],0,-o2[1]]),(0,seed,0,1),(124,66,52),(0,1,2,0,2,3))
                 tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
     # chimneys on the older houses
-    if not flat and topf and b['a']>70 and b['d']<420 and st in('red','yellow','white','plaster') and rnd.random()<.8:
+    if not flat and topf and b['a']>70 and (b['d'] if b['new'] else b['d0'])<420 and st in('red','yellow','white','plaster') and rnd.random()<.8:
         ch=cc+a_*0+np.array([0,0]) if 0 else cc+ax[0]*rnd.uniform(-.3,.3)*max(l0,l1);w=.42;zt=ys+rise+1.1;zb=ys+rise-1.4
         for dx,dy in((1,0),(0,1),(-1,0),(0,-1)):
             o=np.array([dx,dy]);t=np.array([-dy,dx]);A=ch+o*w-t*w;Bb=ch+o*w+t*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([dx,0,-dy]),(0,seed,0,1),(128,64,50),(0,1,2,0,2,3))
         tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
     stat[st]=stat.get(st,0)+1
 log('styles',stat,'cells',len(cells),'verts',sum(len(m.v) for m in cells.values()),'tris',sum(len(m.i) for m in cells.values())//3)
+for k_,p_,l_ in(('spritten',[(-712,470),(-690,470),(-690,500),(-712,500)],12),('basin',[(1090,-255),(1200,-262),(1225,-185),(1060,-170)],3),('anlaeg',[(1100,-690),(1190,-700),(1210,-610),(1160,-600)],3)): lmout[k_]=[{'poly':[list(map(float,q_)) for q_ in p_],'levels':l_,'ground':round(float(H(*p_[0])),2),'tags':{}}] # places to look at on the new tracks
 json.dump(lmout,open('data/landmarks.json','w'),indent=0);log('landmarks',{k:len(v) for k,v in lmout.items()})
 buf=bytearray();ib=bytearray();meta=[];vb=0
 for k,m in sorted(cells.items()):
@@ -414,7 +430,7 @@ def push(p,m=.9):
         o=p-ta[i,:2];o=o/(np.hypot(*o)+1e-6);p=ta[i,:2]+o*(need+.05)
     return None
 lam=[push(p) for p in cur];lam=[p for p in lam if p is not None];lam=[p for p in lam if trT.query(p)[0]<760];bq=RT['bridge'][br[0]-34:br[1]+34];bk=cKDTree(bq);lam=[p for p in lam if bk.query(p)[0]>16];log('lamps',osm,'->',len(lam))
-trees=[]
+trees=[];rnd.new(0)
 for n in D['n']:
     g=n['g']
     if n['t']=='n' and g.get('natural')=='tree': trees.append((*(np.array(n['p'])/10),num(g.get('height',0)) or rnd.uniform(6.5,12),2 if g.get('leaf_type')=='needleleaved' else rnd.choice([0,0,1])))
@@ -432,10 +448,11 @@ for n in D['n']:
                 if p.contains(Point(x,y)): trees.append((x,y,rnd.uniform(9,17) if wood else rnd.uniform(6,12),rnd.choice([0,0,1,2]) if wood else rnd.choice([0,1])))
 # gardens
 for b in B:
-    if b['k'] in('detached','house') and b['d']<330:
+    if b['k'] in('detached','house') and (b['d'] if b['new'] else b['d0'])<330:
+        rnd.new(b['new'])
         for _ in range(2 if rnd.random()<.6 else 1):
             a=rnd.uniform(0,6.28);r=rnd.uniform(8,15);trees.append((b['c'][0]+math.cos(a)*r,b['c'][1]+math.sin(a)*r,rnd.uniform(3.5,8),rnd.choice([0,1,1,2])))
-out=[];gr={}
+rnd.new(0);out=[];late=[];gr={}
 rsd=sdf(road)
 for x,y,hh,k in trees:
     u,v=int((x-X0)/PX),int((N1-y)/PX)
@@ -444,8 +461,8 @@ for x,y,hh,k in trees:
     if d>720 or not clear((x,y),1.3): continue
     kk=(int(x//4),int(y//4))
     if kk in gr: continue
-    gr[kk]=1;out.append((round(x,1),round(-y,1),round(float(H(x,y)),1),round(hh,1),k))
-log('trees',base,len(trees),'->',len(out))
+    gr[kk]=1;(out if trO.query((x,y))[0]<=720 else late).append((round(x,1),round(-y,1),round(float(H(x,y)),1),round(hh,1),k))
+out+=late;log('trees',base,len(trees),'->',len(out))
 sig=[]
 for e in D['h']:
     if e['t']=='n' and e['g'].get('highway')=='traffic_signals':
@@ -465,7 +482,7 @@ def face(p): # turn towards the nearest street
     P0=Point(p);js=rt.query(P0.buffer(26));
     if not len(js): return 0.,0.
     j=min(js,key=lambda j:rs_[j][0].distance(P0));l=rs_[j][0];s0=l.project(P0);a=np.array(l.interpolate(s0).coords[0]);b_=np.array(l.interpolate(min(l.length,s0+1)).coords[0])-np.array(l.interpolate(max(0,s0-1)).coords[0]);v=a-np.array(p);return math.atan2(v[0],-v[1]),math.atan2(b_[0],-b_[1])
-park=[];pg={}
+park=[];pg={};to=np.vstack([np.c_[TR[k]['x'],TR[k]['n'],TR[k]['hw']] for k in OLD]);tkA,taA=tk,ta;tk,ta=cKDTree(to[:,:2]),to
 def tryp(p,a,m=3.6):
     u,v=int((p[0]-X0)/PX),int((N1-p[1])/PX)
     if not(2<=u<M-2 and 2<=v<M-2) or bdist[v,u]<1.2 or wat[v,u]: return
@@ -477,32 +494,38 @@ def tryp(p,a,m=3.6):
                 e=np.array(r[:2])-p;f=np.array([math.sin(a),math.cos(a)]);
                 if abs(e@f)<5.4 and abs(e@np.array([f[1],-f[0]]))<2.25: return
     r=(p[0],p[1],a);pg.setdefault(k_,[]).append(r);park.append([round(float(p[0]),1),round(float(-p[1]),1),round(a,2),rnd.randrange(5),rnd.randrange(8)])
-for id,t in TR.items():
-    q=np.c_[t['x'],t['n']]
-    if id=='bridge': rng_=[i for i in range(4,len(q)-4,3) if not(br[0]-30<i<br[1]+30)]
-    else: rng_=range(4,len(q)-4,3)
-    for i in rng_:
-        for sg,sd_ in((-1,'l'),(1,'r')):
-            if t[sd_][i]>t['hw'][i]+3.9 and rnd.random()<(.62 if (i//24+sg)%3 else .12) and all(abs(i-z)>7 for z in t['zs']):
-                d=q[i+1]-q[i-1];d/=np.hypot(*d);o=np.array([d[1],-d[0]])*sg;pp=q[i]+o*(t['hw'][i]+2.15);uu,vv=int((pp[0]-X0)/PX),int((N1-pp[1])/PX)
-                if road[vv,uu]==0 and green[vv,uu]==0: tryp(pp,math.atan2(d[0],d[1])+(math.pi if sg<0 else 0),2.0)
-for k,q,w,g in lines:
-    if k in('residential','tertiary','living_street','unclassified') and tk.query(q.mean(0))[0]<360:
-        L=LineString(q);sg=1 if rnd.random()<.5 else -1
-        for s_ in np.arange(9,L.length-9,6.1):
-            if rnd.random()<.5: a_=np.array(L.interpolate(s_).coords[0]);d=np.array(L.interpolate(s_+1).coords[0])-a_;d/=np.hypot(*d)+1e-9;tryp(a_+np.array([d[1],-d[0]])*sg*(w/2-.4),math.atan2(d[0],d[1]))
-for n in D['n']:
-    if n['g'].get('amenity')=='parking' and n['g'].get('parking') in(None,'surface'):
-        for p in polys(n):
-            c=p.centroid.coords[0]
-            if tk.query(c)[0]>330: continue
-            r=np.array(p.minimum_rotated_rectangle.exterior.coords)[:3];e=r[1]-r[0];f=r[2]-r[1]
-            if np.hypot(*e)<np.hypot(*f): e,f=f,e
-            a=math.atan2(e[0],e[1]);e=e/np.hypot(*e);f=f/np.hypot(*f)
-            for i in np.arange(-60,60,2.7):
-                for j in np.arange(-42,42,8.2):
-                    pp=np.array(c)+e*i+f*j
-                    if rnd.random()<.55 and p.buffer(-2).contains(Point(pp)): tryp(pp,a+math.pi/2)
+def parked(ids,new_):
+    for id,t in [(k,TR[k]) for k in ids]:
+        q=np.c_[t['x'],t['n']]
+        if id=='bridge': rng_=[i for i in range(4,len(q)-4,3) if not(br[0]-30<i<br[1]+30)]
+        else: rng_=range(4,len(q)-4,3)
+        for i in rng_:
+            for sg,sd_ in((-1,'l'),(1,'r')):
+                if t[sd_][i]>t['hw'][i]+3.9 and rnd.random()<(.62 if (i//24+sg)%3 else .12) and all(abs(i-z)>7 for z in t['zs']):
+                    d=q[i+1]-q[i-1];d/=np.hypot(*d);o=np.array([d[1],-d[0]])*sg;pp=q[i]+o*(t['hw'][i]+2.15);uu,vv=int((pp[0]-X0)/PX),int((N1-pp[1])/PX)
+                    if road[vv,uu]==0 and green[vv,uu]==0: tryp(pp,math.atan2(d[0],d[1])+(math.pi if sg<0 else 0),2.0)
+    for k,q,w,g in lines:
+        if k in('residential','tertiary','living_street','unclassified') and tk.query(q.mean(0))[0]<360 and not (new_ and tkO.query(q.mean(0))[0]<360):
+            L=LineString(q);sg=1 if rnd.random()<.5 else -1
+            for s_ in np.arange(9,L.length-9,6.1):
+                if rnd.random()<.5: a_=np.array(L.interpolate(s_).coords[0]);d=np.array(L.interpolate(s_+1).coords[0])-a_;d/=np.hypot(*d)+1e-9;tryp(a_+np.array([d[1],-d[0]])*sg*(w/2-.4),math.atan2(d[0],d[1]))
+    for n in D['n']:
+        if n['g'].get('amenity')=='parking' and n['g'].get('parking') in(None,'surface'):
+            for p in polys(n):
+                c=p.centroid.coords[0]
+                if tk.query(c)[0]>330 or (new_ and tkO.query(c)[0]<=330): continue
+                r=np.array(p.minimum_rotated_rectangle.exterior.coords)[:3];e=r[1]-r[0];f=r[2]-r[1]
+                if np.hypot(*e)<np.hypot(*f): e,f=f,e
+                a=math.atan2(e[0],e[1]);e=e/np.hypot(*e);f=f/np.hypot(*f)
+                for i in np.arange(-60,60,2.7):
+                    for j in np.arange(-42,42,8.2):
+                        pp=np.array(c)+e*i+f*j
+                        if rnd.random()<.55 and p.buffer(-2).contains(Point(pp)): tryp(pp,a+math.pi/2)
+tkO=tk;parked(OLD,0);tk,ta=tkA,taA
+def off(r): d_,i_=tk.query((r[0],-r[1]),k=3);return all(d>ta[i,2]+1.95 for d,i in zip(d_,i_))
+n0=len(park);park=[r for r in park if trO.query((r[0],-r[1]))[0]<trT.query((r[0],-r[1]))[0]+.01 or off(r)];pg={}
+for r in park: pg.setdefault((int(r[0]//6),int(-r[1]//6)),[]).append((r[0],-r[1],r[2]))
+log('parked, old',n0,'left',len(park));rnd.new(1);parked([k for k in TR if k not in OLD],1);rnd.new(0)
 log('parked',len(park))
 lout=[]
 for p in lam:

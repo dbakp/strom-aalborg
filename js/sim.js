@@ -15,7 +15,7 @@ export const LEVEL = { easy: { lo: .07, k: 1, g: 1.30, a: .96, t: .97 }, normal:
 export class Car {
   constructor(i, id, o = {}) { this.i = i; this.id = id; this.p = DRIVE[id]; this.name = o.name || id; this.color = o.color; this.human = !!o.human; this.pl = o.pl ?? -1; this.help = (o.help ?? 1) ? 1 : 0; this.easy = !!(o.easy && this.human); Object.assign(this, { v: 0, a: 0, phi: 0, k: 0, D: 0, dt: 0, batt: .35, boost: 0, empty: false, spin: 0, s: 0, d: 0, y: 0, prog: 0, lap: 0, best: 0, lapT: 0, time: 0, done: false, place: i + 1, roll: 0, pitch: 0, heave: 0, hv: 0, brake: 0, slip: 0, draft: 0, load: 0, st: 0, off: 0, hits: 0, driftT: 0, air: 0, laps: [], ev: [], pts: 0, chain: 0, mult: 1, chT: 0, chD: 0, tally: { drift: 0, pass: 0, draft: 0 } }); if (o.up) { const u = o.up, P = this.p = { ...this.p }; P.acc *= 1 + .035 * (u.motor || 0) + .018 * (u.weight || 0); P.top *= 1 + .016 * (u.motor || 0); P.grip *= 1 + .022 * (u.tyres || 0) + .010 * (u.weight || 0); P.ch *= 1 + .10 * (u.battery || 0); P.cap = 1 + .16 * (u.battery || 0); P.w *= 1 - .03 * (u.weight || 0); } }
 }
-export const TRAFFIC = { harbour: [7, 3], bridge: [6, 6], oldtown: [0, 0], hills: [4, 0] };
+export const TRAFFIC = { harbour: [7, 3], bridge: [6, 6], oldtown: [0, 0], hills: [4, 0], vestby: [4, 2], ostby: [5, 2] };
 export const EASY = { lat: 8.5, stop: 6, gain: 8, road: 1, grip: 2.4, sharp: .026 };
 export class Race {
   constructor(track, cars, o = {}) {

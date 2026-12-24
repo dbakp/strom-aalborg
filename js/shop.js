@@ -16,6 +16,6 @@ export const SLIDE = { drop: ['Ride height', 'Standard', 'Low'], tint: ['Window 
 export const DEF = { finish: null, livery: 0, rim: 0, spoiler: 1, kit: 0, glow: 0, color2: 0x0c0d0f, rimColor: null, drop: 0, tint: .72 };
 export const price = (k, v) => LOOK[k].list.find(x => x[0] === v)?.[2] || 0;
 export const PRIZE = [0, 6000, 4000, 2800, 1800, 1200, 800], LV = { easy: .8, normal: 1, hard: 1.35 };
-const PER = { harbour: [235, 465, 920], bridge: [120, 300, 780], oldtown: [230, 540, 1040], hills: [500, 1000, 1850] };
+const PER = { harbour: [235, 465, 920], bridge: [120, 300, 780], oldtown: [230, 540, 1040], hills: [500, 1000, 1850], vestby: [750, 1500, 2600], ostby: [850, 1700, 2800] };
 export const goals = (km, id) => PER[id].map(v => Math.round(v * km / 50) * 50);
 export const TECH = { lyn: ['215 kW', '62 kWh', '4.6 s', '1 640 kg', 'Rear'], klit: ['240 kW', '74 kWh', '5.9 s', '1 890 kg', 'All four'], fjord: ['330 kW', '96 kWh', '4.2 s', '2 060 kg', 'All four'], rav: ['350 kW', '71 kWh', '3.6 s', '1 590 kg', 'Rear'], storm: ['310 kW', '92 kWh', '3.9 s', '2 090 kg', 'All four'] };

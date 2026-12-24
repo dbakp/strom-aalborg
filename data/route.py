@@ -33,9 +33,9 @@ def path(a,b):
     while u!=a: o.append(u);nm.append(P[u][1]);u=P[u][0]
     return [a]+o[::-1],nm[::-1]
 def route(w,loop):
-    pts=[];names=[];ws=[near(*p) for p in w]
+    pts=[];names=[];ws=[near(*p[:2]) for p in w];st=[len(p)>2 for p in w]+[len(w[0])>2] # a third value: straight across to this point
     if loop: ws.append(ws[0])
-    for a,b in zip(ws,ws[1:]): p,n=path(a,b);pts+=p if not pts else p[1:];names+=n
+    for a,b,o in zip(ws,ws[1:],st[1:]): p,n=path(a,b) if not o else ([a,b],['-']);pts+=p if not pts else p[1:];names+=n
     # cut out-and-back spurs
     ch=True
     while ch:
@@ -86,11 +86,40 @@ def centre(s,loop):
     md='wrap' if loop else 'nearest';from scipy.ndimage import median_filter
     off=median_filter(off,31,mode=md);o=gaussian_filter1d(off,14,mode=md);return s+N*o[:,None]/2,np.abs(o)
 import data_tracks as DT
+# tracks marked 'room' are pushed sideways until both walls and water leave space for a race road
+def solid():
+    from shapely.geometry import LineString,Point,box
+    from shapely.ops import unary_union,polygonize,linemerge
+    M=4096;PX=.75;X0,N1=-1650.,1122.;im=np.zeros((M,M),np.uint8);wa=im.copy();P=lambda q:np.round(np.c_[(q[:,0]-X0)/PX,(N1-q[:,1])/PX]*16).astype(np.int32);R=lambda p:np.array(p,float).reshape(-1,2)/10
+    for b in d['b']:
+        g=b['g']
+        if g.get('building') in ('roof','carport','bridge','shelter','bicycle_parking') or g.get('location')=='underground' or str(g.get('layer','0'))[0]=='-': continue
+        for m in [b['p']] if 'p' in b else [m['p'] for m in b.get('m',[]) if m['r']!='inner']:
+            if len(m)>=6: cv2.fillPoly(im,[P(R(m))],255,cv2.LINE_8,4)
+    ml=linemerge(unary_union([LineString(R(n['p'])) for n in d['n'] if n['g'].get('natural')=='coastline']));fr=box(-2560,-1950,2800,2160)
+    for p in polygonize(unary_union([fr.boundary]+(list(ml.geoms) if hasattr(ml,'geoms') else [ml]))):
+        if p.contains(Point(60,560)): cv2.fillPoly(wa,[P(np.array(p.exterior.coords))],255,cv2.LINE_8,4);[cv2.fillPoly(wa,[P(np.array(i.coords))],0,cv2.LINE_8,4) for i in p.interiors]
+    for n in d['n']:
+        if n['g'].get('natural')=='water' and 'p' in n and len(n['p'])>5: cv2.fillPoly(wa,[P(R(n['p']))],255,cv2.LINE_8,4)
+    wa=cv2.erode(wa,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13))) # a deck may reach 5 m out over the quay
+    return lambda p,wet:(lambda u,v:im[v,u]>0 or (wet and wa[v,u]>0))(int((p[0]-X0)/PX),int((N1-p[1])/PX))
+def room(q,want):
+    hit=solid();n=len(q)
+    for it in range(7):
+        t=np.roll(q,-2,0)-np.roll(q,2,0);t/=np.hypot(*t.T)[:,None];R=np.c_[t[:,1],-t[:,0]];f=np.zeros((n,2))
+        for c,sg in((0,-1),(1,1)):
+            for i in range(n):
+                wet=not hit(q[i],True) and not hit(q[(i+6)%n],True) and not hit(q[i-6],True);f[i,c]=next((x for x in np.arange(1,want+6,.5) if hit(q[i]+R[i]*sg*x,wet)),want+6)
+        from scipy.ndimage import minimum_filter1d
+        g=np.c_[minimum_filter1d(f[:,0],13,mode='wrap'),minimum_filter1d(f[:,1],13,mode='wrap')];need=np.where(g.min(1)<want,(g[:,1]-g[:,0])/2,0);need=np.sign(need)*np.minimum(np.abs(need),want-np.minimum(g.min(1),want))
+        q=q+R*gaussian_filter1d(need,5,mode='wrap')[:,None];q=np.c_[gaussian_filter1d(q[:,0],2,mode='wrap'),gaussian_filter1d(q[:,1],2,mode='wrap')]
+    print('tightest',f.min(0),'at',f.argmin(0)*2,'narrow part %.2f'%(f.min(1)<want-1).mean());return q
 out={};im=cv2.imread('shots/map.jpg');S=.42;x0,y1=-2300,2010
 for i,(id,t) in enumerate(DT.T.items()):
     q,n=route(t['w'],t['loop']);s=smooth(q,t['loop'],3,R=8);s,gap=centre(s,t['loop']);s=smooth(s,t['loop'],t.get('sig',7),R=t.get('R',14))
+    if 'room' in t: s=smooth(room(s,t['room']),t['loop'],3,R=t.get('R',14))
     L=len(s)*2;c=np.roll(s,-1,0)+np.roll(s,1,0)-2*s;k=np.hypot(*c.T)/4
     seq=[];[seq.append(a) for a in n if not seq or seq[-1]!=a];print(id,'len',L,'gap max %.0f'%gap.max(),'min R %.0f'%(1/k[3:-3].max()),'|',' > '.join(seq)[:900]);out[id]=s
-    px=np.array([[(x-x0)*S*8,(y1-y)*S*8] for x,y in s],np.int32);col=[(255,0,160),(0,0,255),(0,120,0),(200,60,0)][i];cv2.polylines(im,[px],t['loop'],(255,255,255),9,cv2.LINE_AA,3);cv2.polylines(im,[px],t['loop'],col,5,cv2.LINE_AA,3)
+    px=np.array([[(x-x0)*S*8,(y1-y)*S*8] for x,y in s],np.int32);col=[(255,0,160),(0,0,255),(0,120,0),(200,60,0),(200,0,200),(200,120,0)][i];cv2.polylines(im,[px],t['loop'],(255,255,255),9,cv2.LINE_AA,3);cv2.polylines(im,[px],t['loop'],col,5,cv2.LINE_AA,3)
     for j in range(0,len(s),100): cv2.putText(im,f'{id[0]}{j*2}',(px[j][0]//8+5,px[j][1]//8),0,.42,col,1,cv2.LINE_AA)
 json.dump({k:v.round(2).tolist() for k,v in out.items()},open('data/route.json','w'));cv2.imwrite('shots/routes.jpg',im[300:],[1,86])
