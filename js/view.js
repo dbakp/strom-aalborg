@@ -26,6 +26,8 @@ export class Cam {
     let x = c.x - Math.sin(yaw) * d, z = c.z + Math.cos(yaw) * d; const n = tr.near(x, z, c.s, this.q ??= {}, 16), L = tr.at(n.d > 0 ? tr.r : tr.l, n.s) - .55, lim = tr.at(tr.lim[n.d > 0 ? 1 : 0], n.s) + 1.2; const mx = Math.max(1.5, Math.min(L, lim)); if (Math.abs(n.d) > mx) { const p = tr.pos(n.s, Math.sign(n.d) * mx, this.q3 ??= {}); x = p.x; z = p.z; } const gy = Math.max(this.py, n.y - .1); this.sh = ease(this.sh, 0, 7, dt); this.t += dt; const S = this.sh + (c.surf ? .010 : .003) * sp + (c.boost ? .010 : 0), jx = Math.sin(this.t * 61) * S, jy = Math.sin(this.t * 73 + 1) * S;
     const k = this.c; k.position.set(x + jx, gy + h + jy, z); const ah = port ? 5 : 6.5, tx = c.x + Math.sin(yaw) * ah, tz = c.z - Math.cos(yaw) * ah, ty = this.py + (port ? .7 : .95) + tr.slope(c.s) * ah * .6; k.up.set(Math.cos(yaw) * Math.sin(this.lean), Math.cos(this.lean), Math.sin(yaw) * Math.sin(this.lean)); k.lookAt(tx, ty, tz); this.set(asp, this.fov); return k;
   }
+  // the mirror: what is coming up behind
+  back(c, asp) { const k = this.bk ??= new THREE.PerspectiveCamera(46, 1, .3, 900), f = [Math.sin(c.a), -Math.cos(c.a)]; k.position.set(c.x + f[0] * .6, c.y + 1.75, c.z + f[1] * .6); k.up.set(0, 1, 0); k.lookAt(c.x - f[0] * 20, c.y + .7, c.z - f[1] * 20); k.aspect = asp; k.fov = 17; k.updateProjectionMatrix(); k.updateMatrixWorld(); return k; }
   // cameras standing along the road, one after the other, following the car past
   tv(c, tr, dt, asp, shift) {
     if (c.v < 4) return null; let T = this.tvs; if (T) { T.t += dt; const dx = c.x - T.x, dz = c.z - T.z, away = dx * Math.sin(c.a) - dz * Math.cos(c.a); if ((away > 0 && Math.hypot(dx, dz) > T.end) || T.t > 7) T = null; }

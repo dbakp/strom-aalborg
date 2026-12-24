@@ -204,16 +204,17 @@ export class Gfx {
     this.mDown = M(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float first,thr;void main(){vec3 a=max(texture2D(t,vUv).rgb,0.)*4.;for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px).rgb*2.;}for(int i=0;i<4;i++){vec2 o=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i-2)*2.-1.);a+=texture2D(t,vUv+o*px*2.).rgb;}a/=16.;if(first>.5){if(!(a.r<1e4))a=vec3(0.);a=min(a,vec3(9.));float l=max(a.r,max(a.g,a.b));a*=smoothstep(thr*.5,thr*2.2,l);}gl_FragColor=vec4(a,1.);}`, { t: T(), px: V2(), first: T(0), thr: T(1.2) });
     this.mUp = M('varying vec2 vUv;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 a=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px*.75).rgb;}gl_FragColor=vec4(texture2D(b,vUv).rgb+a*.25*k,1.);}', { t: T(), b: T(), px: V2(), k: T(1) });
     this.mRay = M('varying vec2 vUv;uniform sampler2D t;uniform vec2 s;uniform float k;void main(){vec2 d=(s-vUv)/26.*.86;vec2 p=vUv+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);vec3 a=vec3(0.);float w=1.;for(int i=0;i<26;i++){vec3 c=texture2D(t,p).rgb;a+=min(c,vec3(5.))*w;w*=.955;p+=d;}gl_FragColor=vec4(a/26.*k,1.);}', { t: T(), s: V2(), k: T(1) });
-    this.mOut = M((o.taps ? '#define NB 4\n' : '#define NB 7\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float boost,uT,fade,asp,sat,expo,con,bk,vig;uniform vec3 fcol,lo,hi;uniform vec2 px;
+    this.mOut = M((o.taps ? '#define NB 4\n' : '#define NB 7\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float flip,boost,uT,fade,asp,sat,expo,con,bk,vig;uniform vec3 fcol,lo,hi;uniform vec2 px;
       vec3 aces(vec3 x){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(b*x,0.,1.);}
       vec3 S(vec2 u){return texture2D(t,u).rgb;}
-      void main(){vec2 c=vUv-vec2(.5,.48);float r=length(c*vec2(asp>1.?1.:asp,asp>1.?1./asp*1.3:1.));vec3 a;float k=boost*smoothstep(.22,.7,r)*.05;
-        if(k>.0008){a=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<NB;i++){float f=(float(i)+j)/float(NB);vec2 p=vUv-c*k*f*2.2;a+=vec3(S(p+c*k*.12).r,S(p).g,S(p-c*k*.12).b);}a/=float(NB);}
-        else{a=S(vUv);vec3 e=(S(vUv+vec2(px.x,0.))+S(vUv-vec2(px.x,0.))+S(vUv+vec2(0.,px.y))+S(vUv-vec2(0.,px.y)))*.25;vec3 w=a/(1.+a),we=e/(1.+e);w=clamp(w+(w-we)*.35,0.,.995);a=w/(1.-w);}
-        a+=texture2D(b,vUv).rgb*bk+texture2D(y,vUv).rgb; a*=expo*(1.03-vig*smoothstep(.35,1.,r));
+      vec2 fu;
+      void main(){fu=flip>.5?vec2(1.-vUv.x,vUv.y):vUv;vec2 c=fu-vec2(.5,.48);float r=length(c*vec2(asp>1.?1.:asp,asp>1.?1./asp*1.3:1.));vec3 a;float k=boost*smoothstep(.22,.7,r)*.05;
+        if(k>.0008){a=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<NB;i++){float f=(float(i)+j)/float(NB);vec2 p=fu-c*k*f*2.2;a+=vec3(S(p+c*k*.12).r,S(p).g,S(p-c*k*.12).b);}a/=float(NB);}
+        else{a=S(fu);vec3 e=(S(fu+vec2(px.x,0.))+S(fu-vec2(px.x,0.))+S(fu+vec2(0.,px.y))+S(fu-vec2(0.,px.y)))*.25;vec3 w=a/(1.+a),we=e/(1.+e);w=clamp(w+(w-we)*.35,0.,.995);a=w/(1.-w);}
+        a+=texture2D(b,fu).rgb*bk+texture2D(y,fu).rgb; a*=expo*(1.03-vig*smoothstep(.35,1.,r));
         a=aces(a); float l=dot(a,vec3(.2126,.7152,.0722)); a=mix(vec3(l),a,sat); a=mix(a*lo,a*hi,smoothstep(.05,.6,l)); a=mix(a,a*a*(3.-2.*a),con);
         a=mix(a,fcol,fade); a=pow(max(a,0.),vec3(1./2.2)); a+=(fract(sin(dot(gl_FragCoord.xy+uT*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/95.; gl_FragColor=vec4(a,1.);}`,
-      { t: T(), b: T(), y: T(), boost: T(0), uT: T(0), fade: T(0), asp: T(1), sat: T(1.1), expo: T(1), con: T(.2), bk: T(.08), vig: T(.4), fcol: { value: new THREE.Vector3(0, 0, 0) }, lo: v3(), hi: v3(), px: V2() });
+      { t: T(), b: T(), y: T(), flip: T(0), boost: T(0), uT: T(0), fade: T(0), asp: T(1), sat: T(1.1), expo: T(1), con: T(.2), bk: T(.08), vig: T(.4), fcol: { value: new THREE.Vector3(0, 0, 0) }, lo: v3(), hi: v3(), px: V2() });
   }
   light(p) { // a preset from config
     const s = (k, a) => U[k].value.fromArray(a); sunDir.fromArray(p.sun).normalize(); s('uZen', p.zen); s('uMidA', p.midA); s('uMidB', p.midB); s('uHorA', p.horA); s('uHorB', p.horB); s('uGlow', p.glow); s('uSkyP', p.sky); s('uClA', p.cloudA); s('uClB', p.cloudB); U.uHaze.value = p.haze; U.uNight.value = p.night; U.uWet.value = p.wet;
@@ -245,7 +246,7 @@ export class Gfx {
     let src = s.lit; for (let q = 0; q < 6; q++) { const m = this.mDown.uniforms; m.t.value = src.texture; m.px.value.set(1 / src.width, 1 / src.height); m.first.value = q ? 0 : 1; this.pass(this.mDown, s.d[q]); src = s.d[q]; }
     for (let q = 4; q >= 0; q--) { const m = this.mUp.uniforms; m.t.value = src.texture; m.b.value = s.d[q].texture; m.px.value.set(1 / src.width, 1 / src.height); m.k.value = 1.12; this.pass(this.mUp, s.u[q]); src = s.u[q]; }
     { const q = this.v.copy(sunDir).multiplyScalar(1000).add(cam.position).project(cam), f = cam.getWorldDirection(this.v2), on = f.dot(sunDir) > .1 && p.night < .9 ? Math.max(0, 1 - Math.max(0, Math.max(Math.abs(q.x), Math.abs(q.y)) - .9) / .9) : 0, m = this.mRay.uniforms; m.t.value = s.d[1].texture; m.s.value.set(q.x * .5 + .5, q.y * .5 + .5); m.k.value = on * .22; if (on > 0 || s.rayOn !== 0) this.pass(this.mRay, s.ray); s.rayOn = on; }
-    const u = this.mOut.uniforms; u.t.value = s.lit.texture; u.b.value = s.u[0].texture; u.y.value = s.ray.texture; u.boost.value = fx.boost || 0; u.uT.value = (performance.now() / 1000) % 10; u.fade.value = fx.fade || 0; u.asp.value = rect.w / rect.h; u.px.value.set(1 / w, 1 / h);
+    const u = this.mOut.uniforms; u.t.value = s.lit.texture; u.b.value = s.u[0].texture; u.y.value = s.ray.texture; u.flip.value = fx.flip ? 1 : 0; u.boost.value = fx.boost || 0; u.uT.value = (performance.now() / 1000) % 10; u.fade.value = fx.fade || 0; u.asp.value = rect.w / rect.h; u.px.value.set(1 / w, 1 / h);
     r.setRenderTarget(null); const d = this.dpr, H = this.h; r.setViewport(Math.round(rect.x * d), Math.round((H - rect.y - rect.h) * d), Math.round(rect.w * d), Math.round(rect.h * d)); this.fs.material = this.mOut; r.render(this.fsS, this.fsC); r.setViewport(0, 0, Math.round(this.w * d), Math.round(H * d));
   }
 }

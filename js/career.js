@@ -54,7 +54,7 @@ function mk(c, ci, i, [type, rev, alt, laps, lv, track]) { return { id: `${ci}.$
 export const steep = e => e.quick || e.ch < 1 ? 1 : 1 + .09 * e.ch; // later districts ask for more style
 // the strength at which an average driver wins half the time, measured with test/career.mjs solve
 const EVEN = { duel: [.07, -.45, -.60, 0, .40, -.20, -.52], race: { harbour: .6, oldtown: .9, vestby: .8, hills: 1.35, ostby: .75, bridge: 1.1 } };
-export const chaseLevel = (e, l) => [.22, -1.4, .07, -.5, -.37, -1.5, .22][Math.max(0, e.ch)] + { easy: -.6, normal: -.25, hard: .15 }[l];
+export const chaseLevel = (e, l) => [.14, 0, .1, .28, .24, .14, .55][Math.max(0, e.ch)] + { easy: .1, normal: 0, hard: .3 }[l];
 export const NEED = 7; // stars in a district before its boss turns up
 export class Career {
   constructor(S) { this.s = S.cr ??= { st: {}, fail: {}, won: {}, seen: {} }; }
