@@ -1,8 +1,8 @@
 # Audit: how much of the real street network (data/raw.json, OSM) can be driven in free drive (assets/streets.json), and how far the race routes lie from the real centre lines
-import json,math,sys,collections,numpy as np
+import json,math,sys,os,collections,numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
-D=json.load(open('data/raw.json'));S=json.load(open('assets/streets.json'));TR=json.load(open('data/tracks.json'))['tracks']
+D=json.load(open('data/raw.json'));S=json.load(open(os.environ.get('S','assets/streets.json')));TR=json.load(open('data/tracks.json'))['tracks']
 X0,X1,N0,N1=-1600,1370,-1900,1070
 sol=np.array(Image.open('assets/solid.png')).astype(float)
 def solid(x,z):
@@ -16,7 +16,7 @@ gp=[];closed=0;glen=collections.Counter();gname=collections.Counter();NM=S.get('
 for e in S['e']:
     if e[2]>4: continue
     p=[S['n'][e[0]],*[e[7][i:i+2] for i in range(0,len(e[7]),2)],S['n'][e[1]]];q,L=dens(p)
-    if (solid(q[:,0],q[:,1])<(.75 if e[2]==4 else 1.25)).any(): closed+=L;continue
+    if (solid(q[:,0],q[:,1])<(float(os.environ.get('PED',.75)) if e[2]==4 else 1.25)).any(): closed+=L;continue
     gp.append(q);glen[e[2]]+=L
     if len(e)>8 and e[8]>=0: gname[NM[e[8]]]+=L
 gk=cKDTree(np.vstack(gp))
