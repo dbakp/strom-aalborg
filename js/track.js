@@ -1,8 +1,10 @@
 // A track is a line through real streets: where it is, how it bends, how wide it is and where the walls stand.
 const lerp = (a, b, t) => a + (b - a) * t, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+// the same streets driven the other way
+export const flip = t => { const R = a => a.slice().reverse(), n = t.x.length; return { ...t, x: R(t.x), n: R(t.n), y: R(t.y), hw: R(t.hw), l: R(t.r), r: R(t.l), sf: R(t.sf), zs: t.zs.map(z => n - 1 - z).reverse() }; };
 export class Track {
-  constructor(id, t, cfg) {
-    this.id = id; this.cfg = cfg; this.loop = t.loop; let n = t.x.length; const D = 2; let sh = 0; const K = [];
+  constructor(id, t, cfg, rev) {
+    if (rev) t = flip(t); this.rev = !!rev; this.id = id; this.cfg = cfg; this.loop = t.loop; let n = t.x.length; const D = 2; let sh = 0; const K = [];
     for (let i = 0; i < n; i++) { const a = (i - 2 + n) % n, b = (i + 2) % n, h1 = Math.atan2(t.x[i] - t.x[a], t.n[i] - t.n[a]), h2 = Math.atan2(t.x[b] - t.x[i], t.n[b] - t.n[i]); K.push(Math.abs(wrapA(h2 - h1)) / 4); }
     if (t.loop) { let best = 1e9; for (let i = 0; i < n; i += 4) { let c = 0; for (let k = -34; k < 60; k++) c += Math.min(.06, K[(i + k + n) % n]) * (k > 0 && k < 40 ? 1.6 : 1); let w = 99; for (let k = -30; k < 20; k++) w = Math.min(w, t.hw[(i + k + n) % n]); c += Math.max(0, 7.5 - w) * .25; if (c < best) { best = c; sh = i; } } if (cfg.start != null) sh = cfg.start; }
     const R = a => a.map((_, i) => a[(i + sh) % n]); this.x = Float32Array.from(R(t.x)); this.z = Float32Array.from(R(t.n), v => -v); this.y = Float32Array.from(R(t.y)); this.hw = Float32Array.from(R(t.hw)); this.l = Float32Array.from(R(t.l)); this.r = Float32Array.from(R(t.r)); this.sf = R(t.sf); this.zs = t.zs.map(z => ((z - sh + n) % n) * D).sort((a, b) => a - b); this.n = n; this.ds = D; this.shift = sh;

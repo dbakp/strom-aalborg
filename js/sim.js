@@ -17,12 +17,22 @@ export class Car {
 }
 export const TRAFFIC = { harbour: [7, 3], bridge: [6, 6], oldtown: [0, 0], hills: [4, 0] };
 export const EASY = { lat: 8.5, stop: 6, gain: 8, road: 1, grip: 2.4, sharp: .026 };
+// any strength between easy (0), normal (1) and hard (2), and a little past it
+export const mixLevel = v => { const K = ['easy', 'normal', 'hard'], i = Math.max(0, Math.min(1, Math.floor(v))), t = v - i, a = LEVEL[K[i]], b = LEVEL[K[i + 1]], o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.lo = Math.max(.008, o.lo); return o; };
 export class Race {
   constructor(track, cars, o = {}) {
-    this.tr = track; this.cars = cars; this.t = -3.9; this.mode = o.mode || 'race'; this.level = { ...LEVEL[o.level || 'normal'] }; { const f = track.cfg.pace || 1; this.level.t *= f; this.level.a *= f; this.level.g *= f; } if (o.lift) { this.level.g *= 1 + o.lift * .9; this.level.a *= 1 + o.lift; this.level.t *= 1 + o.lift * .45; } this.wet = track.cfg.wet; this.G = this.wet > .5 ? .90 : this.wet > .1 ? .97 : 1; this.order = cars.slice(); this.r = mulberry(o.seed || 7); this.q = {}; this.over = false; this.onEv = () => { };
-    this.total = track.loop ? track.len * track.laps : track.finish - track.start; const n = track.n;
+    this.tr = track; this.cars = cars; this.t = -3.9; this.mode = o.mode || 'race'; this.laps = o.laps || track.laps; this.pick = o.pick; this.level = typeof o.level === 'number' ? mixLevel(o.level) : { ...LEVEL[o.level || 'normal'] }; { const f = track.cfg.pace || 1; this.level.t *= f; this.level.a *= f; this.level.g *= f; } if (o.lift) { this.level.g *= 1 + o.lift * .9; this.level.a *= 1 + o.lift; this.level.t *= 1 + o.lift * .45; } this.wet = track.cfg.wet; this.G = this.wet > .5 ? .90 : this.wet > .1 ? .97 : 1; this.order = cars.slice(); this.r = mulberry(o.seed || 7); this.q = {}; this.over = false; this.onEv = () => { };
+    this.total = this.mode === 'knockout' ? 1e9 : track.loop ? track.len * this.laps : track.finish - track.start; const n = track.n;
     cars.forEach((c, i) => { const hw = track.at(track.hw, track.start), back = 4 + i * 7.5 + 2.3, d = (i % 2 ? 1 : -1) * hw * .42, p = track.pos(track.start - back, d); Object.assign(c, { x: p.x, z: p.z, y: p.y, a: p.h, s: (track.start - back + track.len) % track.len, d, prog: -back, i, hd: p.h }); c.ai = { bias: (this.r() - .5) * 1.4, nerve: .97 + this.r() * .05, show: this.r() < .75, t: 0 }; c.prof = track.profile(c.p.grip * this.G * (c.human ? 1.55 : this.level.g * c.ai.nerve) * 1.05, c.human ? 13.5 : 14.5, c.p.top); });
+    if (this.mode === 'knockout') { this.koGap = o.gap || 17; this.ko = o.first || 24; } if (this.mode === 'traps') this.traps = this.cameras(o.cams || 4);
     this.civ = o.traffic ? this.civil(o.traffic) : []; this.all = this.civ.length ? cars.concat(this.civ) : cars;
+  }
+  // speed cameras stand where the road lets you go fastest, spread over the lap
+  cameras(n) { const T = this.tr, a = T.loop ? 0 : T.start + 200, b = T.loop ? T.len : T.finish - 60, prof = T.profile(17 * 1.3, 14, 70), out = []; for (let i = 0; i < n; i++) { let bs = 0, bv = -1; for (let s = a + (b - a) * (i + .12) / n; s < a + (b - a) * (i + .9) / n; s += 6) { const v = T.at(prof, s) + Math.min(...[0, 10, 20].map(q => T.at(prof, s + q))) - abs(T.at(T.k, s)) * 90; if (v > bv) { bv = v; bs = s; } } out.push(bs); } return out; }
+  camStep(c) { const T = this.tr; c.ti ??= 0; c.cam ??= []; const n = this.traps.length, lap = Math.floor(c.ti / n), at = this.traps[c.ti % n] + lap * T.len - (T.loop ? 0 : T.start); if (c.prog >= at && c.prog < this.total + 5) { const k = Math.round(c.v * 3.6); c.ti++; if (at > 0) { c.cam.push(k); c.sum = (c.sum || 0) + k; this.ev(c, 'flash', k); } } c.nextCam = at - c.prog; if (c.ti >= n * (T.loop ? this.laps : 1)) c.nextCam = -1; }
+  knock() { // every few seconds the last car is out
+    const L = this.cars.filter(c => !c.done).sort((a, b) => b.prog - a.prog); if (this.t < this.ko || L.length < 2) return; this.ko += this.koGap; const c = L[L.length - 1]; c.done = c.kod = true; c.time = this.t; c.finish = L.length; this.ev(c, 'ko', L.length); this.onEv(this.cars.find(q => q.human) || c, 'someoneOut', c);
+    if (L.length === 2) { const w = L[0]; w.done = true; w.time = this.t; w.finish = 1; this.ev(w, 'finish', 1); }
   }
   // everyday traffic: some cars going your way, some coming towards you where the road is wide
   civil(f) {
@@ -51,10 +61,10 @@ export class Race {
   pace(c) { if (c.human) return 1; let h = -1e9; for (const o of this.cars) if (o.human && !o.done) h = Math.max(h, o.prog); if (h < -1e8) return 1; let g = h - c.prog; g -= cl(g, -45, 25); return 1 + cl(g / 600, -this.level.lo, .10); }
   step(inputs) {
     const dt = DT, T = this.tr; this.t += dt; const go = this.t >= 0;
-    for (const c of this.cars) {
+    for (const c of this.cars) { if (c.out) continue;
       const I = c.human && !c.done ? inputs[c.pl] : null; c.in ??= { steer: 0, drift: false, brake: false, boost: false, gas: 1 }; const u = I ? Object.assign(c.in, { steer: I.steer, drift: I.drift, brake: I.brake, boost: I.boost, gas: 1 }) : this.drive(c);
       if (!go) { u.gas = 0; u.drift = u.brake = u.boost = false; c.st += (u.steer - c.st) * Math.min(1, dt * 9); c.v = 0; c.load = Math.max(0, Math.min(1, (this.t + 1) * .6)); continue; }
-      const P = c.p, bump = c.human ? 1 : this.level.a * lerp(1, this.pace(c), 1.2), G = P.grip * this.G * 1.03 * (c.human ? 1 : this.level.k); if (c.done) { u.gas *= .55; u.boost = false; if (!T.loop && c.s > T.finish + 25) { u.gas = 0; u.brake = c.v > .5; u.drift = false; } }
+      const P = c.p, bump = c.human ? 1 : this.level.a * lerp(1, this.pace(c), 1.2), G = P.grip * this.G * 1.03 * (c.human ? 1 : this.level.k); if (c.kod) { u.gas = 0; u.boost = false; u.brake = c.v > .5; u.drift = false; } else if (c.done) { u.gas *= .55; u.boost = false; if (!T.loop && c.s > T.finish + 25) { u.gas = 0; u.brake = c.v > .5; u.drift = false; } }
       c.st += (u.steer - c.st) * Math.min(1, dt * (abs(u.steer) > abs(c.st) ? 9 : 13)); const st = c.st, v2 = Math.max(9, c.v * c.v);
       if (I && c.easy) { // one thumb is enough: hold into a sharp corner and the car slides by itself, tap Drift and the slide lasts the corner
         const sg = abs(u.steer) > .5 ? sgn(u.steer) : 0; c.hold = sg && sg === c.hs ? (c.hold || 0) + dt : 0; c.hs = sg; if (u.drift && !c.dw) c.latch = 1.1; c.dw = u.drift; c.latch = Math.max(0, (c.latch || 0) - dt);
@@ -88,7 +98,7 @@ export class Race {
       // body on its springs
       const sf = T.sf[T.i(Math.round(c.s / 2))], rough = (sf ? .010 : .003) * Math.min(1, c.v / 25); c.surf = sf; c.hv += ((-c.heave) * 190 - c.hv * 15 + (this.r() - .5) * rough * 5200) * dt; c.heave = cl(c.heave + c.hv * dt, -.05, .05); c.roll += (cl(lat / G, -1.2, 1.2) * -.052 - c.roll) * Math.min(1, dt * 6); c.pitch += (cl(ac / 15, -1.2, 1) * .022 - c.pitch) * Math.min(1, dt * 6);
     }
-    if (go) { for (const c of this.civ) this.civStep(c, dt); for (const c of this.cars) if (c.sn) { c.sn *= Math.exp(-16 * dt); if (abs(c.sn) < .001) c.sn = 0; } this.bumpCars(); } this.rank();
+    if (go) { if (this.mode === 'knockout') this.knock(); for (const c of this.cars) { if (this.traps && c.human && !c.done) this.camStep(c); if (c.kod && this.t - c.time > 3.5 && !c.human && !c.out) { c.out = true; c.x = 1e6; c.v = 0; } } for (const c of this.civ) this.civStep(c, dt); for (const c of this.cars) if (c.sn) { c.sn *= Math.exp(-16 * dt); if (abs(c.sn) < .001) c.sn = 0; } this.bumpCars(); } this.rank();
   }
   place_(c) { const T = this.tr, n = T.near(c.x, c.z, c.s, this.q2 ??= {}, 10); let ds = n.s - c.s; if (T.loop) { if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len; } c.prog += ds; c.s = n.s; c.d = n.d; c.hr = n.h; c.y = n.y; c.hd = c.a + c.phi + (c.sn || 0); }
   wall(c) { const a0 = c.a; this.wall_(c); if (c.a !== a0) { c.sn = cl((c.sn || 0) + wrapA(a0 - c.a), -.9, .9); } }
@@ -102,9 +112,9 @@ export class Race {
       const wa = b.p.w / (a.p.w + b.p.w), wb = 1 - wa; a.x -= nx * best * wa * .6; a.z -= nz * best * wa * .6; b.x += nx * best * wb * .6; b.z += nz * best * wb * .6; const V = c => [Math.sin(c.a) * c.v, -Math.cos(c.a) * c.v], va = V(a), vb = V(b), rv = (va[0] - vb[0]) * nx + (va[1] - vb[1]) * nz; if (rv > 0) { const J = rv * 1.25; const put = (c, v, s) => { v[0] += nx * J * s; v[1] += nz * J * s; const n = Math.hypot(v[0], v[1]); if (n > .5) { const h = Math.atan2(v[0], -v[1]), q = cl(wrapA(h - c.a), -.35, .35); if (c.civ) { c.phv = (c.phv || 0) + cl(q * 12 + sgn(q || 1) * rv * .12, -7, 7); } else c.sn = (c.sn || 0) - q; c.a += q; } c.v = Math.min(n, c.v + 4); }; put(a, va, -wa); put(b, vb, wb); if (rv > .9 && !a.off && !b.off) { const h = rv > 5 ? 'bumpHard' : 'bumpSoft'; if (a.human) this.ev(a, h, rv); else if (b.human) this.ev(b, h, rv); a.off = b.off = .25; } } this.place_(a); this.place_(b); a.civ ? this.civWall(a) : this.wall(a); b.civ ? this.civWall(b) : this.wall(b); }
   }
   rank() {
-    const T = this.tr, c0 = this.cars[0]; for (const c of this.cars) if (!c.done && this.t > 0) { const lap = T.loop ? Math.floor(Math.max(0, c.prog) / T.len) : 0; if (lap > c.lap) { c.lap = lap; c.laps.push(c.lapT); if (!c.best || c.lapT < c.best) c.best = c.lapT; c.lapT = 0; if (c.prog < this.total) this.ev(c, lap === T.laps - 1 ? 'finalLap' : 'lap', c.laps.at(-1)); } if (c.prog >= this.total) { if (c.chain > 0) { const v = Math.round(c.chain / 10) * 10; c.pts += v; c.tally.drift += v; c.chain = 0; c.mult = 1; } c.done = true; c.time = this.t; this.fin = (this.fin || 0) + 1; c.finish = this.fin; if (!T.loop) { c.laps.push(c.time); c.best = c.time; } this.ev(c, 'finish', c.finish); } }
-    if (c0 && this.mode === 'drift') { this.order.sort((a, b) => (b.pts + b.chain) - (a.pts + a.chain)); this.order.forEach((c, i) => c.place = i + 1); this.ended(); return; }
-    this.order.sort((a, b) => (a.finish || 99) - (b.finish || 99) || b.prog - a.prog); this.order.forEach((c, i) => { if (c.place !== i + 1) { if (c.human && this.t > 2 && !c.done) { const up = c.place > i + 1; this.ev(c, up ? 'pass' : 'overtaken'); if (up && this.t - (c.pt || -9) > 2.5) { c.pt = this.t; c.pts += 250; c.tally.pass += 250; } } c.place = i + 1; } }); this.ended();
+    const T = this.tr, c0 = this.cars[0]; for (const c of this.cars) if (!c.done && this.t > 0) { const lap = T.loop ? Math.floor(Math.max(0, c.prog) / T.len) : 0; if (lap > c.lap) { c.lap = lap; c.laps.push(c.lapT); if (!c.best || c.lapT < c.best) c.best = c.lapT; c.lapT = 0; if (c.prog < this.total) this.ev(c, lap === this.laps - 1 ? 'finalLap' : 'lap', c.laps.at(-1)); } if (c.prog >= this.total) { if (c.chain > 0) { const v = Math.round(c.chain / 10) * 10; c.pts += v; c.tally.drift += v; c.chain = 0; c.mult = 1; } c.done = true; c.time = this.t; this.fin = (this.fin || 0) + 1; c.finish = this.fin; if (!T.loop) { c.laps.push(c.time); c.best = c.time; } this.ev(c, 'finish', c.finish); } }
+    if (c0 && (this.mode === 'drift' || this.mode === 'traps')) { this.order.sort((a, b) => (b.pts + b.chain) - (a.pts + a.chain)); this.order.forEach((c, i) => c.place = i + 1); this.ended(); return; }
+    this.order.sort(this.mode === 'knockout' ? (a, b) => (a.kod ? a.finish : 0) - (b.kod ? b.finish : 0) || b.prog - a.prog : (a, b) => (a.finish || 99) - (b.finish || 99) || b.prog - a.prog); this.order.forEach((c, i) => { if (c.place !== i + 1) { if (c.human && this.t > 2 && !c.done) { const up = c.place > i + 1; this.ev(c, up ? 'pass' : 'overtaken'); if (up && this.t - (c.pt || -9) > 2.5) { c.pt = this.t; c.pts += 250; c.tally.pass += 250; } } c.place = i + 1; } }); this.ended();
   }
   ended() { const hs = this.cars.filter(c => c.human), f = hs.filter(c => c.done); this.over = f.length === hs.length || (f.length > 0 && this.t - Math.min(...f.map(c => c.time)) > 45); }
   estimate(c) { if (c.done) return c.time; const v = Math.max(18, c.prog / Math.max(1, this.t)); return this.t + (this.total - c.prog) / v; }

@@ -1,0 +1,12 @@
+// Your best run, kept small: ten places a second, four numbers each.
+const KEY = 'stromGhost'; let all; const load = () => { if (!all) try { all = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { all = {}; } return all; };
+const pack = a => { const b = new Uint8Array(Int16Array.from(a).buffer); let s = ''; for (let i = 0; i < b.length; i += 4096) s += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(s); }, unpack = s => { const t = atob(s), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return new Int16Array(b.buffer); };
+export class Recorder { constructor() { this.d = []; this.p = []; this.n = 0; } step(c, t) { if (t < 0 || c.done) return; while (this.n * .1 <= t) { this.d.push(Math.round(c.x * 10), Math.round(c.z * 10), Math.round(c.y * 20), Math.round(Math.atan2(Math.sin(c.hd), Math.cos(c.hd)) * 5000)); this.p.push(Math.round(c.prog)); this.n++; } } }
+export function keep(key, time, car, col, rec) { const a = load(), o = a[key]; if (o && o.t <= time) return false; a[key] = { t: time, car, col, d: pack(rec.d), p: pack(rec.p.map(v => Math.max(-30000, Math.min(30000, v)))), w: Date.now() }; const K = Object.keys(a); if (K.length > 14) { K.sort((x, y) => a[x].w - a[y].w); delete a[K[0]]; } try { localStorage.setItem(KEY, JSON.stringify(a)); } catch { delete a[K[0]]; } return true; }
+export class Ghost {
+  static get(key) { const o = load()[key]; return o ? new Ghost(o) : null; }
+  constructor(o) { this.time = o.t; this.car = o.car; this.d = unpack(o.d); this.p = unpack(o.p); this.n = this.d.length / 4; this.i = 0; }
+  at(t, c) { const f = Math.max(0, Math.min(this.n - 1.001, t * 10)), i = Math.floor(f), k = f - i, d = this.d, a = i * 4, b = Math.min(this.n - 1, i + 1) * 4, L = (q, s) => (d[a + q] + (d[b + q] - d[a + q]) * k) / s; c.x = L(0, 10); c.z = L(1, 10); c.y = L(2, 20); const h0 = d[a + 3] / 5000, h1 = d[b + 3] / 5000; c.hd = h0 + Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0)) * k; c.hr = c.hd; c.v = Math.hypot(d[b] - d[a], d[b + 1] - d[a + 1]); c.spin += c.v / 21; c.gone = t * 10 > this.n; return c; }
+  // seconds you are behind (+) or ahead (-) at this point of the road
+  delta(prog, t) { const p = this.p; while (this.i < p.length - 1 && p[this.i] < prog) this.i++; while (this.i > 0 && p[this.i - 1] >= prog) this.i--; const a = p[Math.max(0, this.i - 1)], b = p[this.i], k = b > a ? (prog - a) / (b - a) : 0; return t - (this.i - 1 + k) * .1; }
+}
