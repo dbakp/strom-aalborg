@@ -216,7 +216,7 @@ for id,t in TR.items():
 json.dump({'tracks':TR,'bridge':BR},open('data/tracks.json','w'),separators=(',',':'))
 # ---------- walls and roofs ----------
 STY={'red':0,'yellow':1,'plaster':2,'concrete':3,'glass':4,'dark':5,'wood':6,'metal':7,'white':8}
-V=[];I=[];CH={}
+V=[];I=[];CH={};WALLS=[]
 RED=[(150,72,52),(136,62,46),(160,84,60),(122,58,46),(146,80,62)];YEL=[(196,164,112),(184,150,104),(204,176,128)];PLA=[(226,214,190),(214,196,160),(200,170,120),(196,190,180),(222,206,196),(178,186,184),(206,150,110)];TILE=[(150,68,46),(136,60,44),(162,80,54),(120,62,50)];SLATE=[(62,64,70),(74,74,78),(54,56,62)]
 def col(s,d):
     N={'red':(150,70,52),'white':(232,230,224),'yellow':(204,176,120),'black':(44,44,48),'grey':(140,140,142),'gray':(140,140,142),'brown':(110,78,60),'green':(96,120,100),'blue':(90,110,140),'beige':(214,200,170),'maroon':(110,46,42),'silver':(170,174,178)}
@@ -253,7 +253,7 @@ for bi,b in enumerate(B):
     if name is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: name='utzon'
     if name:
         lmout.setdefault(name,[]).append({'poly':[[round(x,2),round(y,2)] for x,y in ring(p)],'levels':b['lv'],'ground':round(float(H(*b['c'])),2),'tags':{k:v for k,v in g.items() if k!='email'}})
-        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke'): continue
+        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus'): continue
     simp=p.simplify(.35);p=simp if simp.is_valid and simp.geom_type=='Polygon' and simp.area>5 else p
     q=ring(p);n=len(q);c=b['c'];m=cell(c);y0=float(min(H(q[:,0],q[:,1])))-.4;yb=float(H(*c));k=b['k'];new=False
     try: new=int(str(g.get('start_date','0'))[:4])>1985
@@ -334,6 +334,9 @@ for bi,b in enumerate(B):
             if 0<=uu<M and 0<=vv<M and (road[vv,uu]>0 or pave[vv,uu]>0) and seed%5<4: sh=1
         lowy=ybase if hit is None else max(ybase,ys-.4 if hit>=eave-.3 else y0+.4+hit-.5)
         nr=np.array([o[0],0,-o[1]])
+        if not blank and b['d']<75 and b['a']>60:
+            mm=(a_+b_)/2;td,ti=tk.query(mm) if 0 else trT.query(mm);vv=allp[ti]-mm
+            if td<62 and (vv@o)>0: WALLS.append([round(float(a_[0]),2),round(float(-a_[1]),2),round(float(b_[0]),2),round(float(-b_[1]),2),round(y0+.4,2),round(eave,2),floors,{3.2:0,2.9:1,4.2:2}[b['fh']],STY[st],seed,*[int(v) for v in cl],max(1,round(L/bay)),sh,round(float(td),1)])
         for (p0,t0),(p1,t1) in zip(ps,ps[1:]):
             h0=ys+(topf(p0) if topf else 0);h1=ys+(topf(p1) if topf else 0)
             P3=((p0[0],lowy,-p0[1]),(p1[0],lowy,-p1[1]),(p1[0],h1,-p1[1]),(p0[0],h0,-p0[1]));w0=lowy-y0-.4
@@ -526,7 +529,7 @@ from matplotlib.path import Path
 wm=np.zeros(GW*GH,bool);gp=np.c_[gX.ravel(),gN.ravel()]
 for f_ in fjord: wm|=Path(np.array(f_.simplify(2).exterior.coords)).contains_points(gp)
 wm=gaussian_filter(wm.reshape(GH,GW).astype(float),.6)
-json.dump({'cells':meta,'grid':{'wm':np.round(wm*9).astype(int).ravel().tolist(),'x0':GX0,'z0':-GN1,'s':GS,'w':GW,'h':GH,'y':np.round(HG,2).ravel().tolist()},'pic':{'x0':X0,'z0':-N1,'size':SZ},'quay':qq},open('data/world.json','w'),separators=(',',':'));log('quay',len(qq))
+log('walls',len(WALLS));json.dump({'walls':WALLS,'cells':meta,'grid':{'wm':np.round(wm*9).astype(int).ravel().tolist(),'x0':GX0,'z0':-GN1,'s':GS,'w':GW,'h':GH,'y':np.round(HG,2).ravel().tolist()},'pic':{'x0':X0,'z0':-N1,'size':SZ},'quay':qq},open('data/world.json','w'),separators=(',',':'));log('quay',len(qq))
 import os
 for f in ['city_v.bin','city_i.bin','world.json','things.json','tracks.json','ground_a.png','ground_b.png']: print(f,os.path.getsize('data/'+f))
 cv2.imwrite('shots/ga.jpg',cv2.resize(A,(1024,1024),interpolation=cv2.INTER_AREA));cv2.imwrite('shots/gb.jpg',cv2.resize(Bm,(1024,1024)))
