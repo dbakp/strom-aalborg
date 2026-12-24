@@ -27,7 +27,7 @@ export class Taxi {
   // a place of your own choice, with the way there on the map
   aim(x, z) { const p = this.path(this.R.car.x, this.R.car.z, x, z); if (!p) return; this.goal = { x, z, rt: 0, L: p.L }; this.route = p.p; }
   // what happened on the street, as heard from the back seat
-  feel(k, v) { const r = this.ride; if (!r) return; if (r.kind === 'cake' && (k === 'wall' || k === 'bumpHard' || k === 'scrape')) this.hurt(k === 'scrape' ? .03 : .07 + v * .014); if (r.kind === 'thrill') { if (k === 'land') this.joy(8 + v * 4); if (k === 'near') this.joy(9); if (k === 'bumpHard') r.m = Math.max(0, r.m - 6); } }
+  feel(k, v) { const r = this.ride; if (!r) return; if (r.kind === 'cake' && (k === 'wall' || k === 'bumpHard' || k === 'scrape') && r.t - (r.ht ?? -9) > (k === 'bumpHard' ? .6 : 1.2)) r.ht = r.t, this.hurt(k === 'scrape' ? .03 : .07 + v * .014); if (r.kind === 'thrill') { if (k === 'land') this.joy(8 + v * 4); if (k === 'near') this.joy(9); if (k === 'bumpHard') r.m = Math.max(0, r.m - 6); } }
   hurt(n) { const r = this.ride; if (r.t < 2) return; r.m = Math.max(0, r.m - n * 100); if (r.said > 2.5 && n > .05) { r.said = 0; this.R.speak(pick(TALK.cake.ow), 1.6); } }
   joy(n) { const r = this.ride, w = r.m; r.m = Math.min(100, r.m + n); if (Math.floor(w / 25) < Math.floor(r.m / 25) && r.said > 1.5) { r.said = 0; this.R.speak(pick(TALK.thrill.ow), 1.4); } }
   step(dt) {
