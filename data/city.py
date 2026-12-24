@@ -261,6 +261,13 @@ def addtris(m,v3,ix,meta,c):
         if n[1]<0: Bb,Cc=Cc,Bb;n=-n
         tri(m,(A,Bb,Cc),((0,0),(0,0),(0,0)),n,meta,c,(0,1,2))
 lmout={}
+SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus')
+def nameof(b):
+    nm=NAMES.get(b['name'])
+    if nm is None and b.get('par') is not None: nm=NAMES.get(outl[b['par']]['name'])
+    if nm is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: nm='utzon'
+    return nm
+GONE={i for i,b in enumerate(B) if nameof(b) in SKIP or b['min']>.5} # modelled by hand, or standing on legs: they hide no wall
 for bi,b in enumerate(B):
     rnd.new(b['new']);p=b['p'];g=b['g'];name=NAMES.get(b['name']);par=b.get('par')
     if name is None and par is not None: name=NAMES.get(outl[par]['name'])
@@ -298,7 +305,7 @@ for bi,b in enumerate(B):
         for t in(.5,.25,.75):
             pt=Point(a_+d*L*t+o*.55)
             for j in near:
-                if B[j]['p'].contains(pt): hit=max(hit or 0,B[j]['eave']+0);break
+                if j not in GONE and B[j]['p'].contains(pt) and B[j]['p'].contains(Point(a_+d*L*t+o*2.)): hit=max(hit or 0,B[j]['eave']+float(H(*B[j]['c']))-yb);break
             else: hit=None;break
         wall.append((a_,b_,L,d,o,hit))
     floors=b['fl'];sl=math.tan(math.radians(43 if st in('red','yellow','white','plaster') and b['dc']<1400 else 30));topf=None;roofs=[]
@@ -323,7 +330,11 @@ for bi,b in enumerate(B):
             r_=lo*.97 if lo<8.5 else 4.6;
             steps=[r_] if n<=8 or r_<2 else [r_*.5,r_];prev=p;hp=0
             for si,s_ in enumerate(steps):
-                inn=p.buffer(-s_,join_style=2);gs=[x for x in (inn.geoms if hasattr(inn,'geoms') else [inn]) if x.area>.02];h1=min(s_,9)*sl*(1 if lo<8.5 else 1)
+                gs=[]
+                for f_ in(1,.96,.9,.8,.65,.45): # a roof whose top would be too small to draw ends a little lower
+                    inn=p.buffer(-s_*f_,join_style=2);gs=[x for x in (inn.geoms if hasattr(inn,'geoms') else [inn]) if x.area>.02]
+                    if gs: s_*=f_;break
+                r_=s_;h1=min(s_,9)*sl*(1 if lo<8.5 else 1)
                 for pp in (prev if isinstance(prev,list) else [prev]):
                     hs=[x for x in gs if pp.buffer(.01).contains(x.representative_point())];ex=ring(pp);v,ix=tess(ex,[ring(x)[::-1] for x in hs]) if hs else tess(ex);z=np.r_[np.full(len(ex),ys+hp),np.full(len(v)-len(ex),ys+h1)];roofs.append((np.c_[v,z],ix))
                 prev=gs;hp=h1
@@ -374,18 +385,23 @@ for bi,b in enumerate(B):
                 k=int((L-2.4)//rr.choice([3.0,3.6,4.4]));
                 for i in range(max(0,k)):
                     mid=a_+d*(L*(i+.5)/k);W_=.66;di=.95;fh_=1.62;z0=ys+di*sl;zt=z0+fh_-.28;back=di+(fh_-.28)/sl+.1
-                    f0=mid-o*di;A=f0-d*W_;Bb=f0+d*W_;A2=mid-o*back-d*W_;B2=mid-o*back+d*W_;v3=lambda q_,z:(q_[0],z,-q_[1]);nr=np.array([o[0],0,-o[1]])
+                    f0=mid-o*di
+                    if not topf and min(p.exterior.distance(Point(*(mid-o*back+d*W_*s_))) for s_ in(-1,1))<min(back,r_)-.25: continue # no dormer where the roof turns the corner
+                    A=f0-d*W_;Bb=f0+d*W_;A2=mid-o*back-d*W_;B2=mid-o*back+d*W_;v3=lambda q_,z:(q_[0],z,-q_[1]);nr=np.array([o[0],0,-o[1]])
                     tri(m,(v3(A,z0-.25),v3(Bb,z0-.25),v3(Bb,zt),v3(A,zt)),((0,.62),(1,.62),(1,.62+zt-z0+.25),(0,.62+zt-z0+.25)),nr,(8,(seed+i*37)%251,1,0),(*dc_,66),(0,1,2,0,2,3))
                     for sg_,P_,Q_ in((-1,A,A2),(1,Bb,B2)):
                         idx=(0,1,2) if sg_>0 else (0,2,1);tri(m,(v3(P_,z0-.1),v3(Q_,zt),v3(P_,zt)),((0,0),)*3,np.array([d[0]*sg_,0,-d[1]*sg_]),(11,seed,0,0),zinc,idx)
                     e_=.14;C0=A-d*e_+o*e_;C1=Bb+d*e_+o*e_;C2=B2+d*e_;C3=A2-d*e_;tri(m,(v3(C0,zt+.02),v3(C1,zt+.02),v3(C2,zt+.10),v3(C3,zt+.10)),((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),zinc,(0,1,2,0,2,3));tri(m,(v3(C0,zt-.10),v3(C1,zt-.10),v3(C1,zt+.02),v3(C0,zt+.02)),((0,0),)*4,nr,(11,seed,0,0),(200,198,190),(0,1,2,0,2,3))
             if not topf and L>9 and rr.random()<.8:
-                ch=a_+d*L*rr.uniform(.2,.8)-o*dep*.9;w=.46;zb=ys+dep*.55*sl;zt=ys+dep*sl+1.2
+                ch=a_+d*L*rr.uniform(.2,.8)-o*dep*.9;w=.46;e_=min(r_,p.exterior.distance(Point(*ch)))
+                if not p.contains(Point(*ch)) or e_<.8: continue
+                zb=ys+(e_-.7)*sl-.3;zt=ys+e_*sl+1.2
                 for o2,t2 in((o,d),(d,-o),(-o,-d),(-d,o)): A=ch+o2*w-t2*w;Bb=ch+o2*w+t2*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([o2[0],0,-o2[1]]),(0,seed,0,1),(124,66,52),(0,1,2,0,2,3))
                 tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
     # chimneys on the older houses
     if not flat and topf and b['a']>70 and (b['d'] if b['new'] else b['d0'])<420 and st in('red','yellow','white','plaster') and rnd.random()<.8:
-        ch=cc+a_*0+np.array([0,0]) if 0 else cc+ax[0]*rnd.uniform(-.3,.3)*max(l0,l1);w=.42;zt=ys+rise+1.1;zb=ys+rise-1.4
+        ch=cc+a_*0+np.array([0,0]) if 0 else cc+ax[0]*rnd.uniform(-.3,.3)*(l0 if abs(ax[0]@e0)>l0*.7 else l1);w=.42;zt=ys+rise+1.1;zb=ys+rise-1.4
+        if not p.contains(Point(*ch)): ch=np.array(p.representative_point().coords[0]);zt=ys+topf(ch)+1.3;zb=ys+topf(ch)-1
         for dx,dy in((1,0),(0,1),(-1,0),(0,-1)):
             o=np.array([dx,dy]);t=np.array([-dy,dx]);A=ch+o*w-t*w;Bb=ch+o*w+t*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([dx,0,-dy]),(0,seed,0,1),(128,64,50),(0,1,2,0,2,3))
         tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))

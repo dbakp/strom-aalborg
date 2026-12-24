@@ -236,7 +236,7 @@ print('dashes',nd,'teeth',teeth,'stops',stops,'zebras',nz,'strips',len(paint))
 zz=[(x,z) for L in Z.g.values() for x,z in L];ZP=np.array(zz)
 paint=[p for i,p in enumerate(paint) if i>=nd or np.hypot(ZP[:,0]-p[0],ZP[:,1]-p[1]).min()>4.5]
 b64=lambda a,sc:base64.b64encode(np.round(np.array(a,float)*sc).astype('<i2').tobytes()).decode()
-out=dict(bays=b64(bays,[10,10,1000,1,1]),walls=b64(walls,[10,10,10,10,1,100]),paint=b64(paint,[20,20,1000,100,1000,1]),trees=b64(trees,[10,10,10,1]),cars=b64(cars,[10,10,1000,1,1]))
+out=dict(bays=b64(bays,[10,10,1000,1,1]),walls=b64(walls,[10,10,10,10,1,100]),paint=b64(paint,[16,16,1000,100,1000,1]),trees=b64(trees,[10,10,10,1]),cars=b64(cars,[10,10,1000,1,1]))
 json.dump(out,open('assets/yards.json','w'),separators=(',',':'));print({k:len(v) for k,v in out.items()})
 np.save('/tmp/paint.npy',np.array(paint))
 # new lawns go into the ground picture
