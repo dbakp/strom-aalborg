@@ -1,0 +1,6 @@
+// node test/shot.mjs out.jpg "query" [w h] : one still of the game or a test view
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright');
+const [out, q = '', w = 1280, h = 720] = process.argv.slice(2); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const p = await b.newPage({ viewport: { width: +w, height: +h } }); p.on('console', m => { if (m.type() !== 'log' || /err/i.test(m.text())) console.log(m.type(), m.text().slice(0, 1800)); else console.log(m.text().slice(0, 600)); }); p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 900)));
+const jobs = out.split(','), qs = q.split('|'); await p.goto('http://localhost:8124/test/scene.html?' + qs[0], { waitUntil: 'load' }); await p.waitForFunction('window.ready', null, { timeout: 280000 });
+for (let i = 0; i < jobs.length; i++) { if (i) await p.evaluate(s => window.go(s), qs[i]); const d = await p.evaluate(() => { window.draw(); return document.querySelector('canvas').toDataURL('image/jpeg', .9); }); (await import('fs')).writeFileSync(jobs[i], Buffer.from(d.split(',')[1], 'base64')); console.log(jobs[i], await p.evaluate(() => window.info || '')); } await b.close();

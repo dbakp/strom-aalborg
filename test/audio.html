@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>STRØM sound test</title>
+<style>body{font:16px/1.45 system-ui;background:#10161c;color:#d7e0e6;margin:20px;max-width:960px}button,select{font:inherit;margin:3px;padding:8px 12px;border:0;border-radius:6px;background:#27414f;color:#fff}.m button{background:#3c5a3f}label{display:inline-block;margin:4px 14px 4px 0}pre{background:#0008;padding:8px;border-radius:6px;white-space:pre-wrap}h3{margin:18px 0 4px}</style>
+<h1>STRØM sound test</h1><p>Tap anything once to wake the sound.</p>
+<h3>Music</h3><label>track <select id="track"></select></label><label>intensity <input id="int" type="range" min="0" max="1" step=".05" value=".6"></label><label>volume <input id="mv" type="range" min="0" max="1" step=".05" value="1"></label><div class="m" id="m"></div>
+<h3>Driving</h3><label><input type="checkbox" id="on"> drive</label><label><input type="checkbox" id="auto" checked> automatic pedal</label><label><input type="checkbox" id="two"> two players</label><label><input type="checkbox" id="riv"> rivals passing</label><label><input type="checkbox" id="air"> air</label>
+<label>car <select id="car"></select></label><label>surface <select id="surf"><option>asphalt<option>cobble<option>bridge<option>grass</select></label><br>
+<label>speed <input id="speed" type="range" min="0" max="70" step=".5" value="30"></label><label>load <input id="load" type="range" min="-1" max="1" step=".01" value=".8"></label><label>slip <input id="slip" type="range" min="0" max="1" step=".01" value="0"></label><label>wet <input id="wet" type="range" min="0" max="1" step=".01" value="0"></label><label>boost <input id="boost" type="range" min="0" max="1" step=".01" value="0"></label><label>tunnel <input id="tunnel" type="range" min="0" max="1" step=".01" value="0"></label>
+<h3>Effects</h3><label>pan <input id="pan" type="range" min="-1" max="1" step=".1" value="0"></label><div id="s"></div>
+<label><input type="checkbox" id="mute"> muted</label><button id="sus">suspend</button><button id="res">resume</button><pre id="o"></pre>
+<script type="module">
+import * as A from '../js/audio.js';
+window.A = A; const $ = i => document.getElementById(i), a = window.audio = A.createAudio({ debug: true, warm: !location.hash.includes('nowarm'), worker: !location.hash.includes('noworker') });
+const btn = (p, t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { a.start(); f(); }; $(p).append(b); };
+for (const t of A.TRACKS) $('track').add(new Option(t)); for (const c of A.CARS) $('car').add(new Option(c));
+for (const n of A.MUSIC_STATES) btn('m', n, () => a.music(n, { track: $('track').value, intensity: +$('int').value })); for (const n of A.SFX_NAMES) btn('s', n, () => a.sfx(n, { pan: +$('pan').value }));
+$('int').oninput = () => a.music(a.stats().music, { intensity: +$('int').value }); $('mv').oninput = () => a.setMusic(+$('mv').value); $('mute').onchange = e => a.setMuted(e.target.checked); $('sus').onclick = a.suspend; $('res').onclick = a.resume; $('on').onchange = a.start; $('car').onchange = () => a.setCar(0, $('car').value);
+let l = performance.now(), v = 0, T = 0;
+(function f(t) {
+  const dt = Math.min(0.1, (t - l) / 1000 || 0); l = t; T += dt; let load = +$('load').value;
+  if ($('auto').checked) { load = T % 14 < 9 ? 1 : T % 14 < 12 ? -0.8 : 0; v = Math.max(0, Math.min(68, v + dt * (load > 0 ? 11 * (1 - v / 75) : load * 14 - 1))); $('speed').value = v; } else v = +$('speed').value;
+  const s = { speed: v, rpm: v / 65, load, slip: +$('slip').value, wet: +$('wet').value, surface: $('surf').value, boost: +$('boost').value, air: $('air').checked, tunnel: +$('tunnel').value, rivals: $('riv').checked ? [0, 1, 2].map(i => { const d = ((T * (9 + i * 3) + i * 40) % 120) - 60; return { dist: Math.hypot(d, 3), pan: d / 60 * (i & 1 ? 1 : -1), speed: v + 9 }; }) : [] };
+  a.update(dt, $('on').checked ? ($('two').checked ? [s, { ...s, speed: v * 0.9, rpm: v * 0.9 / 65 }] : [s]) : []); $('o').textContent = JSON.stringify(a.stats()); requestAnimationFrame(f);
+})(l);
+// offline render: script(audio, time, step) runs every 1/30 s. Returns base64 of 32 bit float stereo
+window.render = async (sec, src, rate = 48000) => {
+  const c = new OfflineAudioContext(2, sec * rate, rate), au = A.createAudio({ context: c, debug: true }), fn = eval('(' + src + ')'); au.start(); let maxLive = 0; const step = 1 / 30; fn(au, 0, step);
+  for (let i = 1; i * step < sec - 0.02; i++) c.suspend(i * step).then(() => { fn(au, i * step, step); maxLive = Math.max(maxLive, au.stats().live); c.resume(); });
+  const b = await c.startRendering(), L = b.getChannelData(0), R = b.getChannelData(1), o = new Float32Array(L.length * 2); for (let i = 0; i < L.length; i++) { o[2 * i] = L[i]; o[2 * i + 1] = R[i]; }
+  const u = new Uint8Array(o.buffer); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return { b64: btoa(s), maxLive };
+};
+window.ok = 1;
+</script>

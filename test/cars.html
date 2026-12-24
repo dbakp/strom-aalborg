@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#111"><script>onerror=()=>{window.DONE=1}</script><script type=module>
+import * as THREE from '../lib/three.module.min.js';
+import * as CARS from '../js/cars.js';
+const Q=new URLSearchParams(location.search),q=(k,d)=>Q.get(k)??d,W=+q('w',960),H=+q('h',540);
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(W,H);document.body.append(r.domElement);
+r.toneMapping=THREE.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
+const env=q('env','sunset'),scene=new THREE.Scene();
+const E={sunset:{top:[.10,.17,.34],mid:[.62,.42,.36],hor:[2.6,1.25,.5],gnd:[.10,.085,.08],sun:[14,7,2.4],sd:[-.75,.22,-.5],L:4.5,Lc:0xffc38a,exp:1.15},
+ night:{top:[.004,.006,.014],mid:[.012,.016,.03],hor:[.10,.075,.06],gnd:[.006,.006,.008],sun:[0,0,0],sd:[.4,.8,.5],L:.35,Lc:0xbfd0ff,exp:1.7},
+ studio:{top:[.10,.10,.11],mid:[.22,.23,.25],hor:[.55,.56,.60],gnd:[.10,.10,.105],sun:[0,0,0],sd:[-.5,1,-.4],L:1.6,Lc:0xffffff,exp:1.1},
+ day:{top:[.16,.34,.78],mid:[.45,.62,.95],hor:[1.1,1.15,1.2],gnd:[.09,.09,.085],sun:[30,28,24],sd:[-.6,.7,.35],L:3.6,Lc:0xfff2dc,exp:.8}}[env];
+r.toneMappingExposure=E.exp;
+{const s=new THREE.Scene();s.add(new THREE.Mesh(new THREE.SphereGeometry(50,64,48),new THREE.ShaderMaterial({side:1,uniforms:{t:{value:E.top},m:{value:E.mid},h:{value:E.hor},g:{value:E.gnd},s:{value:E.sun},d:{value:new THREE.Vector3(...E.sd).normalize()}},
+vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 p;uniform vec3 t,m,h,g,s,d;void main(){vec3 n=normalize(p);float y=n.y;vec3 c=mix(h,m,smoothstep(0.,.16,y));c=mix(c,t,smoothstep(.10,.75,y));c=mix(c,g,smoothstep(.012,-.012,y));c+=s*pow(max(dot(n,d),0.),260.);gl_FragColor=vec4(c,1.);}'})));
+const box=(x,y,z,w,h,dd,c)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,dd),new THREE.MeshBasicMaterial({color:new THREE.Color(...c)}));o.position.set(x,y,z);o.lookAt(0,y,0);s.add(o)};
+let sd=5;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+if(env==='studio'){box(0,20,0,14,.1,30,[5,5,5.2]);s.children.at(-1).rotation.set(0,0,0);box(-24,7,0,34,5,.2,[2.6,2.6,2.7]);box(24,5,-6,22,3,.2,[1.6,1.6,1.7]);}
+else{const dk=env==='night'?[.006,.006,.008]:env==='day'?[.16,.15,.14]:[.05,.04,.045];for(let i=0;i<46;i++){const a=i/46*6.283,h=3+R()*6,D=36+R()*4;box(Math.cos(a)*D,h/2-1,Math.sin(a)*D,4.6,h,1,dk.map(v=>v*(.6+R())));
+ if(env!=='day')for(let k=0;k<(env==='night'?7:4);k++){const v=env==='night'?.5+R()*1.6:2;const aa=a+(R()-.5)*.1;box(Math.cos(aa)*(D-1),R()*h*.8,Math.sin(aa)*(D-1),.5,.6,.1,[v,v*.68,v*.36])}}
+ if(env==='night')for(let i=0;i<14;i++){const a=i/14*6.283+.2;box(Math.cos(a)*22,8+R()*2,Math.sin(a)*22,1.4,.5,.4,[34,22,12])}}
+const p=new THREE.PMREMGenerator(r);scene.environment=p.fromScene(s,0,.1,100).texture;s.children[0].material.uniforms.g.value=E.gnd;scene.background=p.fromScene(s,.0,.1,100).texture;scene.backgroundBlurriness=.15;}
+const sun=new THREE.DirectionalLight(E.Lc,E.L);sun.position.set(...E.sd).multiplyScalar(20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9,far:60});sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;scene.add(sun);
+const wet=env==='night';const g=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:env==='studio'?0x4a4b4e:0x2a2a2c,roughness:wet?.35:.85}));g.rotation.x=-Math.PI/2;g.receiveShadow=true;scene.add(g);
+const ids=q('id','lyn').split(','),lod=+q('lod',0),col=+q('color',-1),t0=performance.now(),st={steer:+q('steer',0),spin:.35,brake:+q('brake',0),boost:+q('boost',0),night:wet?1:+q('night',0),reverse:0,roll:+q('roll',0),pitch:0,heave:0};
+const cars=[];const gap=+q('gap',3);
+ids.forEach((id,i)=>{const c=CARS.createCar(id,{color:CARS.PAINTS[col>=0?(col+i)%8:i%8].hex,lod,seed:i+3});c.root.position.x=(i-(ids.length-1)/2)*gap;c.root.position.z=+q('stag',0)*i;c.update(st);scene.add(c.root);cars.push(c)});
+const t1=performance.now();
+const V={lampf:[[-1.5,.9,-3.6],[-.62,.66,-2],24],lampr:[[1.4,1.1,3.9],[.62,.82,2],24],zb:[[-1.9,1.25,.0],[-.8,.99,-.2],24],zc:[[-2,1.5,-1.5],[-.7,.95,-.8],24],belt:[[-3.2,1.5,.2],[-.6,.95,.2],36],haunch:[[-3,1.6,3.4],[-.6,.9,1.3],30],front34:[[-3.6,1.35,-5.0],[0,.62,-.1],34],rear34:[[2.6,2.2,6.2],[0,.65,-.2],38],chase:[[0,2.2,7.8],[0,.9,-2],50],r3:[[-3.0,1.7,5.6],[0,.62,.0],34],f3:[[-3.4,1.15,-5.2],[0,.6,-.1],33],low:[[-3.9,.5,-4.2],[0,.6,-.2],33],top3:[[-3,4.2,-4.4],[0,.6,0],34],side:[[9.5,1.0,0],[0,.70,0],27],top:[[.01,9,0],[0,0,0],32],cabin:[[-2.6,1.5,-2.6],[-.1,.95,-.1],34],nose:[[-.9,.85,-4.2],[-.2,.6,-1],34],tail:[[1.0,1.1,4.6],[.1,.65,1],34],wheel:[[-2.4,.55,-2.2],[-.8,.4,-1.2],30],grid:[[-6,2.6,-9],[0,.5,0],36],front:[[0,.95,-7],[0,.65,0],20],rear:[[0,.95,7],[0,.65,0],20]};
+const views=q('view','front34').split(',');const n=views.length,cols=n>1?2:1,rows=Math.ceil(n/cols);r.setScissorTest(true);
+views.forEach((v,i)=>{const[p,t,f]=V[v],c=new THREE.PerspectiveCamera(f,(W/cols)/(H/rows),.1,300);const k=+q('dist',1);c.position.set(...p).sub(new THREE.Vector3(...t)).multiplyScalar(k).add(new THREE.Vector3(...t));if(v==='top')c.up.set(1,0,0);c.lookAt(...t);const x=i%cols*W/cols,y=(rows-1-Math.floor(i/cols))*H/rows;r.setViewport(x,y,W/cols,H/rows);r.setScissor(x,y,W/cols,H/rows);r.render(scene,c)});
+let calls=0;const tri=cars.map(c=>{let t=0,w=0,dr=0;const bb=new THREE.Box3();c.root.traverse(o=>{if(!o.isMesh||!o.visible)return;const k=(o.geometry.index.count/3)*(o.isInstancedMesh?o.count:1);dr++;t+=k;if(['paint','multi','body'].includes(o.name)){o.geometry.computeBoundingBox();bb.union(o.geometry.boundingBox)}});const s=bb.getSize(new THREE.Vector3());return c.id+' tris '+t+' draws '+dr+' size '+[s.z,s.x,s.y+bb.min.y].map(v=>v.toFixed(3)).join('x')});
+cars.forEach((c,i)=>{if(i<1)c.root.traverse(o=>o.isMesh&&tri.push('  '+o.name+' '+o.geometry.index.count/3*(o.isInstancedMesh?o.count:1)))});window.INFO=tri.join('\n')+'\nbuild ms '+(t1-t0|0);window.DONE=1;
+</script>

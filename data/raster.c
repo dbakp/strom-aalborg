@@ -1,0 +1,6 @@
+// horizon ambient occlusion and lamp light with line of sight, on the building height raster
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+void ao(const float*h,int n,float px,float*out,int dirs,int steps){for(int y=0;y<n;y++)for(int x=0;x<n;x++){float g=h[y*n+x],s=0;for(int d=0;d<dirs;d++){float a=(d+.5f)*6.2831853f/dirs,cx=cosf(a),cy=sinf(a),m=0,r=1.2f;for(int k=0;k<steps;k++){int X=x+(int)lrintf(cx*r),Y=y+(int)lrintf(cy*r);if(X<0||Y<0||X>=n||Y>=n)break;float t=(h[Y*n+X]-g-1.f)/(r*px);if(t>m)m=t;r*=1.22f;}s+=1.f/(1.f+m*m);}out[y*n+x]=s/dirs;}}
+void lamps(const float*h,int n,float px,const float*L,int c,float R,float*out){memset(out,0,sizeof(float)*n*n);int w=(int)(R/px);for(int i=0;i<c;i++){float lx=L[i*4],ly=L[i*4+1],lh=L[i*4+2],p=L[i*4+3];int x0=(int)lx,y0=(int)ly;for(int y=y0-w;y<=y0+w;y++)for(int x=x0-w;x<=x0+w;x++){if(x<0||y<0||x>=n||y>=n)continue;float dx=(x-lx)*px,dy=(y-ly)*px,d2=dx*dx+dy*dy;if(d2>R*R)continue;float d=sqrtf(d2),q=d2+lh*lh,I=p*lh*lh*lh/(q*sqrtf(q));if(d>2){int st=(int)(d/px*.7f)+1,bl=0;for(int k=1;k<st;k++){float t=(float)k/st;int X=(int)(lx+(x-lx)*t),Y=(int)(ly+(y-ly)*t);if(X<0||Y<0||X>=n||Y>=n)continue;if(h[Y*n+X]>2.5f&&h[y*n+x]<2.5f){bl=1;break;}}if(bl)continue;}float f=1-d/R;out[y*n+x]+=I*f*f*(3-2*f);}}}

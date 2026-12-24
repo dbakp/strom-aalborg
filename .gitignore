@@ -1,0 +1,5 @@
+node_modules
+shots
+data/*.bin
+data/raw.json
+data/*.png

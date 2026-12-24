@@ -1,0 +1,9 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id=c></canvas><script>onerror=()=>{window.DONE=1};onunhandledrejection=e=>{console.log('REJ '+e.reason?.stack);window.DONE=1}</script><script type=module>
+// cars through the game's own renderer: ?id=&t=harbour&brake=&boost=
+import * as THREE from '../lib/three.module.min.js';import {Gfx,U,hook} from '../js/gfx.js';import {TRACKS,Q} from '../js/config.js';import * as cars from '../js/cars.js';
+const o=new URLSearchParams(location.search),T=TRACKS[o.get('t')||'harbour'],g=new Gfx(document.getElementById('c'),Q.high);g.size(innerWidth,innerHeight,1);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(300,300),hook(new THREE.MeshStandardMaterial({color:0x26272a,roughness:.5})));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;g.scene.add(fl);g.light(T);
+(o.get('id')||'lyn').split(',').forEach((id,i,a)=>{const c=cars.createCar(id,{color:cars.PAINTS[(+(o.get('color')||0)+i)%8].hex,lod:+(o.get('lod')||0)});c.root.traverse(x=>{if(x.isMesh)hook(x.material,true)});c.root.position.x=(i-(a.length-1)/2)*3;c.update({steer:0,spin:1,brake:+(o.get('brake')||0),boost:+(o.get('boost')||0),night:T.night||0});g.scene.add(c.root)});
+const cam=new THREE.PerspectiveCamera(40,innerWidth/innerHeight,.3,4000);const p=(o.get('cam')||'2.6,1.9,5.6').split(',').map(Number);cam.position.set(...p);cam.lookAt(0,.65,0);cam.updateMatrixWorld();g.focus(0,0,0);U.uTime.value=5;
+g.view(0,cam,{x:0,y:0,w:innerWidth,h:innerHeight},{});window.INFO='ok';window.DONE=1;
+</script>
