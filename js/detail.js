@@ -364,7 +364,7 @@ function mesh(b, mat, C, small) {
 export function buildDetail(J, o = {}) {
   const it = buildDetailSteps(J, o, 1e9); let r; do { r = it.next(); } while (!r.done); return r.value;
 }
-export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => setTimeout(r))) { const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) return r.value; await wait(); } }
+export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) return r.value; await wait(); } }
 function* buildDetailSteps(J, o, slice) {
   const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : 36), group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
   const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); yield;
