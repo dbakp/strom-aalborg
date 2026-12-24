@@ -6,7 +6,7 @@ export const CONES = 6;
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3() };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3() };
 export const SKY = /* glsl */`
 uniform vec3 uSun,uZen,uMidA,uMidB,uHorA,uHorB,uGlow,uClA,uClB; uniform vec4 uSkyP;
 vec3 skyBase(vec3 d){
@@ -50,11 +50,11 @@ vec3 skyFull(vec3 d,float disc){
 const FULL = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
 // ---- every material shares haze, far shadows, sky openness, street lamps, headlights and the soft shade under cars ----
 export const WORLD = /* glsl */`
-uniform float uHaze,uNight,uWet,uShow; uniform sampler2D uFar,uGA,uGB,uHgt; uniform mat4 uFarM; uniform vec4 uFocus,uGrid; uniform vec3 uPic,uLamp;
+uniform float uHaze,uNight,uWet,uShow; uniform highp sampler2DShadow uFar; uniform sampler2D uGA,uGB,uHgt; uniform mat4 uFarM; uniform vec4 uFocus,uGrid; uniform vec3 uPic,uLamp;
 #ifdef LIVECUBE
 uniform samplerCube uCube;
 #endif
-uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS;
+uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS;
 // clouds passing over the ground: one warped wave, about 300 m across
 float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
 #ifdef LOWQ
@@ -65,12 +65,11 @@ vec2 picUv(vec2 xz){return (xz-uPic.xy)/uPic.z;}
 vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0))).rg;}
 float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)),0.,.97); }
 vec3 applyHaze(vec3 c,vec3 w){ vec3 n=normalize(w-cameraPosition+1e-4); return mix(c,hazeCol(n),hazeF(w)); }
-float farS1(vec3 q,vec2 t){ vec2 f=fract(q.xy/t-.5); vec4 g; for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1)); g[i]=step(q.z-.0018,texture2D(uFar,(floor(q.xy/t-.5)+.5+o)*t).r);} return mix(mix(g.x,g.y,f.x),mix(g.z,g.w,f.x),f.y); }
-float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; vec2 t=1./vec2(textureSize(uFar,0)); 
+float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; q.z-=.0018;
 #ifdef LITE
- return step(q.z-.0018,texture2D(uFar,q.xy).r);
+ return texture(uFar,q);
 #else
- return .5*(farS1(q+vec3(t*vec2(.55,.35),0.),t)+farS1(q-vec3(t*vec2(.55,.35),0.),t));
+ vec2 t=1.25/vec2(textureSize(uFar,0)); return .28*texture(uFar,q)+.18*(texture(uFar,q+vec3(t.x,t.y*.4,0.))+texture(uFar,q-vec3(t.x,t.y*.4,0.))+texture(uFar,q+vec3(-t.x*.4,t.y,0.))+texture(uFar,q-vec3(-t.x*.4,t.y,0.)));
 #endif
  }
 // x: light from the street lamps, y: how open to the sky
@@ -78,6 +77,8 @@ vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*m
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<${CONES};i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow((a.y+.015)*16.,2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
 vec3 neon(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>40.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.80,1.75),0.); float r=length(e); s+=uNeon[i]*(exp(-r*r*2.2)*1.3+.30*exp(-r*1.4))*smoothstep(1.4,.1,abs(w.y-b.z))*(.35+.65*max(n.y,0.)); } return s; }
+float lampS(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>4900.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; if(b.y<-900.||dot(v,v)>110.||abs(w.y-b.z)>.9)continue; vec2 f=vec2(sin(b.w),-cos(b.w)),r=vec2(-f.y,f.x);
+  for(int j=0;j<2;j++){ vec4 l=uLs[i*2+j]; if(l.w<.02)continue; vec2 g=(l.xz-w.xz)/max(l.y-w.y,2.); vec2 a=v+g*.42,c=v+g*1.02; vec2 qa=max(abs(vec2(dot(a,r),dot(a,f)))-vec2(.70,1.85),0.),qc=max(abs(vec2(dot(c,r),dot(c,f)+.25))-vec2(.50,.95),0.); float k=mix(16.,3.,clamp(length(max(abs(vec2(dot(v,r),dot(v,f)))-vec2(.9,2.1),0.))/2.6,0.,1.)); s*=1.-l.w*max(exp(-dot(qa,qa)*k),exp(-dot(qc,qc)*k)); } } return s; }
 float blobs(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>16.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.62,1.75),0.); s*=1.-.86*exp(-dot(e,e)*5.5)*smoothstep(.7,.0,abs(w.y-b.z)); } return s; }
 `;
 const C = THREE.ShaderChunk;
@@ -147,7 +148,11 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    #ifdef CARMASK
    cb=cb*.35/(1.+cb*.12);
    #endif
-   irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)+cb; }
+   float ls=1.;
+   #if !defined( LITE ) && !defined( CARMASK ) && !defined( FULLBRIGHT )
+   if(wN.y>.5) ls=lampS(vFogW);
+   #endif
+   irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)*ls+cb; }
   #ifdef CARMASK
   if(uNight>.5) irradiance*=(1.-.45*smoothstep(.3,.8,dot(diffuseColor.rgb,vec3(.333))))/(1.+.16*max(irradiance.r,irradiance.g));
   #endif
@@ -174,7 +179,7 @@ export class Gfx {
       float a=atan(d.x,-d.z)*6.; float sk=.10+.07*h21(vec2(floor(a*1.3),1.))+.05*h21(vec2(floor(a*3.1),4.)); // a soft line of houses around you
       vec3 hor=skyBase(normalize(vec3(d.x,.02,d.z))); vec3 town=hor*vec3(.30,.27,.25); vec2 g=vec2(a*5.,d.y*42.); float win=step(.62,h21(floor(g)))*step(.25,fract(g.x))*step(.3,fract(g.y)); town+=uNight*vec3(1.,.68,.36)*win*.55*step(d.y,sk-.02); town+=uNight*vec3(1.,.72,.42)*.9*smoothstep(.045,.0,abs(d.y-.055))*step(.8,h21(vec2(floor(a*2.),9.)));
       c=mix(town,c,smoothstep(sk-.012,sk+.012,d.y)); vec3 gr=hor*vec3(.26,.24,.22)+uGlow*.04+uNight*vec3(.05,.036,.02); gl_FragColor=vec4(d.y<0.?mix(town,gr,smoothstep(0.,.15,-d.y)):c,1.);}` })));
-    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(o.shadow, o.shadow); const sc = sun.shadow.camera, R = this.shR = o.shadowR; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 420; sun.shadow.bias = -.0005; sun.shadow.normalBias = .05; sun.shadow.radius = 1.7; this.scene.add(sun, sun.target); U.uFocus.value.w = R * .94;
+    const sun = this.sun = new THREE.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shadow.mapSize.set(o.shadow, o.shadow); const sc = sun.shadow.camera, R = this.shR = o.shadowR; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = 420; sun.shadow.bias = -.0005; sun.shadow.normalBias = .035; sun.shadow.radius = 1.15; this.scene.add(sun, sun.target); U.uFocus.value.w = R * .94;
     this.lx = new THREE.Vector3(); this.ly = new THREE.Vector3();
     this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fs.frustumCulled = false; this.fsS = new THREE.Scene(); this.fsS.add(this.fs); this.fsC = new THREE.Camera(); this.passes();
     this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.sets = [];
@@ -225,7 +230,7 @@ export class Gfx {
   bakeFar(cx, cz, rx, rz) { // depth of the still world from the sun, around one track
     const w = this.o.far, h = w, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10), c = new THREE.Vector3(cx, 20, cz); let mx = 0, my = 0, mz = 0; for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? rx : -rx, i & 2 ? 45 : -25, i & 4 ? rz : -rz); mx = Math.max(mx, Math.abs(p.dot(this.lx))); my = Math.max(my, Math.abs(p.dot(this.ly))); mz = Math.max(mz, Math.abs(p.dot(sunDir))); }
     cam.left = -mx; cam.right = mx; cam.top = my; cam.bottom = -my; cam.near = 1; cam.far = mz * 2 + 20; cam.up.copy(this.ly); cam.position.copy(c).addScaledVector(sunDir, mz + 10); cam.lookAt(c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-    this.farRT?.dispose(); const rt = this.farRT = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), s = this.scene, hid = []; this.sky.visible = false; this.r.shadowMap.autoUpdate = false;
+    this.farRT?.dispose(); const rt = this.farRT = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), s = this.scene, hid = []; { const d = rt.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; } this.sky.visible = false; this.r.shadowMap.autoUpdate = false;
     s.traverse(o => { if (o.isMesh || o.isPoints) { if ((o.userData.noBake || !(o.castShadow || o.userData.farCast)) && o.visible) { o.visible = false; hid.push(o); } else if (o.visible) { o.userData.mm = o.material; o.material = o.userData.bake ?? (this.bm ??= new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false })); } } });
     this.r.setRenderTarget(rt); this.r.clear(); this.r.render(s, cam); this.r.setRenderTarget(null); this.sky.visible = true; this.r.shadowMap.autoUpdate = true; hid.forEach(o => o.visible = true); s.traverse(o => { if (o.userData.mm) { o.material = o.userData.mm; o.userData.mm = null; } });
     U.uFar.value = rt.depthTexture; U.uFarM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
