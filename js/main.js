@@ -59,7 +59,7 @@ function warm() { const c = new THREE.PerspectiveCamera(75, 1.6, .3, 4600), r = 
 // ------------------------------------------------------------ garage
 let civV = [];
 function dropViews() { views.forEach(v => v.dispose(g.scene)); views = []; civV.forEach(v => v.dispose(g.scene)); civV = []; }
-const SPOT = { harbour: 2965, bridge: 2400, oldtown: 925, hills: 575, vestby: 1130, ostby: 1905 }; function spot() { const s = SPOT[tr.id] ?? tr.len * .3; if (!tr.rev) return s; const T = new Track(tr.id, J.tracks[tr.id], tr.cfg), p = T.pos(s); return tr.near(p.x, p.z, null, {}).s; }
+const SPOT = { harbour: 2965, bridge: 2400, oldtown: 925, hills: 575, vestby: 1130, ostby: 1815 }; function spot() { const s = SPOT[tr.id] ?? tr.len * .3; if (!tr.rev) return s; const T = new Track(tr.id, J.tracks[tr.id], tr.cfg), p = T.pos(s); return tr.near(p.x, p.z, null, {}).s; }
 function garage() {
   busy = false; $('grow').hidden = true; trackCards(J, S.best, pick, S.alt);
   for (const p of input.pads) p[2].remove(); input.pads = []; state = 'garage'; race = null; input.on = false; huds.forEach(h => h.remove()); huds = []; dropViews(); $('menu').hidden = false; $('thumbs').hidden = $('pauseBtn').hidden = $('end').hidden = $('pause').hidden = true; fx.clear(); np = 1; coach = null; const s = spot(), p = tr.pos(s, tr.at(tr.hw, s) * .16); gar = { x: p.x, z: p.z, y: p.y, hd: p.h + .0, hr: p.h, a: p.h, s, v: 0, phi: 0, st: .55, D: 0, spin: 0, brake: 0, boost: 0, roll: 0, pitch: 0, heave: 0, surf: 0 }; shown = [null, null]; showCar(); sync(); audio?.music('menu', { track: tr.id }); cubeAll = true;

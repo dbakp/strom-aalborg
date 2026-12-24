@@ -1,4 +1,5 @@
 // A track is a line through real streets: where it is, how it bends, how wide it is and where the walls stand.
+import { ALTS } from './alts.js';
 const lerp = (a, b, t) => a + (b - a) * t, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 // the same streets driven the other way
 export const flip = t => { const R = a => a.slice().reverse(), n = t.x.length; return { ...t, x: R(t.x), n: R(t.n), y: R(t.y), hw: R(t.hw), l: R(t.r), r: R(t.l), sf: R(t.sf), zs: t.zs.map(z => n - 1 - z).reverse() }; };
@@ -6,7 +7,7 @@ export class Track {
   constructor(id, t, cfg, rev) {
     if (rev) t = flip(t); this.rev = !!rev; this.id = id; this.cfg = cfg; this.loop = t.loop; let n = t.x.length; const D = 2; let sh = 0; const K = [];
     for (let i = 0; i < n; i++) { const a = (i - 2 + n) % n, b = (i + 2) % n, h1 = Math.atan2(t.x[i] - t.x[a], t.n[i] - t.n[a]), h2 = Math.atan2(t.x[b] - t.x[i], t.n[b] - t.n[i]); K.push(Math.abs(wrapA(h2 - h1)) / 4); }
-    if (t.loop) { let best = 1e9; for (let i = 0; i < n; i += 4) { let c = 0; for (let k = -34; k < 60; k++) c += Math.min(.06, K[(i + k + n) % n]) * (k > 0 && k < 40 ? 1.6 : 1); let w = 99; for (let k = -30; k < 20; k++) w = Math.min(w, t.hw[(i + k + n) % n]); c += Math.max(0, 7.5 - w) * .25; if (c < best) { best = c; sh = i; } } if (cfg.start != null) sh = cfg.start; }
+    if (t.loop) { let best = 1e9; for (let i = 0; i < n; i += 4) { let c = 0; for (let k = -34; k < 60; k++) c += Math.min(.06, K[(i + k + n) % n]) * (k > 0 && k < 40 ? 1.6 : 1); let w = 99; for (let k = -30; k < 20; k++) w = Math.min(w, t.hw[(i + k + n) % n]); c += Math.max(0, 7.5 - w) * .25; if (c < best) { best = c; sh = i; } } if (cfg.start != null) sh = rev ? n - 1 - cfg.start : cfg.start; }
     const R = a => a.map((_, i) => a[(i + sh) % n]); this.x = Float32Array.from(R(t.x)); this.z = Float32Array.from(R(t.n), v => -v); this.y = Float32Array.from(R(t.y)); this.hw = Float32Array.from(R(t.hw)); this.l = Float32Array.from(R(t.l)); this.r = Float32Array.from(R(t.r)); this.sf = R(t.sf); this.zs = t.zs.map(z => ((z - sh + n) % n) * D).sort((a, b) => a - b); this.n = n; this.ds = D; this.shift = sh;
     this.len = t.loop ? n * D : (n - 1) * D; this.start = t.loop ? 0 : 64; this.finish = t.loop ? this.len : this.len - 110; this.laps = cfg.laps;
     this.h = new Float32Array(n); this.k = new Float32Array(n); for (let i = 0; i < n; i++) { const a = this.i(i - 1), b = this.i(i + 1); this.h[i] = Math.atan2(this.x[b] - this.x[a], -(this.z[b] - this.z[a])); } // heading: 0 north, clockwise
@@ -14,8 +15,10 @@ export class Track {
     this.lim = [new Float32Array(n), new Float32Array(n)]; for (let i = 0; i < n; i++) { this.lim[0][i] = Math.min(this.l[i] - .3, this.hw[i] + .55); this.lim[1][i] = Math.min(this.r[i] - .3, this.hw[i] + .55); }
     // inside of tight corners: the edge must not fold over itself
     for (let i = 0; i < n; i++) { const k = this.k[i], m = Math.abs(k) > .02 ? .86 / Math.abs(k) : 99; const c = k > 0 ? 1 : 0; this.lim[c][i] = Math.min(this.lim[c][i], m); if (c) this.r[i] = Math.min(this.r[i], m); else this.l[i] = Math.min(this.l[i], m); }
-    this.line();
+    this.line(); this.alts = []; if (!cfg.side) (ALTS[id] || []).forEach((d, i) => { const b = new Track(id + '~' + i, d, { ...cfg, side: 1, start: undefined }, rev), e = b.n - 1; b.A = this.near(b.x[0], b.z[0]).s; const B = this.near(b.x[e], b.z[e]).s; b.span = ((B - b.A) % this.len + this.len) % this.len; b.ratio = b.span / b.len; const q = {}; const out = k => { this.near(b.x[k], b.z[k], null, q); return Math.abs(q.d) > this.at(this.lim[q.d > 0 ? 1 : 0], q.s); }; let p = 0; while (p < e && !out(p)) p++; let z = e; while (z > 0 && !out(z)) z--; b.m0 = p * 2; b.m1 = z * 2; b.start = -1e5; b.finish = 1e5; b.x0 = Math.min(...b.x) - 9; b.x1 = Math.max(...b.x) + 9; b.z0 = Math.min(...b.z) - 9; b.z1 = Math.max(...b.z) + 9; if (!this.loop || (b.A + b.m0 > 90 && b.A + b.m1 * b.ratio + 30 < this.len)) { b.i_ = this.alts.length; this.alts.push(b); } });
   }
+  // is this spot on one of the ways round (m: how far outside its edge still counts)
+  onAlt(x, z, m = 0) { for (const b of this.alts) if (x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m) { const n = b.near(x, z, null, this._a ??= {}); if (n.s > 1 && n.s < b.len - 1 && Math.abs(n.d) < b.at(b.lim[n.d > 0 ? 1 : 0], n.s) + m) return b; } return null; }
   i(i) { return this.loop ? (i % this.n + this.n) % this.n : i < 0 ? 0 : i >= this.n ? this.n - 1 : i; }
   at(a, s) { const f = s / this.ds, i = Math.floor(f), t = f - i; return lerp(a[this.i(i)], a[this.i(i + 1)], t); }
   pos(s, d = 0, o = {}) { const f = s / this.ds, i = Math.floor(f), t = f - i, a = this.i(i - 1), b = this.i(i), c = this.i(i + 1), e = this.i(i + 2), t2 = t * t, t3 = t2 * t, w0 = -.5 * t3 + t2 - .5 * t, w1 = 1.5 * t3 - 2.5 * t2 + 1, w2 = -1.5 * t3 + 2 * t2 + .5 * t, w3 = .5 * t3 - .5 * t2; const h = this.head(s); o.x = this.x[a] * w0 + this.x[b] * w1 + this.x[c] * w2 + this.x[e] * w3 + Math.cos(h) * d; o.z = this.z[a] * w0 + this.z[b] * w1 + this.z[c] * w2 + this.z[e] * w3 + Math.sin(h) * d; o.y = this.y[a] * w0 + this.y[b] * w1 + this.y[c] * w2 + this.y[e] * w3; o.h = h; return o; } // right of heading h is (cos h, sin h)
