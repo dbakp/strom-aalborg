@@ -1,7 +1,7 @@
 // The tuning garage: what there is to buy, what it costs and what each car carries.
 export const KR = n => Math.round(n).toLocaleString('da-DK') + ' kr';
 export const UPS = [['motor', 'Motor', 'More pull and top speed'], ['battery', 'Battery', 'Longer boost, faster charging'], ['tyres', 'Tyres', 'More grip in every corner'], ['weight', 'Weight', 'Quicker to turn and to launch']];
-export const UPCOST = [6000, 18000, 38000];
+export const UPCOST = [7000, 20000, 42000];
 export const LOOK = {
   finish: { name: 'Finish', free: 1, list: [[null, 'Factory'], ['metallic', 'Metallic'], ['gloss', 'Gloss'], ['matte', 'Matte', 3000], ['pearl', 'Pearl', 5000], ['chrome', 'Chrome', 0, 3]] },
   livery: { name: 'Livery', list: [[0, 'None'], [1, 'Twin stripes', 1500], [2, 'Side slash', 1500], [3, 'Black roof', 2000], [4, 'Fade', 3000], [5, 'Race number', 2500], [6, 'Fjord contours', 0, 5]] },
