@@ -1065,15 +1065,15 @@ function kitParts(P, M, f, d, kit, lod) {
     for (const [p] of bolts) { put(M, lathe([[-.004, .0105, S.satin], [.001, .0105, S.satin], [.0015, .0075, S.chrome], [.005, .0068, S.chrome], [.006, 0, S.chrome]], 10), M4(p[0], p[1], p[2]), S.satin, true); }
   }
 }
-function tubes(M, f, d, lod) { // neon under the sills, bumpers included
+function tubes(M, f, d, lod, kit = 0) { // neon under the sills, bumpers included
   const r = .011, seg = lod ? 5 : 8, run = pts => { const L = pts.map((p, i) => { const a = pts[max(0, i - 1)], b = pts[min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], l = hypot(dx, dz); return Array.from({ length: seg }, (_, k) => { const t = k / seg * 2 * PI; return [p[0] + dz / l * r * cos(t), p[1] + r * sin(t), p[2] - dx / l * r * cos(t)]; }); }); return loft(L, { caps: true }); };
   const S1 = [], z0 = f.za[0] + f.Ra + .10, z1 = f.za[1] - f.Ra - .10; for (let i = 0; i <= 8; i++) { const z = lerp(z0, z1, i / 8); S1.push([f.side(f.under(z) + .09, z) - .075, f.under(z) - .010, z]); } put(M, run(S1), null, S.glow, true);
-  for (const rear of [0, 1]) { const L = []; for (let i = 0; i <= 6; i++) { const x = lerp(-.55, .55, i / 6), z = rear ? f.rear(abs(x), f.under(f.zr - .2) + .09) - .16 : f.front(abs(x), f.under(f.zf + .2) + .09) + .12; L.push([x, f.under(z) - .008, z]); } put(M, run(L), null, S.glow); }
+  for (const rear of [0, 1]) { const L = []; for (let i = 0; i <= 6; i++) { const x = lerp(-.55, .55, i / 6), z = rear ? f.rear(abs(x), f.under(f.zr - .2) + .09) - .16 : f.front(abs(x), f.under(f.zf + .2) + .09) + .12; L.push([x, f.under(z) - (kit ? .034 : .008), z]); } put(M, run(L), null, S.glow); }
 }
 const aeroCache = {};
 function aero(id, lod, spoiler, kit, glow) {
   const k = [id, lod, spoiler, kit, glow].join(); if (aeroCache[k]) return aeroCache[k]; const d = CARS[id], f = makeField(d), M = new Buf(), P = lod ? M : new Buf();
-  spoilerParts(P, M, f, d, spoiler, lod); kitParts(P, M, f, d, kit, lod); if (glow) tubes(M, f, d, lod);
+  spoilerParts(P, M, f, d, spoiler, lod); kitParts(P, M, f, d, kit, lod); if (glow) tubes(M, f, d, lod, kit);
   return aeroCache[k] = { paint: !lod && P.count ? P.geometry() : null, multi: M.count ? M.geometry() : null };
 }
 const wheelCache = {};

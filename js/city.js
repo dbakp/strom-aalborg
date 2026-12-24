@@ -22,10 +22,14 @@ float bx(float a,float b,float x,float w){return smoothstep(a-w,a+w,x)*(1.-smoot
 `;
 const WET = /* glsl */`
 // rain: dark damp stone, and standing water that mirrors the street
-void wetten(vec2 xz,float low,vec3 V){ if(uWet<=.01){ sRef=.11*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),7.); return; } float p=nf(xz*.13+4.)+low; float pud=smoothstep(.60,.70,p)*step(.1,uWet), damp=uWet*(.62+.3*smoothstep(.3,.6,p)); pud*=smoothstep(.12,.3,uWet)*.35+.65*smoothstep(.12,.5,uWet)+.0;
+void wetten(vec2 xz,float low,vec3 V){ if(uWet<=.01){
+#ifdef DRYREF
+ sRef=.11*pow(1.-max(dot(V,vec3(0.,1.,0.)),0.),7.);
+#endif
+ return; } float p=nf(xz*.13+4.)+low; float pud=smoothstep(.60,.70,p)*step(.1,uWet), damp=uWet*(.62+.3*smoothstep(.3,.6,p)); pud*=smoothstep(.12,.3,uWet)*.35+.65*smoothstep(.12,.5,uWet)+.0;
   float nv=max(dot(V,vec3(0.,1.,0.)),0.), f=.035+.965*pow(1.-nv,4.2); sCol*=mix(1.,.55,max(damp,pud)); sR=mix(sR,mix(.42,.09,pud),max(damp,pud)); sN.xy*=mix(1.,mix(.55,.05,pud),max(damp,pud)); sRef=clamp(f*mix(damp*.62,1.,pud)*1.15,0.,.92); }`;
 export function surface(params, o) {
-  const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...params }); m.name = o.name; m.defines = { STANDARD: '', ...(o.reflects ? { REFLECTS: '' } : {}), ...(o.defines || {}) };
+  const m = new THREE.MeshStandardMaterial({ roughness: .8, metalness: 0, ...params }); m.name = o.name; m.defines = { STANDARD: '', ...(surface.dry ? { DRYREF: '' } : {}), ...(o.reflects ? { REFLECTS: '' } : {}), ...(o.defines || {}) };
   m.onBeforeCompile = sh => {
     attach(sh); Object.assign(sh.uniforms, o.uniforms || {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWN;\n' + (o.vp || '')).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (o.vn || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vs || '') + '\nvWN=' + (o.wn || 'normalize(mat3(modelMatrix)*objectNormal)') + ';');
