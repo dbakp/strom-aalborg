@@ -1,0 +1,7 @@
+// node test/people.mjs out1.jpg,out2.jpg "query1|query2" [w h] : stills of test/people.html | node test/people.mjs check : numbers only
+import { createRequire } from 'module'; import fs from 'fs'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright'); const port = process.env.PORT || 8131;
+const [out, q = 'm=line', w = 1280, h = 720] = process.argv.slice(2), check = out === 'check'; const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +w, height: +h } });
+p.on('console', m => { const t = m.text(); if (!/GL Driver|404/.test(t)) console.log(t.slice(0, 1600)); }); p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 900)));
+const outs = out.split(','), qs = q.split('|'); await p.goto(`http://localhost:${port}/test/people.html?` + qs[0], { waitUntil: 'load' }); await p.waitForFunction('window.ready', null, { timeout: 270000 });
+if (!check) for (let i = 0; i < outs.length; i++) { const r = await p.evaluate(([s, i]) => { if (i) window.go(s); const t = performance.now(), n = window.draw(); return [document.querySelector('canvas').toDataURL('image/jpeg', .92), n, performance.now() - t | 0]; }, [qs[i], i]); fs.writeFileSync(outs[i], Buffer.from(r[0].split(',')[1], 'base64')); console.log(outs[i], r[1], r[2] + 'ms'); }
+await b.close();
