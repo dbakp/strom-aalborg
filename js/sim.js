@@ -2,6 +2,7 @@
 import { Track, wrapA, lerp } from './track.js';
 import { mulberry } from './config.js';
 import { feats, RL } from './feats.js';
+import { FEEL } from './tilt.js'; // the tilt steering is told the speed, and whether the road is straight enough to re-centre the hands
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, sgn = Math.sign, abs = Math.abs;
 export const DT = 1 / 120;
 // top m/s, acc m/s2, grip m/s2, drift: how much tighter it turns sideways, w weight, ch charge rate
@@ -93,7 +94,7 @@ export class Race {
   step(inputs) {
     const dt = DT, M = this.tr; this.t += dt; const go = this.t >= 0;
     for (const c of this.cars) { if (c.out) continue; const T = c.tk || M, fly = c.h > .02 && !c.rp;
-      const I = c.human && !c.done ? inputs[c.pl] : null; c.in ??= { steer: 0, drift: false, brake: false, boost: false, gas: 1 }; const u = I ? Object.assign(c.in, { steer: I.steer, drift: I.drift, brake: I.brake, boost: I.boost, gas: 1 }) : this.drive(c);
+      const I = c.human && !c.done ? inputs[c.pl] : null; if (I && c.pl === 0) { FEEL.v = c.v; FEEL.straight = abs(T.at(T.k, c.s + 6)) < .004 && abs(T.at(T.k, c.s + 10 + c.v * .7)) < .004 ? 1 : 0; } c.in ??= { steer: 0, drift: false, brake: false, boost: false, gas: 1 }; const u = I ? Object.assign(c.in, { steer: I.steer, drift: I.drift, brake: I.brake, boost: I.boost, gas: 1 }) : this.drive(c);
       if (I) { if (I.boost && !c.bw && this.t > -.9 && this.t < .5 && !c.la) { c.la = 1; if (this.t > -.22 && this.t < .32) { c.la = 2; c.kick = .55; if (go) { c.v += 3; } this.ev(c, 'launch', this.t); } } c.bw = I.boost; }
       if (!go) { u.gas = 0; u.drift = u.brake = u.boost = false; c.st += (u.steer - c.st) * Math.min(1, dt * 9); c.v = 0; c.load = Math.max(0, Math.min(1, (this.t + 1) * .6)); continue; }
       const P = c.p, bump = c.human ? 1 + .05 * c.hc : this.level.a * lerp(1, this.pace(c), 1.2), G = P.grip * this.G * 1.03 * (c.human ? 1 : this.level.k); if (c.kod) { u.gas = 0; u.boost = false; u.brake = c.v > .5; u.drift = false; } else if (c.done) { u.gas *= .55; u.boost = false; if (!M.loop && !c.tk && c.s > M.finish + 25) { u.gas = 0; u.brake = c.v > .5; u.drift = false; } }
