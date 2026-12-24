@@ -319,7 +319,7 @@ for bi,b in enumerate(B):
                 # ridge runs across the party wall
                 cand=[(e0/l0,l1),(e1/l1,l0)];ax=min(cand,key=lambda c_:abs(c_[0]@dv))
                 if ax[1]>17: ax=(e0/l0,l1) if l0>=l1 else (e1/l1,l0)
-            a_=ax[0];N_=np.array([-a_[1],a_[0]]);cc=np.array(obb.centroid.coords[0]);hwd=ax[1]/2;rise=min(hwd*sl,6.5);topf=lambda P_:max(0.,rise*(1-abs((np.asarray(P_)-cc)@N_)/hwd))
+            a_=ax[0];N_=np.array([-a_[1],a_[0]]);cc=np.array(obb.centroid.coords[0]);hwd=ax[1]/2;rise=min(hwd*sl,6.5);hov=hwd+(0 if pw else .32);topf=lambda P_:max(0.,rise*(1-abs((np.asarray(P_)-cc)@N_)/hov)) # the plane starts at the edge of the overhang, so the walls reach up to it
             line=LineString([cc-a_*200,cc+a_*200]);ro=p.buffer(.32,join_style=2) if not pw else p
             for part in split(ro,line).geoms:
                 pq=ring(part);v,ix=tess(pq);roofs.append((np.c_[v,[ys+topf(P_)-(0 if 1 else 0) for P_ in v]],ix))
