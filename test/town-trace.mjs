@@ -1,0 +1,5 @@
+// 60 s of traces around a parked player, for test/town-trace.py: node test/town-trace.mjs x z out.json [seconds] [seed]
+import fs from 'fs'; import { town, driver, streets, net } from './town.mjs';
+const [x, z] = process.argv.slice(2, 4).map(Number), out = process.argv[4], secs = +process.argv[5] || 60, T = town(+process.argv[6] || 3), D = driver('park', x, z, 1), p = D.p, F = { x: p.x, z: p.z, a: p.a, v: 0 }, tr = [];
+for (let i = 0; i < secs * 60; i++) { T.step(1 / 60, F, [p]); T.events.length = 0; if (i % 6 === 0) { T.M.forEach((m, k) => m.on && tr.push([k, m.bike ? 1 : 0, +m.x.toFixed(2), +m.z.toFixed(2), +m.a.toFixed(2), m.hl, m.hw, m.blink, m.v < .3 ? 1 : 0, i])); T.people.forEach((m, k) => m.on && tr.push([1000 + k, 2, +m.x.toFixed(2), +m.z.toFixed(2), +m.a.toFixed(2), 0, 0, m.st, m.pose === 'walk' ? 0 : 1, i])); } }
+fs.writeFileSync(out, JSON.stringify({ x, z, tr, p, last: secs * 60 - 6 - (secs * 60 - 6) % 6, heads: T.lights.filter(l => Math.hypot(l.x - x, l.z - z) < 120).map(l => [l.x, l.z, l.a, l.state]) }));
