@@ -1,7 +1,7 @@
 // node test/audio.mjs <outdir> [name | prefix* ...]: renders sounds offline to raw 32 bit float stereo at 48 kHz (.f32)
 import { createRequire } from 'module'; import fs from 'fs'; const require = createRequire('/opt/npm-tools/node_modules/'); const { chromium } = require('playwright');
 const out = process.argv[2], only = process.argv.slice(3), b = await chromium.launch(), p = await b.newPage(); p.on('console', m => console.log(m.text())); p.on('pageerror', e => console.log('ERR', e.message));
-await p.goto('http://localhost:'+(process.env.PORT||8124)+'/test/audio.html#nowarm'); await p.waitForFunction('window.ok');
+await p.goto('http://localhost:'+(process.env.PORT||8124)+'/test/audio.html#nowarm'); await p.waitForFunction('window.ok'); if (process.env.SMALL) await p.evaluate('window.STROM_SMALL=1');
 const base = `const st=(o)=>({speed:30,rpm:.5,load:0,slip:0,wet:0,surface:'asphalt',boost:0,air:false,tunnel:0,rivals:[],...o});`, J = {};
 const mus = (state, track, s, i) => [s, `(a,t)=>{a.pump(t+.3);if(t===0)a.music('${state}',{track:'${track}',intensity:${i}})}`];
 J.mu_menu = mus('menu', 'harbour', 40, .5); for (const t of ['harbour', 'bridge', 'oldtown', 'hills']) { J['mu_' + t] = mus('race', t, 40, .6); J['mf_' + t] = mus('final', t, 24, .9); J['me_' + t] = mus('finish', t, 24, .7); }

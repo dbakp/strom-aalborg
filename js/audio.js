@@ -555,6 +555,11 @@ export function createAudio(opt = {}) {
     const ws = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.19 * Math.tanh((a - 0.7) / 0.19)); } ws.curve = cv;
     const trim = gain(0.8, ws); lim.connect(trim); ws.connect(c.destination);
     G.master = gain(muted ? 0 : 1, lim); G.duck = gain(1, G.master); G.music = gain(0.6 * musicVol, G.duck); G.fx = gain(1, G.master); G.drive = gain(0.58, G.master);
+    if (opt.small ?? globalThis.STROM_SMALL) { // phone speakers cannot play bass: let its overtones carry the line, the ear fills in the rest
+      const lo = c.createBiquadFilter(), sh = c.createWaveShaper(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), k = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; k[i] = Math.tanh(x * 7 + 0.5) - Math.tanh(0.5); } sh.curve = k; sh.oversample = '2x';
+      lo.type = 'lowpass'; lo.frequency.value = 170; hp.type = 'highpass'; hp.frequency.value = 330; hp.Q.value = 0.8; lp.type = 'lowpass'; lp.frequency.value = 1500; G.music.connect(lo); lo.connect(sh); sh.connect(hp); hp.connect(lp); lp.connect(gain(0.30, G.duck));
+      const pr = c.createBiquadFilter(); pr.type = 'highpass'; pr.frequency.value = 500; G.music.connect(pr); pr.connect(gain(0.45, G.duck));
+    }
     // the street: hard early slaps from the house fronts, then a short dark tail
     const n = Math.round(c.sampleRate * 1.25), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch), r = rng(500 + ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; lp += ((r() * 2 - 1) - lp) * (0.6 - 0.36 * t); d[i] = lp * Math.exp(-t / 0.24) * Math.min(1, t / 0.03) * 0.5; } for (let k = 0; k < 9; k++) { const p = Math.round((0.012 + 0.021 * k + 0.012 * r()) * c.sampleRate); for (let j = 0; j < 12; j++) d[p + j] += (k & 1 ? -1 : 1) * 0.16 * Math.exp(-k * 0.28) * (1 - j / 12); } }
