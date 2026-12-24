@@ -104,3 +104,4 @@ footer{grid-area:f;font-size:12px;color:#f3efe6a0;margin-top:calc(var(--u)*1.1)}
 
 .touch .hud.cch .hint.coach{top:auto;bottom:calc(16px + var(--sb));font-size:17px;max-width:40%}
 @media(max-aspect-ratio:1/1){.touch .hud.cch .hint.coach{bottom:calc(clamp(74px,19vmin,104px) + 40px + var(--sb));max-width:80%}}
+#thumbs.tilt #bDrift{display:none}

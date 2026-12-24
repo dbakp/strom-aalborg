@@ -1,0 +1,44 @@
+// Driving wherever you like. Hold a side to turn, let go and the car follows the street in its own lane.
+const cl = (v, a, b) => v < a ? a : v > b ? b : v, abs = Math.abs, sgn = Math.sign, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
+export const STEP = 1 / 120;
+export class Drive {
+  constructor(p, streets, solid, ground, box) { this.p = p; this.S = streets; this.W = solid; this.G = ground; this.box = box; this.posts = new Map(); this.q = {}; this.g2 = [0, 0]; this.ev = () => { }; this.assist = 1; this.c = { x: 0, y: 0, z: 0, a: 0, hd: 0, hr: 0, v: 0, st: 0, phi: 0, phv: 0, D: 0, dt: 0, k: 0, brake: 0, boost: 0, batt: 1, empty: false, spin: 0, roll: 0, pitch: 0, heave: 0, hv: 0, slip: 0, load: 0, surf: 0, s: 0, d: 0, sl: 0, off: 0, h: 0, vh: 0, human: true, i: 0, pl: 0, p, km: 0, free: 0, hw: p.hw, hl: p.hl, turnT: 0, green: 0 }; }
+  // round things that stand still: trunks, posts, parked cars
+  post(x, z, r, kind) { const k = (Math.floor(x / 8) + 512) * 1024 + Math.floor(z / 8) + 512; let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); a.push(x, z, r, kind); }
+  put(x, z, a) { const c = this.c; Object.assign(c, { x, z, a, hd: a, hr: a, v: 0, st: 0, phi: 0, phv: 0, D: 0, k: 0, h: 0, vh: 0 }); c.y = this.G(x, z); }
+  // u: steer -1..1, gas 0..1, brake 0..1, slide, boost, top (m/s the gas goes to)
+  step(u, dt = STEP) {
+    const c = this.c, P = c.p, fly = c.h > .02, v0 = c.v; c.off = Math.max(0, c.off - dt); c.st += (u.steer - c.st) * Math.min(1, dt * (abs(u.steer) > abs(c.st) ? 8 : 12)); const st = c.st, av = abs(c.v), G = P.grip * (this.wet || 1) * (c.green > .5 ? .62 : 1);
+    // speed
+    if (u.boost && c.batt > .02 && !c.empty) { if (!c.boost) this.ev('boostOn'); c.boost = 1; c.batt = Math.max(0, c.batt - dt * .16); if (c.batt <= .02) { c.empty = true; this.ev('boostEmpty'); } } else c.boost = 0; if (!c.boost) { c.batt = Math.min(1, c.batt + dt * .07 * P.ch + (c.D ? dt * .10 : 0)); if (c.batt > .3) c.empty = false; }
+    const top = (c.boost ? P.top * 1.1 : Math.min(P.top, u.top || 38)) * (c.green > .5 ? .55 : 1); let ac = 0; c.rev = c.v < -.2;
+    if (u.gas && !u.brake) ac = c.v < 0 ? 16 : P.acc * .92 * u.gas * (c.boost ? 1.5 : 1) * cl(1 - Math.pow(Math.max(0, c.v) / top, 2.4), -.8, 1); else if (u.brake) ac = c.v > .25 ? -16.5 * u.brake : c.v > -7 ? -6 * u.brake : 0; else ac = -sgn(c.v) * Math.min(3.4 + av * .06, av / dt);
+    if (u.slide && c.v > 4) ac = Math.min(ac, -4.5); if (fly) ac = Math.min(1, Math.max(-1, ac)); const sl = c.sl; ac -= sl * 5 * sgn(Math.cos(0));
+    if (!u.gas && !u.brake && av < .6 && abs(ac) < 6) { c.v *= Math.max(0, 1 - dt * 8); if (av < .04) c.v = 0; } else { const v = c.v + ac * dt; c.v = u.brake && c.v > 0 && v < 0 ? 0 : v; }
+    if (u.brake && c.v === 0) { c.stopT = (c.stopT || 0) + dt; if (c.stopT < .28) c.v = 0; else c.v = -.05; } else if (c.v >= 0 && !u.brake) c.stopT = 0; if (c.v < 0 && u.brake) c.v = Math.max(-7, c.v - 5 * dt);
+    c.brake = (u.brake && c.v > .1) || (!u.gas && !u.brake && c.v < .05 && c.v > -.05) ? 1 : 0; c.load += (((u.gas ? cl(ac / 12 + .25, .1, 1) : u.brake ? -1 : -.25)) - c.load) * Math.min(1, dt * 8);
+    // slide: hold it and steer
+    if (!c.D && u.slide && abs(u.steer) > .25 && c.v > 9) { c.D = sgn(u.steer); c.dt = 0; this.ev('drift'); } if (c.D) { c.dt += dt; if ((!u.slide && (abs(u.steer) < .2 || u.steer * c.D < 0)) || c.v < 6 || fly) c.D = 0; }
+    const v2 = Math.max(7, c.v * c.v), km = Math.min(1 / 5.0, G / v2); let kt = c.D ? c.D * Math.min(1 / 5.6, G * P.drift / v2) * cl(.62 + .5 * st * c.D, .1, 1.15) : st * km * (1 - .25 * cl(av / 60, 0, 1));
+    // nobody turning the wheel: follow the street
+    c.free = abs(u.steer) < .08 && !c.D ? c.free + dt : 0; c.help = 0; if (this.assist && c.free > .12 && c.v > 1.5 && !fly) { const hx = Math.sin(c.a), hz = -Math.cos(c.a), r = this.S.near(c.x, c.z, hx, hz, 15); if (r) { const al = r.hx * hx + r.hz * hz; if (al > .55 && abs(r.d) < r.e.w * .5 + 4) { let look = 6.5 + c.v * .5, o = this.S.ahead(r, look, this.q); const tn = r.hx * o.hx + r.hz * o.hz; if (tn < .86) { look = Math.max(5.2, look * (.42 + .4 * Math.max(0, tn))); o = this.S.ahead(r, look, this.q); } const e = wrapA(Math.atan2(o.x - c.x, -(o.z - c.z)) - c.a); if (abs(e) < 1.5) { const w = Math.min(1, (c.free - .12) * 2.2), kw = 2 * Math.sin(cl(e, -1.35, 1.35)) / look; kt += (cl(kw, -km, km) - kt) * w; c.help = w;
+            // slow down by itself for the bend that is coming, and stop where the street ends
+            if (!u.boost) { const f = this.S.ahead(r, 10 + c.v * 1.25, this.q2 ??= {}), t2 = r.hx * f.hx + r.hz * f.hz, vm = Math.min(Math.sqrt(G * .5 / Math.max(.0016, abs(kw))), t2 < .5 ? 6.5 : t2 < .82 ? 10 : 99); if (c.v > vm) c.v -= Math.min(c.v - vm, 11 * dt); const near = this.S.ahead(r, 3 + c.v * c.v / 22, this.q2); if (near.end) { c.v -= Math.min(c.v, 14 * dt); if (u.gas && c.v < .5) c.v = 0; c.stuck = true; } else c.stuck = false; } } } } }
+    if (fly) kt *= .3; c.k += (kt - c.k) * Math.min(1, dt * (c.D ? 6 : 9)); const lat = c.k * c.v * abs(c.v); c.v -= sgn(c.v) * Math.min(abs(c.v), abs(lat) * (c.D ? .02 : .035) * dt); c.a += c.k * c.v * dt; if (av < .3 && 0) c.a += 0;
+    const pt = c.D ? c.D * (.24 + .32 * cl(.35 + .65 * st * c.D, 0, 1)) * Math.min(1, c.v / 17) : cl(lat / G, -1, 1) * .05; c.phv += ((pt - c.phi) * 17 - c.phv * 6.6) * dt; c.phi += c.phv * dt;
+    // move, then see what is in the way
+    c.x += Math.sin(c.a) * c.v * dt; c.z -= Math.cos(c.a) * c.v * dt; c.hd = c.a + c.phi; c.hr = c.a; c.spin += c.v * dt / .35; c.km += abs(c.v) * dt / 1000; this.walls(c); const B = this.box; if (B) { const m = 12; if (c.x < B[0] + m || c.x > B[2] - m || c.z < B[1] + m || c.z > B[3] - m) { c.x = cl(c.x, B[0] + m, B[2] - m); c.z = cl(c.z, B[1] + m, B[3] - m); c.v *= .94; } }
+    const y = this.G(c.x, c.z), f = Math.sin(c.a), g = -Math.cos(c.a); if (c.h > 0 || (c.gy !== undefined && c.v > 16 && c.gy - y > .10 + c.v * dt * .30)) { if (!(c.h > 0)) { c.h = Math.max(.01, c.gy - y); c.vh = Math.max(0, c.gv || 0); } else c.h += c.gy - y; c.vh -= 15 * dt; c.h += c.vh * dt; if (c.h <= 0) { c.h = 0; if (c.vh < -2) this.ev('land', -c.vh); c.hv += c.vh * .1; c.vh = 0; } } c.gv = c.gy === undefined ? 0 : (y - c.gy) / dt; c.gy = y; c.y = y + Math.max(0, c.h);
+    const s1 = this.G(c.x + f * 1.4, c.z + g * 1.4), s0 = this.G(c.x - f * 1.4, c.z - g * 1.4), r1 = this.G(c.x - g * .8, c.z + f * .8), r0 = this.G(c.x + g * .8, c.z - f * .8); c.sl += (cl((s1 - s0) / 2.8, -.4, .4) - c.sl) * Math.min(1, dt * 14); c.bank = (c.bank || 0) + (cl((r1 - r0) / 1.6, -.3, .3) - (c.bank || 0)) * Math.min(1, dt * 14);
+    const aa = (c.v - v0) / dt; c.slip += (cl((abs(c.phi) - .10) * 2.4 + (u.brake && c.v > 7 ? .25 : 0) + (u.slide && c.v > 5 ? .4 : 0), 0, 1) - c.slip) * Math.min(1, dt * 12); const ro = c.green > .5 ? .02 : c.surf ? .009 : .003; c.rn = (c.rn || 1) * 16807 % 2147483647; c.hv += (-c.heave * 190 - c.hv * 15 + (c.rn / 2147483647 - .5) * ro * Math.min(1, av / 20) * 5200) * dt; c.heave = cl(c.heave + c.hv * dt, -.06, .06); c.roll += (cl(lat / G, -1.2, 1.2) * -.052 - c.roll) * Math.min(1, dt * 6); c.pitch += (cl(aa / 15, -1.2, 1) * .024 - c.pitch) * Math.min(1, dt * 6);
+  }
+  // three circles down the length of the car against houses, water, trunks and parked cars
+  walls(c) {
+    const f = Math.sin(c.hd), g = -Math.cos(c.hd), R = .98; for (const q of [1.25, 0, -1.25]) { const x = c.x + f * q, z = c.z + g * q, d = this.W.at(x, z); if (d < R) { const n = this.W.grad(x, z, this.g2); this.push(c, n[0], n[1], R - d, q, 'wall'); } const kx = Math.floor(x / 8), kz = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = this.posts.get((kx + a + 512) * 1024 + kz + b + 512); if (L) for (let i = 0; i < L.length; i += 4) { const dx = x - L[i], dz = z - L[i + 1], m = L[i + 2] + R, d2 = dx * dx + dz * dz; if (d2 < m * m) { const l = Math.sqrt(d2) || 1; this.push(c, dx / l, dz / l, m - l, q, L[i + 3]); } } } }
+  }
+  push(c, nx, nz, over, q, kind) {
+    c.x += nx * Math.min(over, .5); c.z += nz * Math.min(over, .5); const f = Math.sin(c.a), g = -Math.cos(c.a), vn = (f * nx + g * nz) * c.v; if (vn >= 0) return; const hard = -vn, vt = c.v * (f * -nz + g * nx); // keep what runs along the wall
+    const tx = -nz * sgn(vt || 1), tz = nx * sgn(vt || 1), al = abs(vt); if (hard > .35 * abs(c.v) + 0 && hard > 5 && al < 6) { c.v = -c.v * .18; } else { const h = Math.atan2(tx, -tz), back = c.v < 0; const e = wrapA((back ? h + Math.PI : h) - c.a); c.a += cl(e, -.10, .10) * (abs(c.v) > 2 ? 1 : .3); c.v = sgn(c.v) * Math.max(0, Math.hypot(al, 0) - hard * .15 - .02); }
+    if (hard > 1.4 && !c.off) { this.ev(hard > 6 ? 'bumpHard' : 'wall', hard, kind); c.off = .3; } else if (hard > .4 && !c.off) { this.ev('scrape', hard, kind); c.off = .15; } if (hard > 5) c.D = 0;
+  }
+}

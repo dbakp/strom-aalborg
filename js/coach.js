@@ -1,13 +1,13 @@
 // The first race teaches by waiting: one thing at a time, ticked off when you have done it.
 export class Coach {
   constructor(touch, two, slide) {
-    const k = (t, d) => touch ? t : d; this.i = 0; this.t = 0; this.ok = 0; this.slow = 1; this.hold = 0; this.end = false;
+    const T = slide === 'tilt', k = (t, d, l) => T && l ? l : touch ? t : d; this.i = 0; this.t = 0; this.ok = 0; this.slow = 1; this.hold = 0; this.end = false;
     this.steps = [
-      { say: k('Hold right', 'Hold →'), ok: (c, u) => u.steer > .5, need: .25, after: .6 },
-      { say: k('Hold left', 'Hold ←'), ok: (c, u) => u.steer < -.5, need: .25 },
-      { say: 'Let go', ok: (c, u) => Math.abs(u.steer) < .1, need: .8 },
-      { say: 'Keep holding, slide!', wait: (c, T) => { const k = sharp(c, T, 8 + c.v * .9); if (k) this.side = k; return k; }, ok: c => c.D, need: .45, slow: .6 },
-      { say: k('Tap Boost', 'Shift: boost'), wait: (c, T) => c.batt > .28 && !sharp(c, T, 30 + c.v * 1.2) && !c.D, ok: c => c.boost, need: .1, slow: .6 },
+      { say: k('Hold right', 'Hold →', 'Tilt right'), ok: (c, u) => u.steer > .5, need: .25, after: .6 },
+      { say: k('Hold left', 'Hold ←', 'Tilt left'), ok: (c, u) => u.steer < -.5, need: .25 },
+      { say: T ? 'Hold it level' : 'Let go', ok: (c, u) => Math.abs(u.steer) < .1, need: .8 },
+      { say: T ? 'Tilt and hold a finger: slide!' : 'Keep holding, slide!', wait: (c, T) => { const k = sharp(c, T, 8 + c.v * .9); if (k) this.side = k; return k; }, ok: c => c.D, need: .45, slow: .6 },
+      { say: k('Tap Boost', 'Shift: boost', 'Flick up: boost'), wait: (c, T) => c.batt > .28 && !sharp(c, T, 30 + c.v * 1.2) && !c.D, ok: c => c.boost, need: .1, slow: .6 },
       { say: 'Now catch them', ok: () => true, need: 2.2 },
     ];
   }
