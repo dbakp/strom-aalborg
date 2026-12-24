@@ -5,6 +5,8 @@ export class Streets {
     this.G = 24; this.g = new Map(); for (const e of this.e) if (e.k < 5) for (let j = 1; j < e.c; j++) { const x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], x1 = e.p[j * 2], z1 = e.p[j * 2 + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12)); let last = -1; for (let t = 0; t <= n; t++) { const k = this.key(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n); if (k === last) continue; last = k; let a = this.g.get(k); if (!a) this.g.set(k, a = []); a.push(e.i, j); } }
     this.r = { e: null, j: 0, t: 0, d: 0, s: 0, dir: 1, x: 0, z: 0, hx: 0, hz: 0 };
   }
+  // streets that run through a house on the map (passages, new buildings) are closed
+  close(W) { const o = {}; let n = 0; const bad = new Set(); for (const e of this.e) { if (e.k > 4) continue; for (let s = 0; s <= e.L; s += 2) { this.at(e, s, o); if (W.at(o.x, o.z) < 1.25) { bad.add(e.i); n++; break; } } } for (let i = 0; i < this.out.length; i++) this.out[i] = this.out[i].filter(([e]) => !bad.has(e.i)); for (const [k, a] of this.g) { const b = []; for (let i = 0; i < a.length; i += 2) if (!bad.has(a[i])) b.push(a[i], a[i + 1]); this.g.set(k, b); } this.bad = bad; return n; }
   key(x, z) { return (Math.floor(x / this.G) + 2048) * 4096 + Math.floor(z / this.G) + 2048; }
   // nearest drivable street, preferring one that runs the way you are heading (hx,hz)
   near(x, z, hx, hz, max = 22, o = this.r) {

@@ -105,3 +105,13 @@ footer{grid-area:f;font-size:12px;color:#f3efe6a0;margin-top:calc(var(--u)*1.1)}
 .touch .hud.cch .hint.coach{top:auto;bottom:calc(16px + var(--sb));font-size:17px;max-width:40%}
 @media(max-aspect-ratio:1/1){.touch .hud.cch .hint.coach{bottom:calc(clamp(74px,19vmin,104px) + 40px + var(--sb));max-width:80%}}
 #thumbs.tilt #bDrift{display:none}
+
+/* free roam */
+#rm{display:grid;gap:10px}#rm p{color:var(--dim)}#rm small{color:var(--volt);font-weight:650}#rmL{display:grid;grid-template-columns:repeat(3,1fr);justify-self:stretch}#rmL button{padding:8px 6px}
+#rhud{inset:0}#rhud .map{pointer-events:auto;cursor:pointer;background:none;border-radius:50%;padding:0;opacity:.94}#rhud .msg{font-size:clamp(20px,calc(var(--h)*3.2),34px)}
+#rtools{position:absolute;left:calc(12px + var(--sl));top:calc(10px + var(--st));display:flex;gap:6px;pointer-events:auto}#rtools .ico{background:#0b111480;border-radius:8px}
+#rgo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(clamp(74px,19vmin,104px) + 44px + var(--sb));padding:13px 30px;font-size:19px;z-index:3}#rgo:active{transform:translateX(-50%) scale(.98)}
+#rbig{position:fixed;inset:0;z-index:4;background:var(--ink);display:grid;grid-template-rows:auto minmax(0,1fr) auto}#rbig header,#rbig footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;font-size:16px;color:var(--bone);padding:8px calc(18px + var(--sr)) 8px calc(18px + var(--sl))}#rbig header{padding-top:calc(6px + var(--st))}#rbig footer{padding-bottom:calc(12px + var(--sb))}#rbC{width:100%;height:100%;display:block;touch-action:none}#rbGo{padding:12px 26px;min-height:46px}#rbGo:disabled{opacity:.35}#rbM{font-weight:650}
+.rstop .pad{opacity:0}.rstop #bDrift{display:none}.rphoto #rhud,.rphoto #thumbs,.rphoto .pad,.rphoto #pauseBtn,.rphoto #rgo{display:none!important}.rstop #bBoost{background:var(--volt);color:#06211c;box-shadow:none;font-size:20px}.roam #thumbs.tilt #bDrift{display:none}
+@media(max-height:430px) and (min-aspect-ratio:1/1){#rm{gap:6px}#rm p{font-size:13px}#rmL button{min-height:32px;padding:3px 6px}#rbig header{padding-block:2px}#rbig footer{padding-block:4px 6px}#rbGo{min-height:38px;padding:6px 22px}}
+@media(max-width:420px){#mode button{padding:9px 9px}}
