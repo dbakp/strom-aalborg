@@ -49,7 +49,13 @@ vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textu
 float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)),0.,.97); }
 vec3 applyHaze(vec3 c,vec3 w){ vec3 n=normalize(w-cameraPosition+1e-4); return mix(c,hazeCol(n),hazeF(w)); }
 float farS1(vec3 q,vec2 t){ vec2 f=fract(q.xy/t-.5); vec4 g; for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1)); g[i]=step(q.z-.0018,texture2D(uFar,(floor(q.xy/t-.5)+.5+o)*t).r);} return mix(mix(g.x,g.y,f.x),mix(g.z,g.w,f.x),f.y); }
-float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; vec2 t=1./vec2(textureSize(uFar,0)); return .5*(farS1(q+vec3(t*vec2(.55,.35),0.),t)+farS1(q-vec3(t*vec2(.55,.35),0.),t)); }
+float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; vec2 t=1./vec2(textureSize(uFar,0)); 
+#ifdef LITE
+ return step(q.z-.0018,texture2D(uFar,q.xy).r);
+#else
+ return .5*(farS1(q+vec3(t*vec2(.55,.35),0.),t)+farS1(q-vec3(t*vec2(.55,.35),0.),t));
+#endif
+ }
 // x: light from the street lamps, y: how open to the sky
 vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(max(h-3.5,0.)/4.6,2.))+(1.-up)*.03*exp(-h*.06)); return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<${CONES};i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow((a.y+.015)*16.,2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
@@ -76,7 +82,12 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   #ifdef FULLBRIGHT
   vec2 st=vec2(0.,1.);
   #else
-  vec2 st=street(vFogW,wN); float bl=blobs(vFogW); st.y*=bl;
+  vec2 st=street(vFogW,wN);
+  #ifdef LITE
+  float bl=1.;
+  #else
+  float bl=blobs(vFogW); st.y*=bl;
+  #endif
   #ifdef LIVEAO
   st.y*=LIVEAO;
   #endif
@@ -98,10 +109,16 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    #endif
    irradiance+=uShow*vec3(1.,.96,.90)*(1.1+1.5*max(dot(wN,normalize(vec3(.4,.8,.45))),0.)+2.2*pow(max(dot(wN.xz,normalize(cameraPosition.xz-vFogW.xz)),0.),1.5)); }
   #endif
-  #ifndef CARMASK
+  #if !defined( CARMASK ) && !defined( LITE )
   if(uNeonOn>0.) irradiance+=neon(vFogW,wN)*uNeonOn;
   #endif
-  if(uNight>0.){ vec3 cb=cones(vFogW,wN)*uNight*PI;
+  if(uNight>0.){ 
+   #if defined( LITE ) && !defined( LITECONE )
+   vec3 cb=vec3(0.);
+   #else
+   vec3 cb=cones(vFogW,wN)*uNight*PI;
+   #endif
+
    #ifdef CARMASK
    cb=cb*.35/(1.+cb*.12);
    #endif
@@ -111,6 +128,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
 ` + C.lights_fragment_end;
 export function attach(sh) { for (const k in U) sh.uniforms[k] ??= U[k]; }
 THREE.Material.prototype.onBeforeCompile = function (sh) { attach(sh); };
+export const lite = m => { m.defines = { ...(m.defines || {}), LITE: '' }; return m; };
 export function hook(mat, car) { if (mat._hk) return mat; mat._hk = 1; if (car && !mat.transparent) { mat.defines = { ...(mat.defines || {}), CARMASK: '' }; } const own = mat.onBeforeCompile, base = own === THREE.Material.prototype.onBeforeCompile, ck = mat.customProgramCacheKey; mat.onBeforeCompile = function (sh, r) { if (!base) { own.call(mat, sh, r); for (const k of ['uNight', 'uTime', 'uWet', 'uSun']) if (sh.uniforms[k] && sh.uniforms[k] !== U[k]) { const q = 'p' + k, re = new RegExp('\\b' + k + '\\b', 'g'); sh.uniforms[q] = sh.uniforms[k]; delete sh.uniforms[k]; sh.vertexShader = sh.vertexShader.replace(re, q); sh.fragmentShader = sh.fragmentShader.replace(re, q); } } attach(sh); }; const key = base ? '' : (ck !== THREE.Material.prototype.customProgramCacheKey ? ck.call(mat) : own.toString().slice(0, 4000)); mat.customProgramCacheKey = () => 'h' + (car ? 1 : 0) + key; return mat; }
 
 export class Gfx {
@@ -150,19 +168,19 @@ export class Gfx {
         vec3 c=sky; if(hit>0.){ vec2 e=smoothstep(vec2(0.),vec2(.07),hu)*smoothstep(vec2(1.),vec2(.93),hu); vec4 s=texture2D(t,hu); c=mix(sky,min(s.rgb,vec3(24.)),e.x*e.y*smoothstep(260.,120.,tt)); }
         gl_FragColor=vec4(c,clamp((hit>0.?tt:60.)/60.,0.02,1.)); }`, { t: T(), z: T(), P: M4(), iP: M4(), V: M4(), iV: M4(), cam: v3(), k: T(1), ...this.su });
     // puts the reflections on the street and smears what rushes past, never the car itself
-    this.mLit = M(/* glsl */`varying vec2 vUv;uniform sampler2D t,z,s;uniform mat4 re;uniform vec2 px;uniform float amt,wetB;
-      vec3 lit(vec2 u,vec4 c){ float k=1.-min(c.a,1.); if(k<.015)return c.rgb; vec4 m=texture2D(s,u); float sp=m.a*.030*wetB+px.y*1.2; vec3 r=m.rgb*.30; float w=.30; float jj=fract(sin(dot(gl_FragCoord.xy,vec2(39.3,11.7)))*43758.5)-.5; for(int i=1;i<6;i++){float f=(float(i)+jj)/5.; float g=.17*(1.15-f*.8); r+=(texture2D(s,u+vec2(0.,sp*f)).rgb+texture2D(s,u-vec2(0.,sp*f*.8)).rgb)*g; w+=g*2.;} return c.rgb+r/w*k; }
+    this.mLit = M((o.taps ? '#define NL 4\n' : '#define NL 6\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,z,s;uniform mat4 re;uniform vec2 px;uniform float amt,wetB;
+      vec3 lit(vec2 u,vec4 c){ float k=1.-min(c.a,1.); if(k<.015)return c.rgb; vec4 m=texture2D(s,u); float sp=m.a*.030*wetB+px.y*1.2; vec3 r=m.rgb*.30; float w=.30; float jj=fract(sin(dot(gl_FragCoord.xy,vec2(39.3,11.7)))*43758.5)-.5; for(int i=1;i<NL;i++){float f=(float(i)+jj)/float(NL-1); float g=.17*(1.15-f*.8); r+=(texture2D(s,u+vec2(0.,sp*f)).rgb+texture2D(s,u-vec2(0.,sp*f*.8)).rgb)*g; w+=g*2.;} return c.rgb+r/w*k; }
       void main(){ vec4 c=texture2D(t,vUv); vec3 a=lit(vUv,c);
-        ${o.blur ? `if(amt>0.&&c.a<1.35){ float d=texture2D(z,vUv).r; vec4 q=re*vec4(vec3(vUv,d)*2.-1.,1.); vec2 v=(vUv-(q.xy/q.w*.5+.5))*amt; float l=length(v); if(l>.045)v*=.045/l; if(l>px.y*1.2){ float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453),n=1.; for(int i=0;i<9;i++){ vec2 u=vUv+v*((float(i)+j)/9.-.5); vec4 e=texture2D(t,u); if(e.a<1.35){a+=e.rgb+texture2D(s,u).rgb*(1.-min(e.a,1.));n+=1.;} } a/=n; } }` : ''}
+        ${o.blur ? `if(amt>0.&&c.a<1.35){ float d=texture2D(z,vUv).r; vec4 q=re*vec4(vec3(vUv,d)*2.-1.,1.); vec2 v=(vUv-(q.xy/q.w*.5+.5))*amt; float l=length(v); if(l>.045)v*=.045/l; if(l>px.y*1.2){ float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453),n=1.; for(int i=0;i<${o.taps||9};i++){ vec2 u=vUv+v*((float(i)+j)/${(o.taps||9).toFixed(1)}-.5); vec4 e=texture2D(t,u); if(e.a<1.35){a+=e.rgb+texture2D(s,u).rgb*(1.-min(e.a,1.));n+=1.;} } a/=n; } }` : ''}
         gl_FragColor=vec4(a,1.); }`, { t: T(), z: T(), s: T(), re: M4(), px: V2(), amt: T(0), wetB: T(1) });
     this.mDown = M(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float first,thr;void main(){vec3 a=max(texture2D(t,vUv).rgb,0.)*4.;for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px).rgb*2.;}for(int i=0;i<4;i++){vec2 o=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i-2)*2.-1.);a+=texture2D(t,vUv+o*px*2.).rgb;}a/=16.;if(first>.5){if(!(a.r<1e4))a=vec3(0.);a=min(a,vec3(9.));float l=max(a.r,max(a.g,a.b));a*=smoothstep(thr*.5,thr*2.2,l);}gl_FragColor=vec4(a,1.);}`, { t: T(), px: V2(), first: T(0), thr: T(1.2) });
     this.mUp = M('varying vec2 vUv;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 a=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px*.75).rgb;}gl_FragColor=vec4(texture2D(b,vUv).rgb+a*.25*k,1.);}', { t: T(), b: T(), px: V2(), k: T(1) });
     this.mRay = M('varying vec2 vUv;uniform sampler2D t;uniform vec2 s;uniform float k;void main(){vec2 d=(s-vUv)/26.*.86;vec2 p=vUv+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);vec3 a=vec3(0.);float w=1.;for(int i=0;i<26;i++){vec3 c=texture2D(t,p).rgb;a+=min(c,vec3(5.))*w;w*=.955;p+=d;}gl_FragColor=vec4(a/26.*k,1.);}', { t: T(), s: V2(), k: T(1) });
-    this.mOut = M(/* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float boost,uT,fade,asp,sat,expo,con,bk;uniform vec3 fcol,lo,hi;uniform vec2 px;
+    this.mOut = M((o.taps ? '#define NB 4\n' : '#define NB 7\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float boost,uT,fade,asp,sat,expo,con,bk;uniform vec3 fcol,lo,hi;uniform vec2 px;
       vec3 aces(vec3 x){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(b*x,0.,1.);}
       vec3 S(vec2 u){return texture2D(t,u).rgb;}
       void main(){vec2 c=vUv-vec2(.5,.48);float r=length(c*vec2(asp>1.?1.:asp,asp>1.?1./asp*1.3:1.));vec3 a;float k=boost*smoothstep(.22,.7,r)*.05;
-        if(k>.0008){a=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<7;i++){float f=(float(i)+j)/7.;vec2 p=vUv-c*k*f*2.2;a+=vec3(S(p+c*k*.12).r,S(p).g,S(p-c*k*.12).b);}a/=7.;}
+        if(k>.0008){a=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<NB;i++){float f=(float(i)+j)/float(NB);vec2 p=vUv-c*k*f*2.2;a+=vec3(S(p+c*k*.12).r,S(p).g,S(p-c*k*.12).b);}a/=float(NB);}
         else{a=S(vUv);vec3 e=(S(vUv+vec2(px.x,0.))+S(vUv-vec2(px.x,0.))+S(vUv+vec2(0.,px.y))+S(vUv-vec2(0.,px.y)))*.25;vec3 w=a/(1.+a),we=e/(1.+e);w=clamp(w+(w-we)*.35,0.,.995);a=w/(1.-w);}
         a+=texture2D(b,vUv).rgb*bk+texture2D(y,vUv).rgb; a*=expo*(1.03-.40*smoothstep(.35,1.,r));
         a=aces(a); float l=dot(a,vec3(.2126,.7152,.0722)); a=mix(vec3(l),a,sat); a=mix(a*lo,a*hi,smoothstep(.05,.6,l)); a=mix(a,a*a*(3.-2.*a),con);

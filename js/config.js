@@ -18,6 +18,6 @@ export const lightOf = (id, alt) => { const t = TRACKS[id]; if (!alt) return t; 
 export const ORDER = ['harbour', 'bridge', 'oldtown', 'hills'];
 export const Q = {
   high: { dpr: 1.5, msaa: 4, shadow: 2048, shadowR: 70, far: 4096, ssr: 34, ssrDiv: 2, blur: 1, tex: 512, trees: 210, view: 4200, cube: 160, cones: 6, part: 420, grid: 1 },
-  mid: { dpr: 1.25, msaa: 4, shadow: 1536, shadowR: 52, far: 4096, ssr: 20, ssrDiv: 2, blur: 1, tex: 512, trees: 120, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
-  low: { dpr: 1.0, msaa: 2, shadow: 1024, shadowR: 42, far: 2048, ssr: 14, ssrDiv: 3, blur: 0, tex: 256, trees: 90, view: 2200, cube: 0, cones: 3, part: 160, grid: 1 },
+  mid: { taps: 5, nearR: 46, cast: 0, dpr: 1.25, msaa: 4, shadow: 1536, shadowR: 52, far: 4096, ssr: 18, ssrDiv: 2, blur: 1, tex: 512, trees: 120, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
+  low: { taps: 4, nearR: 34, cast: 0, dpr: 1.0, msaa: 2, shadow: 1024, shadowR: 42, far: 2048, ssr: 14, ssrDiv: 3, blur: 0, tex: 256, trees: 90, view: 2200, cube: 0, cones: 3, part: 160, grid: 1 },
 };
