@@ -14,7 +14,7 @@ class Field {
 const LOOK = /* glsl */`
  sW=normalize(vWN); sT=abs(sW.y)>.9?vec3(cos(vK.z),0.,sin(vK.z)):normalize(cross(vec3(0.,1.,0.),sW)); sB=cross(sW,sT); vec3 wp=vFogW; float al=wp.x*cos(vK.z)+wp.z*sin(vK.z),aa=fwidth(al)+fwidth(wp.y)+.001,d=length(wp-cameraPosition),s=vK.y,far=smoothstep(.03,.25,aa);
  if(vK.x<.5||vK.x>2.5){ // leaves
-   float k=vK.x>2.5?.22:1.; vec3 q=wp*k; vec3 an=abs(sW); vec2 u=an.y>.75?q.xz:vec2(al*k,q.y+dot(q.xz,vec2(-sin(vK.z),cos(vK.z)))*.6); u=mat2(.8,.6,-.6,.8)*u; float a=is(u*9.),b=is(u*23.+3.),c=is(u*1.7+s*9.); float lf=mix(smoothstep(.15,.9,a*.55+b*.5),.5,far);
+   float k=vK.x>2.5?.22:1.; vec3 q=wp*k; vec3 an=abs(sW); vec2 u=an.y>.75?q.xz:abs(sW.x*cos(vK.z)+sW.z*sin(vK.z))>.7?vec2(dot(q.xz,vec2(-sin(vK.z),cos(vK.z))),q.y):vec2(al*k,q.y+dot(q.xz,vec2(-sin(vK.z),cos(vK.z)))*.6); u=mat2(.8,.6,-.6,.8)*u; float a=is(u*9.),b=is(u*23.+3.),c=is(u*1.7+s*9.); float lf=mix(smoothstep(.15,.9,a*.55+b*.5),.5,far);
    if(vK.x<.5&&vP.y>.80&&a*.6+b*.5<(vP.y-.80)*2.6&&d<45.) discard;
    vec3 g=s<.36?vec3(.066,.112,.036):s<.68?vec3(.094,.132,.042):s<.94?vec3(.050,.090,.042):vec3(.125,.092,.050); if(vK.x>2.5)g=mix(vec3(.050,.082,.034),vec3(.082,.104,.042),s); sCol=g*(.38+1.5*lf)*(.75+.5*c)*mix(.42,1.12,smoothstep(0.,.85,vP.y)); sN=vec3((a-.5)*1.2,(b-.5)*1.2,1.)*mix(1.,.6,far); sR=.86;
  } else if(vK.x<1.5){ // boards and pickets
