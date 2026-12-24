@@ -3,12 +3,12 @@ export class Coach {
   constructor(touch, two, slide) {
     const k = (t, d) => touch ? t : d; this.i = 0; this.t = 0; this.ok = 0; this.slow = 1; this.hold = 0; this.end = false;
     this.steps = [
-      { say: k('The car drives by itself. Hold the right side of the screen', 'The car drives by itself. Hold → to steer right'), ok: (c, u) => u.steer > .5, need: .25, after: .6 },
-      { say: k('Now hold the left side', 'Now hold ← to steer left'), ok: (c, u) => u.steer < -.5, need: .25 },
-      { say: 'Let go, and it straightens up by itself', ok: (c, u) => Math.abs(u.steer) < .1, need: .8 },
-      { say: 'Sharp corner coming. Keep holding into it and the car slides', wait: (c, T) => { const k = sharp(c, T, 8 + c.v * .9); if (k) this.side = k; return k; }, ok: c => c.D, need: .45, slow: .6 },
-      { say: k('Sliding charged your boost. Flick up, or tap Boost', 'Sliding charged your boost. Press Shift'), wait: (c, T) => c.batt > .28 && !sharp(c, T, 30 + c.v * 1.2) && !c.D, ok: c => c.boost, need: .1, slow: .6 },
-      { say: 'That is all there is to it. Go and catch them', ok: () => true, need: 3 },
+      { say: k('Hold right', 'Hold →'), ok: (c, u) => u.steer > .5, need: .25, after: .6 },
+      { say: k('Hold left', 'Hold ←'), ok: (c, u) => u.steer < -.5, need: .25 },
+      { say: 'Let go', ok: (c, u) => Math.abs(u.steer) < .1, need: .8 },
+      { say: 'Keep holding, slide!', wait: (c, T) => { const k = sharp(c, T, 8 + c.v * .9); if (k) this.side = k; return k; }, ok: c => c.D, need: .45, slow: .6 },
+      { say: k('Tap Boost', 'Shift: boost'), wait: (c, T) => c.batt > .28 && !sharp(c, T, 30 + c.v * 1.2) && !c.D, ok: c => c.boost, need: .1, slow: .6 },
+      { say: 'Now catch them', ok: () => true, need: 2.2 },
     ];
   }
   // returns the line to show, or '' for nothing
