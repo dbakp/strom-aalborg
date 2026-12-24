@@ -121,7 +121,7 @@ export function buildLand(J, T, land, scene, stride = 1) {
     // yards and back courts
     float patchy=nf(xz*.06+11.); if(yd>.4+.3*(patchy-.5)){ grass(q,xz); sCol*=vec3(.95,.95,1.); } else { vec4 t=tc(10,q); sCol=vec3(.185,.180,.172)*t.rgb*2.*(.7+.55*patchy); sR=.93; sN=vec3(tn(10,q).xy*.5,1.); if(patchy>.56){ asphalt(q,xz); sCol*=1.25; } }
     if(sd.g>-.1){ vec3 c0=sCol; grass(q,xz); float e=smoothstep(-aa*.5,aa*.5,sd.g+.25*(ns(xz*1.7)-.5)); sCol=mix(sCol,vec3(.115,.098,.070)*(.7+.6*ns(xz*3.)),.55*smoothstep(.9,.1,sd.g+.6*(ns(xz*.8)-.5))); sCol=mix(c0,sCol,e); }
-    float cu=0.; if(sd.r>-3.2){ vec2 gd=vec2(dFdx(sd.r),dFdy(sd.r)); if(sd.r<0.){ if(sd.g<.6){ if(sd.r>-.75||sd.r<-2.75) setts(q,xz); else slabs(q,xz); } cu=bx(-.34,-.02,sd.r,aa*.5); } else { asphalt(q,xz); sCol*=1.-.35*bx(0.,.35,sd.r,.12); } sCol=mix(sCol,vec3(.34,.335,.32),cu*.85); sN=mix(sN,vec3(0.,0.,1.),cu); }
+    float cu=0.; if(sd.r>-3.2){ vec2 gd=vec2(dFdx(sd.r),dFdy(sd.r)); if(sd.r<0.){ if(sd.g<.6){ if(sd.r>-.75||sd.r<-2.75) setts(q,xz); else slabs(q,xz); } cu=bx(-.34,-.02,sd.r,aa*.5)*smoothstep(150.,60.,length(vFogW-cameraPosition)); } else { asphalt(q,xz); sCol*=1.-.35*bx(0.,.35,sd.r,.12); } sCol=mix(sCol,vec3(.34,.335,.32),cu*.85); sN=mix(sN,vec3(0.,0.,1.),cu); }
     wetten(xz,(sd.r>0.?.02+.10*smoothstep(1.6,.2,sd.r):-.05)-(sd.g>.2||yd>.5?.5:0.),V);
     if((sd.g>-.05&&sd.r<.0)||yd>.45) sRef=0.;` });
   mat.side = THREE.FrontSide; const grp = new THREE.Group(), CH = 33;
