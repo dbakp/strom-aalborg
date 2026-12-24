@@ -1,6 +1,7 @@
 // Street-level detail on the real houses: cornices, karnapper, balconies, doors, shops, neon, flags and bikes. Merged per 60 m block.
 import * as THREE from '../lib/three.module.min.js';
 import { U, attach } from './gfx.js';
+import { egg } from './track.js';
 export const MATERIALS = [], uNight = U.uNight;
 const Q = 400, CELL = 60, fr = Math.fround, PI = Math.PI, { min, max, abs, floor, ceil, round, sin, cos, hypot } = Math;
 const rngOf = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -389,6 +390,6 @@ function* buildDetailSteps(J, o, slice) {
     if (performance.now() - t0 > slice) { yield; t0 = performance.now(); }
   }
   A = S = G = B = null; const lim = [far, near, min(far, near * 1.7)];
-  const update = cams => { for (let i = 0; i < list.length; i++) { const e = list[i]; let d = 1e9; for (let k = 0; k < cams.length; k++) d = min(d, hypot(e.x - cams[k].x, e.z - cams[k].z)); d -= e.r * .7; for (let k = 0; k < 3; k++) if (e.m[k]) e.m[k].visible = d < lim[k]; } };
+  const update = cams => { for (let i = 0; i < list.length; i++) { const e = list[i]; let d = 1e9; for (let k = 0; k < cams.length; k++) d = min(d, Math.sqrt(egg(e.x - cams[k].x, e.z - cams[k].z, cams[k]))); d -= e.r * .7; for (let k = 0; k < 3; k++) if (e.m[k]) e.m[k].visible = d < lim[k]; } };
   return { group, update, tris, chunks: list, materials: MATERIALS };
 }

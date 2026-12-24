@@ -29,4 +29,6 @@ export class Track {
   }
   profile(alat, brake, vmax) { const n = this.n, v = new Float32Array(n); for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(alat / Math.max(1e-4, Math.abs(this.rk[i])))); for (let r = 0; r < 2; r++) for (let i = n - 1; i >= 0; i--) { const j = this.i(i + 1); if (j === i) continue; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * brake * this.ds)); } return v; }
 }
+// distance that counts less straight ahead: things are ready well before you reach them, and dropped soon after
+export const egg = (dx, dz, c) => { if (c.fx === undefined) return dx * dx + dz * dz; const a = dx * c.fx + dz * c.fz, b = dx * c.fz - dz * c.fx, k = a > 0 ? a / 2.5 : a * 1.5; return k * k + b * b; };
 export { wrapA, lerp };
