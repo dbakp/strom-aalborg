@@ -3,7 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 export const L = { brick: 0, plaster: 1, concrete: 2, pantile: 3, slate: 4, asphalt: 5, slabs: 6, setts: 7, grass: 8, boards: 9, gravel: 10 }, N = 11;
 export const METRES = [1.92, 4, 4, 2.07, 2.4, 3, 2.5, 2, 4, 2, 4];
 const PAT = /* glsl */`
-float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h2(vec2 p){uvec2 q=uvec2(ivec2(floor(p*64.+.5)));uint n=q.x*1597334677u^q.y*3812015801u;n=(n^(n>>16))*2246822519u;n=(n^(n>>13))*3266489917u;n^=n>>16;return float(n>>8)/16777216.;}
 float pn(vec2 u,float n){vec2 p=u*n,i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 #define HH(o) h2(mod(i+o,n)+n*.37)
 return mix(mix(HH(vec2(0)),HH(vec2(1,0)),f.x),mix(HH(vec2(0,1)),HH(vec2(1,1)),f.x),f.y);}

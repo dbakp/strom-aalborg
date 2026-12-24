@@ -18,7 +18,7 @@ vec3 skyBase(vec3 d){
 vec3 hazeCol(vec3 d){ d.y=abs(d.y)*.35+.012; d=normalize(d); float m=max(dot(d,normalize(vec3(uSun.x,.04,uSun.z))),0.); return skyBase(d)*.78+uGlow*.42*pow(m,6.); }
 `;
 const NOISE = /* glsl */`
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h21(vec2 p){uvec2 q=uvec2(ivec2(floor(p*64.+.5)));uint n=q.x*1597334677u^q.y*3812015801u;n=(n^(n>>16))*2246822519u;n=(n^(n>>13))*3266489917u;n^=n>>16;return float(n>>8)/16777216.;}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}`;
 const CLOUDS = /* glsl */`${NOISE}
