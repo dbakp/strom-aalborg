@@ -72,7 +72,7 @@ def mbr(p):
     if np.hypot(*e)<np.hypot(*f): e,f=f,e
     return e/np.hypot(*e),f/np.hypot(*f)
 # the car parks on the map: lines around the cars that already stand there (data/city.py uses the same grid)
-tk=np.vstack([np.c_[t['x'],-np.array(t['n'])] for t in TR.values()]);carok=(free>1.)&(race==0)
+tk=np.vstack([np.c_[t['x'],-np.array(t['n'])] for t in TR.values()]);carok=(free>1.)&(race==0)&(st==0)
 for p in LOTS:
     g=Polygon(p).buffer(0)
     if g.area<60: continue
