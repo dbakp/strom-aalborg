@@ -27,7 +27,7 @@ export class Flight {
   show(v) { if (this.line) this.line.visible = v; }
 }
 // camera places around a car: angle from the nose, distance, height, field of view, what to look at (forward, up)
-export const SPOTS = [['Front', .58, 6.0, 1.05, 36, 0, .58], ['Side', 1.57, 6.6, .95, 34, 0, .60], ['Rear', 2.62, 5.9, 1.15, 36, 0, .62], ['Lights', .42, 2.7, .82, 32, 1.75, .66], ['Wheel', 1.32, 2.4, .52, 32, 1.35, .38], ['Cabin', 1.18, 2.5, 1.42, 36, .15, .98], ['Above', .85, 5.4, 3.7, 38, 0, .5]];
+export const SPOTS = [['Front', .58, 6.0, 1.05, 36, 0, .58], ['Side', 1.57, 7.9, 1.0, 34, 0, .60], ['Rear', 2.62, 5.9, 1.15, 36, 0, .62], ['Lights', .42, 2.7, .82, 32, 1.75, .66], ['Wheel', 1.32, 2.4, .52, 32, 1.35, .38], ['Cabin', 1.18, 2.5, 1.42, 36, .15, .98], ['Above', .85, 5.4, 3.7, 38, 0, .5]];
 export class Walk {
   constructor() { this.cam = new THREE.PerspectiveCamera(36, 1, .08, 4600); this.v = null; this.i = 0; this.dy = this.dh = 0; this.z = 1; this.t = 0; }
   go(i) { this.i = i; this.dy = this.dh = 0; this.z = 1; this.t = 0; }
