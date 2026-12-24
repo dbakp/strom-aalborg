@@ -1,4 +1,4 @@
-// The Watch in free drive: two guards who come after you when you have asked for it, and who can be lost.
+// The police in free drive: two guards who come after you when you have asked for it, and who can be lost.
 import { CarView } from './view.js';
 import { Drive } from './roamsim.js';
 import { Car } from './sim.js';
@@ -14,8 +14,8 @@ export class Watch {
   clear() { if (this.on) { this.on = false; this.R.task('', 0, 'w'); } this.show(false); for (const u of this.U) { u.on = false; u.v.m.root.visible = false; } }
   show(on) { const e = document.getElementById('rheat'); if (e && e.hidden === on) e.hidden = !on; }
   // reasons to call them: a speed camera at over 130, or three hard knocks at other people's cars in half a minute
-  speed(v) { if (v >= 130) this.start('That was over 130. The Watch is coming'); }
-  hit(v) { if (this.on || v < 4) return; this.bad = Math.min(3, this.bad + 1); if (this.bad >= 2.4) { this.bad = 0; this.start('Too many dents. The Watch is coming'); } }
+  speed(v) { if (v >= 130) this.start('That was over 130. The police are coming'); }
+  hit(v) { if (this.on || v < 4) return; this.bad = Math.min(3, this.bad + 1); if (this.bad >= 2.4) { this.bad = 0; this.start('Too many dents. The police are coming'); } }
   start(why) {
     const R = this.R; if (this.on || this.rest > 0 || R.foot || R.photo) return false; this.on = true; this.soft = R.x.easy() ? .65 : 1; this.t = 0; this.heat = 0; this.gone = 0; this.lv = 0; this.sir = .6; this.U[0].wait = 1.2; this.U[1].wait = 9; this.met = false; for (const u of this.U) u.back = 0; R.say(why, 3.2); R.x.sfx('siren'); return true;
   }
@@ -31,7 +31,7 @@ export class Watch {
       // whoever is left far behind gives up and comes back from another street, as long as somebody still sees you
       if (this.t < LONG && (d > 210 && this.U.some(q => q !== u && q.on && q.sees) || d > 130 && !u.sees && !this.met)) { if (this.met) u.back++; u.on = false; u.v.m.root.visible = false; u.wait = 1.5; }
     }
-    this.near = near; if (near < 42 && sees) this.met = true; const up = this.U.some(u => u.on); if (!up && !this.met && this.t < 14) { R.task('The Watch is coming', 2, 'w'); return; }
+    this.near = near; if (near < 42 && sees) this.met = true; const up = this.U.some(u => u.on); if (!up && !this.met && this.t < 14) { R.task('The police are coming', 2, 'w'); return; }
     // boxed in: close to you while you stand still or crawl
     this.heat = cl(this.heat + (near < 8.5 ? dt * (pv < 5 ? .25 : pv < 12 ? .06 : .015) * this.soft : -dt * (near > 22 ? .22 : .09)), 0, 1); const lv = this.heat > .75 ? 2 : this.heat > .4 ? 1 : 0; if (lv > this.lv) { R.say(lv > 1 ? 'They have you' : 'Watch your back', 1.2); } this.lv = lv; this.show(true); const b = document.getElementById('rheat'); b.firstChild.style.transform = `scaleX(${this.heat.toFixed(3)})`; b.classList.toggle('hot', this.heat > .6);
     this.gone = up && !this.met && this.t < 35 ? 0 : !sees && near > 38 || near > 165 ? this.gone + dt : Math.max(0, this.gone - dt * 3); const left = Math.ceil(LOSE - this.gone); R.task(this.gone > .4 ? `Out of sight. ${left}` : `Lose them, ${near < 99 ? Math.round(near) + ' m' : '100+ m'}`, this.gone > .4 ? 3 : lv ? 2 : 1, 'w');

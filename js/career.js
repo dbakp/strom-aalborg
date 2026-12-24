@@ -8,7 +8,7 @@ export const TYPES = {
   traps: ['Speed cameras', 'Your speed past every camera is added up. For once, that is the point.'],
   clock: ['Against the clock', 'Alone with the road and the ghost of your best run.'],
   duel: ['Duel', 'One against one.'],
-  chase: ['The Watch', 'Two guards on your tail. Reach the finish without being boxed in.'],
+  chase: ['The police', 'Two police cars on your tail. Reach the finish without being boxed in.'],
 };
 // bosses: nickname, car, paint, looks, what they say, what you win
 export const CH = [
