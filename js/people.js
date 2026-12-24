@@ -48,7 +48,7 @@ void pose(inout vec3 p,inout vec3 n){ rd();
   if(lb<.5)wc=aB.y;
   else if(lb<2.5){ vec4 q=lb<1.5?iL:iR; float x0=lb<1.5?-.092:.092; if(sl==4.&&aM.z==0.)rx(p,n,.015,-.13,max(0.,-(q.x-q.y+q.z))*.85*smoothstep(-.10,-.15,p.z)); rx(p,n,.085,0.,q.z*aB.w); rx(p,n,.495,0.,-q.y*aB.z); rx(p,n,.92,0.,q.x*aB.y); rz(p,n,x0,.92,q.w*aB.y); p.z+=x0*sin(iT.z); p.xy+=iT.yx; }
   else if(lb<4.5){ vec4 q=lb<3.5?iA:iE; float s=lb<3.5?-1.:1.,sx=s*(.185-.026*fem+(g-1.)*.07),up=smoothstep(1.1,2.3,q.x)*aB.y; if(aM.z==${HAS.phone}.&&q.w>2.)ry(p,n,s*.197,-.02,1.4); if(aM.z==${HAS.shop}.)rx(p,n,.79,-.01,-(q.x+q.w)); if(aM.z==${HAS.phone}.)rx(p,n,.80,-.02,1.0*smoothstep(1.12,1.24,q.x)); q.x+=up*iO.z*sin(oz*(lb<3.5?1.:.93)); q.w+=up*iO.z*.8*sin(oz+1.2); rx(p,n,1.135,0.,q.w*aB.z); ry(p,n,sx+s*.02,0.,-s*q.z*aB.y); rx(p,n,1.43,0.,q.x*aB.y); rz(p,n,sx,1.43,s*q.y*aB.y); p.y+=.045*up; p.x-=s*.025*up; }
-  else if(lb<5.5){ float f=mix(iL.x,iR.x,smoothstep(-.10,.10,p.x)),m=p.z<0.?max(iL.x,iR.x):min(iL.x,iR.x),e=mix(f,m,.55*smoothstep(0.,.07,abs(p.z))); if(iT.x>-.25)e=e/(1.+.9*abs(e))*.95; rx(p,n,.92,0.,e*aB.y); p.xy+=iT.yx; wc=-1.; }
+  else if(lb<5.5){ float f=mix(iL.x,iR.x,smoothstep(-.10,.10,p.x)),m=p.z<0.?max(iL.x,iR.x):min(iL.x,iR.x),e=mix(f,m,.55*smoothstep(0.,.07,abs(p.z))); if(iT.x>-.25)e=e/(1.+.55*abs(e))*.97; rx(p,n,.92,0.,e*aB.y); p.xy+=iT.yx; wc=-1.; }
   else { rx(p,n,1.52,-.005,iU.w*aB.z); ry(p,n,0.,-.005,iU.z*aB.z); }
   if((lb<.5||lb>2.5)&&wc>=0.){ ry(p,n,0.,0.,iU.x*wc); rx(p,n,1.0,0.,-iT.w*wc); rz(p,n,0.,.92,iU.y); ry(p,n,0.,0.,iT.z); p.xy+=iT.yx; }
   #ifdef RIDER
@@ -126,7 +126,7 @@ vec3 dress(vec3 c){ float s=floor(vR.w+.5); vec3 r=vR.xyz; pAo=vA; float px=max(
     #ifdef NEAR
     float a=atan(r.x,-r.z); float rib=sin(a*34.)*smoothstep(1.80,1.74,r.y); pH=.0011*rib*det; c*=.90+.10*rib*det; if(s==11.){ pH=.0018*pn(vec2(a*24.,r.y*160.))*det; c*=.86+.18*pn(vec2(a*24.,r.y*160.)); }
     #endif
-    if(s==5.&&vX.x>.5&&fract(vX.z*9.1)>.6)c=mix(c,vI,step(.6,fract(r.y/.040))*step(r.y,1.70)); return c; }
+    if(s==5.&&r.y<1.56&&vX.x>.5&&fract(vX.z*9.1)>.6)c=mix(c,vI,step(.6,fract(r.y/.040))); return c; }
   if(s==6.){ pRo=.7;
     #ifdef NEAR
     pH=fo*.003*det; c=mix(c,c*.5,ln(r.y-1.285,.0025,px)+ln(r.y-1.13,.0015,px)*step(.27,r.z)); 
@@ -211,7 +211,7 @@ export class Folk {
       if (w.blend < 1) { w.blend = min(1, w.blend + dt / (o.pose === 'dodge' ? .10 : .32)); const e = sm(0, 1, w.blend), a = this.from[i]; for (let j = 0; j < N; j++) p[j] = a[j] + (p[j] - a[j]) * e; }
       // the head follows what they look at, the chest a little too
       const lk = clamp(o.look || 0, -1.35, 1.35); w.look += (lk - w.look) * (fresh ? 1 : min(1, dt * 6)); if (abs(w.look) > .01) { const f = o.pose === 'photo' || o.pose === 'phone' && !w.ear ? .3 : 1; p[22] = p[22] * (1 - min(1, abs(w.look) * 3)) + w.look * .72 * f; p[20] += w.look * .26 * f; }
-      v[0] = o.x; v[1] = o.y + lift * k; v[2] = o.z; v[3] = o.a; let mk = w.mask; if (o.pose === 'phone' || o.pose === 'photo') mk = mk & ~(HAS.cup | (o.pose === 'photo' ? HAS.shop : 0)) | HAS.phone; else if (o.pose === 'wave') mk &= ~HAS.cup; if (w.idle === 1 && w.V < .1 && w.blend >= 1 && (o.pose === 'stand' || o.pose === 'walk')) mk |= HAS.tuck; v[7] = mk;
+      v[0] = o.x; v[1] = o.y + lift * k; v[2] = o.z; v[3] = o.a; let mk = w.mask; if (o.pose === 'phone' || o.pose === 'photo') mk = mk & ~(HAS.cup | (o.pose === 'photo' ? HAS.shop : 0)) | HAS.phone; else if (o.pose === 'wave' || o.pose === 'run') mk &= ~HAS.cup; if (w.idle === 1 && w.V < .1 && w.blend >= 1 && (o.pose === 'stand' || o.pose === 'walk')) mk |= HAS.tuck; v[7] = mk;
       if ((this.force ? !o.lod : d <= rn) && g[0].put(v)) g[1].put(v, 1); else g[(this.force ? o.lod === 1 : d < rm) ? 1 : 2].put(v);
       if (d < 3600) { const s = o.pose === 'sit' ? .30 : .27, e = max(0, 1 - lift * 2.2); this.ct.put(o.x, o.y, o.z, o.a, s * k + .07, (s + (w.V > .3 ? .10 : 0)) * k + .07, .62 * e, 0); }
       if (d < 4900 && (w.pram || w.dog) && o.pose !== 'sit' && o.pose !== 'dodge') this.pets.put(o, w, k, this.ct);
@@ -219,9 +219,9 @@ export class Folk {
 }
 // ---- the crowd at a race: they stay where they are, so everything is worked out once and the shader makes them jump and shout ----
 export function spectators(scene, q, max = 260) {
-  const low = !!q.taps, g = [new Gang(person(1, new Clay(['boots', 'tote', 'shop', 'cup', 'cap', 'skirt', 'pack', 'bun', 'bob', 'helmet'])).geometry(), cloth(0, 0, low), max >> 1, scene, 1), new Gang(person(2).geometry(), cloth(0, 0, low), max, scene, 0)], r = (q.cube === 0 ? 24 : 34) ** 2, w = {};
+  const low = !!q.taps, g = [new Gang(person(1, new Clay(['boots', 'tote', 'shop', 'cup', 'cap', 'skirt', 'pack', 'bun', 'bob', 'hood', 'pom'])).geometry(), cloth(0, 0, low), max >> 1, scene, 1), new Gang(person(2, new Clay(['long', 'skirt'])).geometry(), cloth(0, 0, low), max, scene, 0)], r = (q.taps ? 12 : 15) ** 2, w = {};
   // f: { x, z, v: 0 stands, 1 left arm up, 2 right arm up, 3 both }, y the ground, a where they look
-  const make = (f, y, a, seed) => { const v = f.p = new Float32Array(F), p = v.subarray(8, 8 + N); who(seed, v, w); w.idle = f.v ? 0 : seed % 5 < 2 ? 1 : seed % 5 === 2 ? 2 : 0; stand(p, w.ph * 97, w); let k = w.mask & ~(HAS.shop | HAS.cup); if (f.v & 1) put4(p, 8, seed % 3 ? A.up : A.punch); if (f.v & 2) put4(p, 12, seed % 4 ? A.up : A.punch); if (!f.v && seed % 5 === 4) { put4(p, 8, A.photo[0]); put4(p, 12, A.photo[1]); k |= HAS.phone; } if (k & (HAS.bun | HAS.bob)) k |= HAS.short; if (w.idle === 1) k |= HAS.tuck; p[22] = sin(seed * 7.7) * .35; p[23] = -.02; v[0] = f.x; v[1] = y; v[2] = f.z; v[3] = a; v[7] = k; v[40] = w.ph * 40; v[41] = 5.2 + w.ph * 4; v[42] = f.v ? .20 : 0; v[43] = f.v === 3 || f.v && w.ph > .45 ? .15 * v[4] : 0; return f; };
+  const make = (f, y, a, seed) => { const v = f.p = new Float32Array(F), p = v.subarray(8, 8 + N); who(seed, v, w); w.idle = f.v ? 0 : seed % 5 < 2 ? 1 : seed % 5 === 2 ? 2 : 0; stand(p, w.ph * 97, w); let k = w.mask & ~(HAS.shop | HAS.cup); if (f.v & 1) put4(p, 8, seed % 3 ? A.up : A.punch); if (f.v & 2) put4(p, 12, seed % 4 ? A.up : A.punch); if (!f.v && seed % 5 === 4) { put4(p, 8, A.photo[0]); put4(p, 12, A.photo[1]); k |= HAS.phone; } if (k & (HAS.bun | HAS.bob | HAS.long)) k |= HAS.short; if (w.idle === 1) k |= HAS.tuck; p[22] = sin(seed * 7.7) * .35; p[23] = -.02; v[0] = f.x; v[1] = y; v[2] = f.z; v[3] = a; v[7] = k; v[40] = w.ph * 40; v[41] = 5.2 + w.ph * 4; v[42] = f.v ? .20 : 0; v[43] = f.v === 3 || f.v && w.ph > .45 ? .15 * v[4] : 0; return f; };
   return { m: g.map(o => o.m), g, make, begin() { g[0].begin(); g[1].begin(); }, put(f, d) { return d < r && g[0].put(f.p) || g[1].put(f.p); }, end() { g[0].end(); g[1].end(); } };
 }
 // ---- cyclists ----

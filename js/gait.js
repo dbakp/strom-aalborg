@@ -28,7 +28,7 @@ const DODGE = 1.15;
 export function act(p, pose, t, since, V, u, m) { // the whole body for one pose; returns how high the feet are off the ground
   const go = sm(.12, .55, V); if (pose === 'sit') { sit(p, t, m); return 0; }
   if (go > 0) walk(p, max(V, .15), u, m); else stand(p, t, m); if (go > 0 && go < 1) { tmp.set(p); stand(p, t, m); for (let i = 0; i < N; i++) p[i] += (tmp[i] - p[i]) * go; }
-  if (m.mask & HAS.shop) { p[8] *= .45; p[9] = .17; p[11] = .08; } if (m.mask & HAS.cup && pose !== 'dodge') mix4(p, 12, A.cup, .92); if (m.dog && pose !== 'dodge') { const s = m.side > 0 ? 12 : 8; put4(p, s, A.lead); }
+  if (m.mask & HAS.shop) { p[8] *= .45; p[9] = .17; p[11] = .08; } if (m.mask & HAS.cup && pose !== 'dodge' && pose !== 'run') mix4(p, 12, A.cup, .92); if (m.dog && pose !== 'dodge') { const s = m.side > 0 ? 12 : 8; put4(p, s, A.lead); }
   if (m.pram && pose !== 'dodge') { put4(p, 8, A.pram[0]); put4(p, 12, A.pram[1]); p[19] += .05; p[20] *= .3; }
   if (pose === 'wave') { put4(p, 12, A.wave); p[13] += .05 * sin(t * 8.5); p[15] += .38 * sin(t * 8.5); p[21] += .04; p[20] += .08; }
   else if (pose === 'phone') { if (m.ear) { put4(p, 12, A.ear); p[22] += .05; } else { put4(p, 12, A.look); if (!(m.mask & HAS.shop) && m.ph > .5) put4(p, 8, A.lookL); p[23] = -.42; p[22] *= .15; } }
