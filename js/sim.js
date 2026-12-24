@@ -30,7 +30,7 @@ export class Race {
     else { const u = kd * c.D / (G * c.p.drift / Math.max(60, c.v * c.v)); o.steer = cl((u - .60) / .52, -1, 1) * c.D; o.drift = u > .28 && c.dt < 4.5; }
     if (c.batt > .5 && kr < .006 && abs(T.at(T.rk, s + 60)) < .01 && c.v > 20 && c.prog > 30) c.ai.b = 1; if (c.ai.show && this.t < 3 && this.t > .5) c.ai.b = 1; if (c.batt < .06 || kr > .02) c.ai.b = 0; o.boost = !!c.ai.b; return o;
   }
-  pace(c) { if (c.human) return 1; let h = -1e9; for (const o of this.cars) if (o.human && !o.done) h = Math.max(h, o.prog); if (h < -1e8) return 1; const g = h - c.prog; return 1 + cl(g / 600, -.07, .10); }
+  pace(c) { if (c.human) return 1; let h = -1e9; for (const o of this.cars) if (o.human && !o.done) h = Math.max(h, o.prog); if (h < -1e8) return 1; let g = h - c.prog; g -= cl(g, -45, 25); return 1 + cl(g / 600, -.07, .10); }
   step(inputs) {
     const dt = DT, T = this.tr; this.t += dt; const go = this.t >= 0;
     for (const c of this.cars) {

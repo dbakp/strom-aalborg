@@ -347,6 +347,24 @@ for bi,b in enumerate(B):
                 P3=((a_[0],ys,-a_[1]),(b_[0],ys,-b_[1]),(b_[0],ys+.55,-b_[1]),(a_[0],ys+.55,-a_[1]));tri(m,P3,((0,ys-y0-.4),(L,ys-y0-.4),(L,ys-y0+.2),(0,ys-y0+.2)),np.array([o[0],0,-o[1]]),(STY[st],seed,floors,1),cl,(0,1,2,0,2,3));a2=a_-o*.3;b2=b_-o*.3;P3=((a_[0],ys+.55,-a_[1]),(b_[0],ys+.55,-b_[1]),(b2[0],ys+.55,-b2[1]),(a2[0],ys+.55,-a2[1]));tri(m,P3,((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),tuple(int(v*.8) for v in cl),(0,1,2,0,2,3));P3=((b2[0],ys,-b2[1]),(a2[0],ys,-a2[1]),(a2[0],ys+.55,-a2[1]),(b2[0],ys+.55,-b2[1]));tri(m,P3,((0,0),)*4,np.array([-o[0],0,o[1]]),(11,seed,0,0),cl,(0,1,2,0,2,3))
     rc=(jit((92,90,88),8) if not g.get('roof:colour') else tile) if flat else tile;rm=11 if flat else (9 if sum(tile)>210 else 10)
     for v3,ix in roofs: addtris(m,v3,ix,(rm,seed,0,0),rc)
+    # dormers and chimneys along the street
+    if not flat and b['d']<170 and st in('red','yellow','white','plaster') and floors>=2 and b['a']>80:
+        dep=(ax[1]/2 if topf else r_);rr=random.Random(seed*7+bi);want=rr.random()<.62;zinc=(70,74,78);dc_=rr.choice([(226,222,212),(214,208,194),cl,(150,152,150)])
+        for (a_,b_,L,d,o,hit) in wall:
+            if L<5.5 or hit is not None or (topf and (topf(a_)>.4 or topf(b_)>.4)): continue
+            if want and dep>3.3:
+                k=int((L-2.4)//rr.choice([3.0,3.6,4.4]));
+                for i in range(max(0,k)):
+                    mid=a_+d*(L*(i+.5)/k);W_=.66;di=.95;fh_=1.62;z0=ys+di*sl;zt=z0+fh_-.28;back=di+(fh_-.28)/sl+.1
+                    f0=mid-o*di;A=f0-d*W_;Bb=f0+d*W_;A2=mid-o*back-d*W_;B2=mid-o*back+d*W_;v3=lambda q_,z:(q_[0],z,-q_[1]);nr=np.array([o[0],0,-o[1]])
+                    tri(m,(v3(A,z0-.25),v3(Bb,z0-.25),v3(Bb,zt),v3(A,zt)),((0,.62),(1,.62),(1,.62+zt-z0+.25),(0,.62+zt-z0+.25)),nr,(8,(seed+i*37)%251,1,0),(*dc_,66),(0,1,2,0,2,3))
+                    for sg_,P_,Q_ in((-1,A,A2),(1,Bb,B2)):
+                        idx=(0,1,2) if sg_>0 else (0,2,1);tri(m,(v3(P_,z0-.1),v3(Q_,zt),v3(P_,zt)),((0,0),)*3,np.array([d[0]*sg_,0,-d[1]*sg_]),(11,seed,0,0),zinc,idx)
+                    e_=.14;C0=A-d*e_+o*e_;C1=Bb+d*e_+o*e_;C2=B2+d*e_;C3=A2-d*e_;tri(m,(v3(C0,zt+.02),v3(C1,zt+.02),v3(C2,zt+.10),v3(C3,zt+.10)),((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),zinc,(0,1,2,0,2,3));tri(m,(v3(C0,zt-.10),v3(C1,zt-.10),v3(C1,zt+.02),v3(C0,zt+.02)),((0,0),)*4,nr,(11,seed,0,0),(200,198,190),(0,1,2,0,2,3))
+            if not topf and L>9 and rr.random()<.8:
+                ch=a_+d*L*rr.uniform(.2,.8)-o*dep*.9;w=.46;zb=ys+dep*.55*sl;zt=ys+dep*sl+1.2
+                for o2,t2 in((o,d),(d,-o),(-o,-d),(-d,o)): A=ch+o2*w-t2*w;Bb=ch+o2*w+t2*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([o2[0],0,-o2[1]]),(0,seed,0,1),(124,66,52),(0,1,2,0,2,3))
+                tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
     # chimneys on the older houses
     if not flat and topf and b['a']>70 and b['d']<420 and st in('red','yellow','white','plaster') and rnd.random()<.8:
         ch=cc+a_*0+np.array([0,0]) if 0 else cc+ax[0]*rnd.uniform(-.3,.3)*max(l0,l1);w=.42;zt=ys+rise+1.1;zb=ys+rise-1.4

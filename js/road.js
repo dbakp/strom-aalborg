@@ -9,7 +9,7 @@ export function buildRoad(tr, T, r, land) {
   for (let i = 0; i < rows; i++) { const j = tr.i(i), s = i * 2, h = tr.h[j], hw = tr.hw[j], L = Math.max(hw * .6, tr.l[j]), R = Math.max(hw * .6, tr.r[j]), c = Math.cos(h), q = Math.sin(h), y = tr.y[j]; const hl = Math.min(hw, L - .05), hr = Math.min(hw, R - .05); let zd = 99; for (const z of zs) { let e = s - z; if (tr.loop) { if (e > tr.len / 2) e -= tr.len; if (e < -tr.len / 2) e += tr.len; } if (Math.abs(e) < Math.abs(zd)) zd = e; } zd = Math.max(-99, Math.min(99, zd));
     const over = tr.r[j] < 7.6 && tr.id === 'bridge' && land.wm[Math.round((tr.z[j] - land.g.z0) / land.g.s) * land.g.w + Math.round((tr.x[j] - land.g.x0) / land.g.s)] > .3; const ed = over ? .02 : .12;
     const D = [-L - .02, -L, -hl - .02, -hl, -hl * .45, hr * .45, hr, hr + .02, R, R + .02], Y = [-1.2, ed, ed, 0, .035, .035, 0, ed, ed, -1.2];
-    for (let k = 0; k < cols; k++) { const d = D[k]; P.push(tr.x[j] + c * d, y + Y[k] + .02, tr.z[j] + q * d); const t = k === 2 ? -.0 : k === 7 ? .0 : 0; N.push(c * t, 1, q * t); A.push(d, s, hw, tr.sf[j] ? 1 : 0); B.push(zd); } }
+    zd = Math.abs(zd); for (let k = 0; k < cols; k++) { const d = D[k]; P.push(tr.x[j] + c * d, y + Y[k] + .02, tr.z[j] + q * d); const t = k === 2 ? -.0 : k === 7 ? .0 : 0; N.push(c * t, 1, q * t); A.push(d, s, hw, tr.sf[j] ? 1 : 0); B.push(zd); } }
   for (let i = 0; i < rows - 1; i++) for (let k = 0; k < cols - 1; k++) { const o = i * cols + k; I.push(o, o + 1, o + cols, o + 1, o + cols + 1, o + cols); }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setAttribute('aR', new THREE.Float32BufferAttribute(A, 4)); ge.setAttribute('aZ', new THREE.Float32BufferAttribute(B, 1)); ge.setIndex(I);
   const wide = tr.id === 'bridge' || tr.id === 'harbour';
@@ -26,12 +26,12 @@ export function buildRoad(tr, T, r, land) {
         float z=abs(vZ); float zb=bx(1.1,4.1,z,as)*0.; if(z<12.){ float str=smoothstep(.25-ax,.25+ax,abs(fract(d/1.0)-.5)); pa=mix(pa,0.,step(z,4.6)); pa+=(1.-smoothstep(1.7-as,1.7+as,z))*str*step(ad,hw-.5); pa+=smoothstep(.17+as,.17-as,abs(z-3.6)); }
         pa=clamp(pa,0.,1.)*worn; sCol=mix(sCol,vec3(.52,.515,.50),pa*.9); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
       // chequered start and finish, grid boxes
-      float ss=s; if(uStart.z>.5&&ss>uStart.w*.5) ss-=uStart.w; float a0=ss-uStart.x; float l1=uStart.z>.5?a0:ss-uStart.y; if(abs(l1)<.9){ vec2 c=floor(vec2(d/.6,(l1+.9)/.6)); sCol=mix(vec3(.025),vec3(.62),mod(c.x+c.y,2.))*(.8+.3*nf(q*2.)); sR=.6; }
+      float ss=s; if(uStart.z>.5&&ss>uStart.w*.5) ss-=uStart.w; float a0=ss-uStart.x; float l1=uStart.z>.5?a0:ss-uStart.y; if(abs(l1)<.9){ vec2 c=floor(vec2(d/.6,(l1+.9)/.6)); float ck=mix(mod(c.x+c.y,2.),.5,smoothstep(.35,1.1,(ax+as)*2.)); sCol=mix(vec3(.025),vec3(.62),ck)*(.8+.3*nf(q*2.)); sR=.6; }
       float gb=-a0-4.; if(gb>0.&&gb<46.){ float row=floor(gb/7.5),f=gb-row*7.5; float side=mod(row,2.)<.5?-1.:1.; float dx=abs(d-side*hw*.42); float bxm=smoothstep(.06+ax,.06-ax,abs(dx-1.25))*step(f,2.6)+step(dx,1.25)*smoothstep(.09+as,.09-as,abs(f-.1)); if(row<6.) sCol=mix(sCol,vec3(.55),clamp(bxm,0.,1.)*.85); }
       sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow((abs(ad-hw*.42)-.8)*2.,2.))-.03;
     } else {
       if(sd.r>.4&&ad>hw+.4){ asphalt(q,xz); } else if(sd.g>.1||(yd>.5&&sd.r<-3.4)){ grass(q,xz); low-=.6; } else if(ad<hw+.95){ setts(q,xz); } else if(ad>hw+3.2) setts(q,xz); else slabs(q,xz);
-      float cu=smoothstep(hw+.30+ax,hw+.30-ax,ad); sCol=mix(sCol,vec3(.34,.335,.325)*(.7+.5*nf(q*3.)),cu); sN.xy*=1.-cu; low-=.05;
+      float cu=smoothstep(hw+.30+ax,hw+.30-ax,ad); vec3 ks=vec3(.34,.335,.325)*tc(2,vec2(d,s)*.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
     }
     wetten(xz,low,V);` });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4;
