@@ -63,7 +63,8 @@ float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
  q+=.8*sin(q.yx*.7+vec2(1.3,4.1)); float n=sin(q.x)*sin(q.y+.6)+.42*sin(q.x*2.3+q.y*.8)*sin(q.y*2.7+.7); return 1.-uClS.x*smoothstep(.10,.42,n); }
 vec2 picUv(vec2 xz){return (xz-uPic.xy)/uPic.z;}
 vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0))).rg;}
-float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)),0.,.97); }
+float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); vec2 b=max(abs(w.xz-vec2(-115.,415.))-vec2(1520.,1520.),0.); // past the last street the air thickens
+ return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)-min(length(b)*.0032,1.6)*exp(-max(w.y-40.,0.)*.03)*smoothstep(60.,320.,d)),0.,.97); }
 vec3 applyHaze(vec3 c,vec3 w){ vec3 n=normalize(w-cameraPosition+1e-4); return mix(c,hazeCol(n),hazeF(w)); }
 float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; q.z-=.0005;
 #ifdef LITE
