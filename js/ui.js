@@ -21,7 +21,7 @@ export class Hud {
   mapBase() { const T = this.tr, W = this.q.map.width; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < T.n; i++) { a = Math.min(a, T.x[i]); b = Math.max(b, T.x[i]); c = Math.min(c, T.z[i]); d = Math.max(d, T.z[i]); } const s = (W * .86) / Math.max(b - a, d - c), ox = W * .93 - (b - a) * s - a * s, oz = W * .07 - c * s; this.m = [s, ox, oz]; const p = this.path = new Path2D(); for (let i = 0; i < T.n; i += 3) p[i ? 'lineTo' : 'moveTo'](T.x[i] * s + ox, T.z[i] * s + oz); if (T.loop) p.closePath(); }
   set(k, v, f) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   flash() { const f = this.q.fl; f.classList.remove('go'); f.offsetWidth; f.classList.add('go'); }
-  coach(on, ok) { this.q.hint.classList.toggle('coach', on); this.q.hint.classList.toggle('ok', !!ok); }
+  coach(on, ok) { this.e.classList.toggle('cch', on); this.q.hint.classList.toggle('coach', on); this.q.hint.classList.toggle('ok', !!ok); }
   drop() { this.lost = .9; this.last.y = -1; this.q.stb.textContent = 'Lost it'; this.q.stm.textContent = ''; this.q.sty.classList.add('lost', 'on'); this.last.yo = true; }
   say(t, s = 1.4) { this.q.msg.textContent = t; this.q.msg.classList.add('on'); this.mt = s; } hint(t) { this.q.hint.textContent = t || this.q.hint.textContent; this.q.hint.classList.toggle('no', !t); }
   update(c, race, dt, tick) {

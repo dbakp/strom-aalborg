@@ -35,7 +35,7 @@ export class Career {
   can(e) { return this.open(e.ch) && (e.type !== 'duel' || this.sum(e.ch) >= NEED); }
   next() { for (const c of CH) if (this.open(c.i)) for (const e of c.list) if (!this.stars(e) && this.can(e)) return e; return events.find(e => this.can(e) && this.stars(e) < 3) || events[events.length - 1]; }
   // rivals let go a little when you keep losing, and forget it again when you win
-  strength(e, level) { const f = this.s.fail[e.id] || 0; return Math.max(-.5, Math.min(2, .75 + e.lv + { easy: -.75, normal: 0, hard: .55 }[level] - Math.min(.6, Math.max(0, f - 1) * .15))); }
+  strength(e, level) { const f = this.s.fail[e.id] || 0; return Math.max(-.5, Math.min(1.85, .75 + e.lv + { easy: -.75, normal: 0, hard: .55 }[level]) - Math.min(.75, Math.max(0, f - 1) * .15)); }
   done(e, stars) { const was = this.stars(e), gain = Math.max(0, stars - was), out = { gain, first: null, open: null }, op = CH.map((c, i) => this.open(i)); if (stars) { delete this.s.fail[e.id]; this.s.st[e.id] = Math.max(was, stars); } else this.s.fail[e.id] = (this.s.fail[e.id] || 0) + 1; if (e.type === 'duel' && stars && !this.s.won[e.ch]) { this.s.won[e.ch] = 1; out.first = CH[e.ch].boss.prize; } out.bossReady = e.type !== 'duel' && this.sum(e.ch) >= NEED && this.sum(e.ch) - gain < NEED; CH.forEach((c, i) => { if (!op[i] && this.open(i)) out.open = i; }); return out; }
 }
 export const place = e => TRACKS[e.track].name + (e.rev ? ', the other way' : '');
