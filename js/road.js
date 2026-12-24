@@ -30,10 +30,10 @@ export function buildRoad(tr, T, r, land, main, roam) {
         
 #ifndef LOWQ
         { float of=ad-hw*.42; sCol*=1.-.20*exp(-of*of*4.5)*(.5+.6*nf(vec2(s*.05,2.))); // oil down the middle of each lane
-          vec2 pc=vec2(floor(s/19.),floor(d/(hw*.5)+4.)); float h1=n1(pc+.7); if(h1<.30){ float h2=n1(pc+5.3),ps=s-pc.x*19.-1.-6.*h2,pd=fract(d/(hw*.5)+4.)*hw*.5; float e=max(max(-ps,ps-4.-9.*h2),max(.25-pd,pd-hw*.5+.2+h2)); float in_=smoothstep(as+ax,-as-ax,e); sCol*=mix(1.,h2<.6?.70:1.22,in_)*(1.-.45*smoothstep(.07+ax+as,.02,abs(e))); } } // squares cut out and filled again
+          vec2 pc=vec2(floor(s/19.),floor(d/(hw*.5)+4.)); float h1=n1(pc+.7); vec2 bA=uBr.zw-uBr.xy; float bT=dot(xz-uBr.xy,bA)/max(dot(bA,bA),1.); bool deck=bT>-.02&&bT<1.02&&abs(dot(xz-uBr.xy,vec2(-bA.y,bA.x)))<14.*length(bA); if(h1<.24&&!deck){ float h2=n1(pc+5.3),ps=s-pc.x*19.-1.-6.*h2,pd=fract(d/(hw*.5)+4.)*hw*.5; float e=max(max(-ps,ps-4.-9.*h2),max(.25-pd,pd-hw*.5+.2+h2)); float in_=smoothstep(as+ax,-as-ax,e); sCol*=mix(1.,h2<.6?.80:1.14,in_)*(1.-.20*smoothstep(.05+ax+as,.01,abs(e))); } } // squares cut out and filled again
 #endif
 
-        float cr=smoothstep(.015,.0,abs(nf(vec2(s*.045,d*.35)+9.)-.5)*.35); sCol*=1.-.35*cr*step(.5,ns(vec2(s*.02,3.)));
+        float cf=nf(vec2(s*.045,d*.35)+9.)-.5,cw=length(vec2(dFdx(cf),dFdy(cf)))+1e-5; float cr=smoothstep(1.3,.3,abs(cf)/max(cw,.0016))*smoothstep(.10,.02,ax+as); sCol*=1.-.42*cr*step(.5,ns(vec2(s*.02,3.))); // a thin seam of tar, not a broad dark band that reads as a shadow
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
         ${wide ? `float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42));` : `pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36);`}
         float z=abs(vZ); float zb=bx(1.1,4.1,z,as)*0.; if(z<12.){ float str=smoothstep(.25-ax,.25+ax,abs(fract(d/1.0)-.5)); pa=mix(pa,0.,step(z,4.6)); pa+=(1.-smoothstep(1.7-as,1.7+as,z))*str*step(ad,hw-.5); pa+=smoothstep(.17+as,.17-as,abs(z-3.6)); }

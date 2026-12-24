@@ -5,8 +5,8 @@ RAW='data/raw.json';D=json.load(open(RAW));W=json.load(open('data/world.json'));
 X0,Z0,SZ,M=-1650.,-1122.,3072.,2048;PX=SZ/M;pt=lambda p:np.array(p,float).reshape(-1,2)/10*[1,-1]
 import os,shutil
 import subprocess
-if not os.path.exists('/tmp/ground_b0.png'): open('/tmp/ground_b0.png','wb').write(subprocess.check_output(['git','show','7d75bff:assets/ground_b.png'])) # the picture as data/city.py left it
-A=cv2.imread('assets/ground_a.png')[:,:,::-1].astype(np.float32)/255;B=cv2.imread('/tmp/ground_b0.png')[:,:,::-1].astype(np.float32)/255;sd=(A*2-1)*8;yd=B[:,:,2]
+B0=os.environ.get('B0','data/ground_b.png') # the picture as data/city.py left it, before any new lawns: that file is not in git, run city.py first
+A=cv2.imread('assets/ground_a.png')[:,:,::-1].astype(np.float32)/255;B=cv2.imread(B0)[:,:,::-1].astype(np.float32)/255;sd=(A*2-1)*8;yd=B[:,:,2]
 px=lambda p:np.round(np.c_[(p[:,0]-X0)/PX,(p[:,1]-Z0)/PX]*16).astype(np.int32)
 def poly(im,p,v=255): cv2.fillPoly(im,[px(p)],v,cv2.LINE_8,4)
 def line(im,p,w,v=255):
@@ -235,12 +235,22 @@ print('dashes',nd,'teeth',teeth,'stops',stops,'zebras',nz,'strips',len(paint))
 # dashes that would run across a zebra
 zz=[(x,z) for L in Z.g.values() for x,z in L];ZP=np.array(zz)
 paint=[p for i,p in enumerate(paint) if i>=nd or np.hypot(ZP[:,0]-p[0],ZP[:,1]-p[1]).min()>4.5]
+# the lamps came later: what stands on one goes
+from scipy.spatial import cKDTree
+LK=cKDTree(np.array([l[:2] for l in T['lamps']]));trees=[t for t in trees if LK.query(t[:2])[0]>1.6];cars=[c for c in cars if LK.query(c[:2])[0]>1.7]
 b64=lambda a,sc:base64.b64encode(np.round(np.array(a,float)*sc).astype('<i2').tobytes()).decode()
 out=dict(bays=b64(bays,[10,10,1000,1,1]),walls=b64(walls,[10,10,10,10,1,100]),paint=b64(paint,[16,16,1000,100,1000,1]),trees=b64(trees,[10,10,10,1]),cars=b64(cars,[10,10,1000,1,1]))
 json.dump(out,open('assets/yards.json','w'),separators=(',',':'));print({k:len(v) for k,v in out.items()})
 np.save('/tmp/paint.npy',np.array(paint))
 # new lawns go into the ground picture
-soft=cv2.GaussianBlur(G.astype(np.float32),(0,0),.9);g8=cv2.imread('/tmp/ground_b0.png');g8[:,:,0]=np.maximum(g8[:,:,0],np.clip(soft*255,0,255).astype(np.uint8));cv2.imwrite('assets/ground_b.png',g8,[cv2.IMWRITE_PNG_COMPRESSION,9])
+soft=cv2.GaussianBlur(G.astype(np.float32),(0,0),.9);g8=cv2.imread(B0);g8[:,:,0]=np.maximum(g8[:,:,0],np.clip(soft*255,0,255).astype(np.uint8));# in the middle of town a strip of lawn along a shop is wrong: only courts and gardens wider than five metres stay green there
+y0_=g8[:,:,0].astype(np.float32)/255;ctr=np.array([S for S in [(-60.,250.)]][0]);town=np.hypot(wx-ctr[0],wz-ctr[1])<760;open_=((y0_>.4)&(free>.2)).astype(np.uint8)
+SW=[w for w in W['walls'] if w[14]] if 'walls' in W else [];nearshop=np.zeros((M,M),np.uint8)
+for w in SW: line(nearshop,np.array(w[:4]).reshape(2,2),14)
+k5=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(5,5));wide=cv2.dilate(cv2.morphologyEx(open_,cv2.MORPH_OPEN,k5),k5)&open_;gone=((open_>0)&(wide==0)&town)|((open_>0)&(nearshop>0)&town&(free<6))
+idx=cv2.distanceTransformWithLabels((free>.2).astype(np.uint8)^1,cv2.DIST_L2,5,labelType=cv2.DIST_LABEL_PIXEL)[1];src=np.where(free>.2,np.where(gone,0,y0_),0);lut=np.zeros(idx.max()+1,np.float32);lut[idx[free>.2]]=src[free>.2];y1_=np.where(free>.2,src,np.where(town,lut[idx],y0_)) # under a house the value of the ground outside it, so nothing bleeds out at the foot of a wall
+g8[:,:,0]=np.where(town,np.minimum(np.clip(cv2.GaussianBlur(y1_.astype(np.float32),(0,0),.7)*255,0,255),255),g8[:,:,0]).astype(np.uint8);print('lawn slivers gone',int(gone.sum()*PX*PX),'m2')
+cv2.imwrite('assets/ground_b.png',g8,[cv2.IMWRITE_PNG_COMPRESSION,9])
 if __name__=='__main__':
     im=np.zeros((M,M,3),np.uint8);im[grass|(G>0)]=(70,150,70);im[~(grass|(G>0))]=(160,160,160);im[sd[:,:,0]>-3.3]=(120,120,120);im[sd[:,:,0]>0]=(60,60,60);im[free<=0]=(40,40,120);im[race>0]=(60,120,200);im[taken>0]=(255,200,120)
     im=cv2.resize(im,(M*2,M*2),interpolation=cv2.INTER_NEAREST);pp=lambda x,z:(int((x-X0)/PX*2),int((z-Z0)/PX*2))
