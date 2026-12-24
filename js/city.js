@@ -119,7 +119,7 @@ export function buildLand(J, T, land, scene, stride = 1) {
     if(sd.b>.0||(uMaskOn>.5&&in_&&texture2D(uMask,u).r>.5)) discard;
     sW=normalize(vWN); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); float aa=fwidth(xz.x)+fwidth(xz.y)+.02; float yd=in_?texture2D(uGB,u).b:0.; vec2 q=vec2(xz.x,-xz.y);
     // yards and back courts
-    float patchy=nf(xz*.06+11.); if(yd>.4+.3*(patchy-.5)){ grass(q,xz); sCol*=vec3(.95,.95,1.); } else { vec4 t=tc(10,q); sCol=vec3(.185,.180,.172)*t.rgb*2.*(.7+.55*patchy); sR=.93; sN=vec3(tn(10,q).xy*.5,1.); if(patchy>.56){ asphalt(q,xz); sCol*=1.25; } }
+    float patchy=nf(xz*.06+11.); float opn=in_?texture2D(uGB,u).g:1.; if(yd>.4+.3*(patchy-.5)||(opn>.90+.12*(patchy-.5)&&lw.x>13.)){ grass(q,xz); sCol*=vec3(.95,.95,1.); } else { vec4 t=tc(10,q); sCol=vec3(.185,.180,.172)*t.rgb*2.*(.7+.55*patchy); sR=.93; sN=vec3(tn(10,q).xy*.5,1.); if(patchy>.56){ asphalt(q,xz); sCol*=1.25; } }
     if(sd.g>-.1){ vec3 c0=sCol; grass(q,xz); float e=smoothstep(-aa*.5,aa*.5,sd.g+.25*(ns(xz*1.7)-.5)); sCol=mix(sCol,vec3(.115,.098,.070)*(.7+.6*ns(xz*3.)),.55*smoothstep(.9,.1,sd.g+.6*(ns(xz*.8)-.5))); sCol=mix(c0,sCol,e); }
     float cu=0.; if(sd.r>-3.2){ vec2 gd=vec2(dFdx(sd.r),dFdy(sd.r)); if(sd.r<0.){ if(sd.g<.6){ if(sd.r>-.75||sd.r<-2.75) setts(q,xz); else slabs(q,xz); } cu=bx(-.34,-.02,sd.r,aa*.5)*smoothstep(150.,60.,length(vFogW-cameraPosition)); } else { asphalt(q,xz); sCol*=1.-.35*bx(0.,.35,sd.r,.12); } sCol=mix(sCol,vec3(.34,.335,.32),cu*.85); sN=mix(sN,vec3(0.,0.,1.),cu); }
     wetten(xz,(sd.r>0.?.02+.10*smoothstep(1.6,.2,sd.r):-.05)-(sd.g>.2||yd>.5?.5:0.),V);

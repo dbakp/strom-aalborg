@@ -6,7 +6,7 @@ export const CONES = 6;
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uCube: T(null), uShow: T(0), uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0) };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0) };
 export const SKY = /* glsl */`
 uniform vec3 uSun,uZen,uMidA,uMidB,uHorA,uHorB,uGlow,uClA,uClB; uniform vec4 uSkyP;
 vec3 skyBase(vec3 d){
@@ -43,7 +43,7 @@ uniform float uHaze,uNight,uWet,uShow; uniform sampler2D uFar,uGA,uGB,uHgt; unif
 #ifdef LIVECUBE
 uniform samplerCube uCube;
 #endif
-uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8]; uniform vec3 uNeon[8]; uniform float uNeonOn;
+uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr;
 vec2 picUv(vec2 xz){return (xz-uPic.xy)/uPic.z;}
 vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0))).rg;}
 float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)),0.,.97); }
@@ -57,7 +57,7 @@ float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||
 #endif
  }
 // x: light from the street lamps, y: how open to the sky
-vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(max(h-3.5,0.)/4.6,2.))+(1.-up)*.03*exp(-h*.06)); return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
+vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(max(h-3.5,0.)/4.6,2.))+(1.-up)*.03*exp(-h*.06)); { vec2 ba=uBr.zw-uBr.xy,bq=w.xz-uBr.xy; float L=length(ba); vec2 bd=ba/L; float bt=dot(bq,bd),bs=dot(bq,vec2(-bd.y,bd.x)); if(bt>-8.&&bt<L+8.&&abs(bs)<12.&&w.y>4.){ float f=mod(bt-9.,52.); vec2 p0=vec2(f>26.?f-52.:f,bs+7.3),p1=vec2(f-26.,bs-7.3); l+=(pow(1.+dot(p0,p0)/70.,-1.5)+pow(1.+dot(p1,p1)/70.,-1.5))*.7*(.35+.65*up)*smoothstep(9.,-1.,h-14.); } } return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<${CONES};i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow((a.y+.015)*16.,2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
 vec3 neon(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>40.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.80,1.75),0.); float r=length(e); s+=uNeon[i]*(exp(-r*r*2.2)*1.3+.30*exp(-r*1.4))*smoothstep(1.4,.1,abs(w.y-b.z))*(.35+.65*max(n.y,0.)); } return s; }
@@ -123,6 +123,9 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    cb=cb*.35/(1.+cb*.12);
    #endif
    irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)+cb; }
+  #ifdef CARMASK
+  if(uNight>.5) irradiance*=(1.-.45*smoothstep(.3,.8,dot(diffuseColor.rgb,vec3(.333))))/(1.+.16*max(irradiance.r,irradiance.g));
+  #endif
 }
 #endif
 ` + C.lights_fragment_end;
