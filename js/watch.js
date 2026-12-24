@@ -46,11 +46,10 @@ export class Watch {
     if (u.bk > 0) { u.bk -= dt; I.steer = -Math.sign(e || 1); I.gas = 0; I.brake = 1; I.slide = I.boost = false; if (u.bk <= 0) { o.v = 0; o.stopT = 0; } } else {
       const want = Math.min(ae > 1.2 ? 7 : ae > .6 ? 12 : ae > .32 ? 20 : 60, bend > 1.0 ? 11 : bend > .55 ? 17 : bend > .3 ? 26 : 60, d < 9 ? Math.max(pv + 2.5, 5) : d < 30 ? pv + 9 : d < 80 ? Math.max(23, pv + 6) : Math.max(28, pv + 10)) - (this.soft < 1 ? 2.5 : 0); I.steer = cl(e * 2.4, -1, 1); I.gas = o.v < want ? 1 : 0; I.brake = o.v > want + 3 ? 1 : 0; I.top = 56; I.slide = ae > .5 && o.v > 13; I.boost = d > 70 && ae < .15 && bend < .2; if (d < 6.5 && pv < 2) { I.gas = 0; I.brake = o.v > .4 ? 1 : 0; } }
     // what is in their way: you, the traffic, each other
-    const L = D.dyn; L.length = 0; const body = (q, l, w, off = 260) => { const X = q.x - o.x, Z = q.z - o.z; if (X * X + Z * Z > off) return; for (const k of [-1, 0, 1]) L.push(q.x + Math.sin(q.a) * (l - w) * k, q.z - Math.cos(q.a) * (l - w) * k, w - .06, 'car'); }; body(c, c.len || 2.2, .95); for (const q of this.U) if (q !== u && q.on) body(q.c, 2.3, .95); if (R.town) for (const q of R.town.cars) if (q.on) body(q, q.len || 2.2, q.hw || .93, 160);
+    const L = D.dyn; L.length = 0; const body = (q, l, w, off = 260) => { const X = q.x - o.x, Z = q.z - o.z; if (X * X + Z * Z > off) return; for (const k of [-1, 0, 1]) L.push(q.x + Math.sin(q.a) * (l - w) * k, q.z - Math.cos(q.a) * (l - w) * k, w - .06, 'car'); }; for (const q of this.U) if (q !== u && q.on) body(q.c, 2.3, .95); if (R.town) for (const q of R.town.cars) if (q.on) body(q, q.len || 2.2, q.hw || .93, 160);
     const n = Math.max(1, Math.round(dt * 90)); for (let i = 0; i < n; i++) D.step(I, dt / n);
   }
-  // for the player's own collisions
-  bodies(L, c) { if (this.on) for (const u of this.U) if (u.on) { const o = u.c; if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 200) for (const k of [-1.35, 0, 1.35]) L.push(o.x + Math.sin(o.a) * k, o.z - Math.cos(o.a) * k, .92, 'car'); } }
+  // the player's car and theirs meet as two bodies with a mass: Roam.bodies hands them to the drive
   end(won) {
     const R = this.R, x = R.x, t = this.t; this.on = false; this.show(false); R.task('', 0, 'w'); this.rest = 25; if (won) { const kr = Math.round((600 + Math.min(120, t) * 25) / 50) * 50; x.prize(kr); x.sfx('win'); R.say(`You got away, +${kr} kr`, 3); for (const u of this.U) { u.on = false; u.v.m.root.visible = false; } } else { const kr = Math.min(x.money(), 800); x.prize(-kr); x.sfx('lose'); R.say(kr ? `Boxed in. That cost ${kr} kr` : 'Boxed in', 3.4); R.cruise = false; setTimeout(() => x.veil(() => this.clear()), 2200); }
   }
