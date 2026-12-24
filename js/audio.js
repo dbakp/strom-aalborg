@@ -336,6 +336,8 @@ const RACE = {
   bridge: { bpm: 128, form: ['bI', 'bV', 'bW', 'bP', 'bX', 'bD', 'bF', 'bY', 'bV', 'bF'], loop: 1, fin: ['bD', 'bF', 'bP', 'bD', 'bX', 'bD', 'bF'], hi: 'bArp', key: 4, ftr: -1, vol: 0.92, hum: 0 },
   oldtown: { bpm: 134, form: ['oI', 'oV', 'oW', 'oP', 'oX', 'oD', 'oE', 'oY', 'oV', 'oE'], loop: 1, fin: ['oD', 'oE', 'oP', 'oD', 'oX', 'oD', 'oE'], hi: 'oArp', key: 7, ftr: 2, vol: 1, swing: 0.13, hum: 0.004 },
   hills: { bpm: 118, form: ['lI', 'lV', 'lW', 'lP', 'lX', 'lD', 'lE', 'lY', 'lV', 'lE'], loop: 1, fin: ['lD', 'lE', 'lP', 'lD', 'lX', 'lD', 'lE'], hi: 'lKal', key: 2, ftr: -6, vol: 1, swing: 0.1, hum: 0.004 },
+  vestby: { bpm: 125, form: ['bI', 'bF', 'bW', 'bV', 'bP', 'bX', 'bD', 'bY', 'bF', 'bD'], loop: 1, fin: ['bF', 'bD', 'bP', 'bX', 'bD', 'bF'], hi: 'bArp', key: 4, ftr: -1, vol: 0.94, swing: 0.06, hum: 0 },
+  ostby: { bpm: 127, form: ['hI', 'hM', 'hS', 'hG', 'hX', 'hD', 'hY', 'hE', 'hM', 'hD'], loop: 1, fin: ['hE', 'hD', 'hS', 'hX', 'hD', 'hE'], hi: 'hArp', key: 5, ftr: 0, vol: 1, hum: 0 },
 };
 function songOf(state, track) {
   const r = RACE[track] || RACE.harbour;

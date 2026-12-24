@@ -13,9 +13,15 @@ export const TRACKS = {
   hills: { name: 'Hasseris og Skovbakken', when: 'A clear afternoon', alt: 'harbour', altWhen: 'Night, just after rain', laps: 2, text: 'Up through the villas, over the hill under the tower and down again faster than you planned.', stops: [['kunsten', 'Kunsten', 2.3], ['tower', 'Aalborgtårnet', 0.7], ['hvidehus', 'Hvide Hus', 2.2]], wet: .0, gold: 92,
     sun: [-.58, .74, .42], sunCol: [1.0, .94, .84], sunI: 5.4, env: 1.45, night: .0, expo: .86,
     zen: [.10, .25, .62], midA: [.24, .46, .86], midB: [.36, .56, .90], horA: [.60, .76, .98], horB: [.82, .90, 1.0], glow: [.55, .48, .36], sky: [.85, 0, .5, 1], cloudA: [.72, .78, .90], cloudB: [1.9, 1.85, 1.75], haze: .45, grade: { sat: 1.12, lo: [1.02, 1.0, .98], hi: [1.03, 1.01, .97], con: .22 } },
+  vestby: { name: 'Vestbyen', when: 'Evening sun, streets still wet', alt: 'harbour', altWhen: 'Night, just after rain', laps: 3, text: 'Flat out along the fjord, a few tight corners by the canal, then all of Kastetvej with the sun in your eyes.', stops: [['taffel', 'Taffeltårnet', 3.7], ['spritten', 'Spritfabrikken', 3.6], ['mariae', 'Sankt Mariæ Kirke', 5.9]], wet: .36, gold: 118,
+    sun: [-.78, .30, -.30], sunCol: [1.0, .74, .46], sunI: 6.4, env: 2.1, night: .06, expo: .94,
+    zen: [.105, .21, .44], midA: [.26, .37, .58], midB: [.62, .58, .58], horA: [.50, .56, .68], horB: [1.40, .98, .58], glow: [.95, .58, .26], sky: [.90, 0, .8, 1], cloudA: [.34, .37, .46], cloudB: [1.9, 1.38, .92], haze: .72, grade: { sat: 1.10, lo: [.99, 1.0, 1.02], hi: [1.05, 1.0, .94], con: .24 } },
+  ostby: { name: 'Østre Havn og Øgadekvarteret', when: 'Blue hour, the lamps come on', alt: 'hills', altWhen: 'A clear afternoon', laps: 2, text: 'Around the harbour basin, down through the brick streets and back beside the park. Corners in every direction, and none of them forgive.', stops: [['basin', 'Østre Havn', 4.7], ['markus', 'Sankt Markus Kirke', 1.2], ['anlaeg', 'Østre Anlæg', 0.2]], wet: .12, gold: 110,
+    sun: [-.72, .30, .40], sunCol: [.55, .58, .86], sunI: .42, env: 1.9, night: .82, expo: 1.22,
+    zen: [.012, .034, .115], midA: [.040, .070, .165], midB: [.12, .105, .165], horA: [.17, .135, .175], horB: [.62, .29, .155], glow: [.085, .050, .045], sky: [.60, .35, .5, 0], cloudA: [.055, .060, .105], cloudB: [.44, .22, .175], haze: .85, grade: { sat: 1.12, lo: [.95, .99, 1.08], hi: [1.05, 1.0, .94], con: .24 } },
 };
 export const lightOf = (id, alt) => { const t = TRACKS[id]; if (!alt) return t; const l = TRACKS[t.alt], o = {}; for (const k of ['wet', 'sun', 'sunCol', 'sunI', 'env', 'night', 'expo', 'zen', 'midA', 'midB', 'horA', 'horB', 'glow', 'sky', 'cloudA', 'cloudB', 'haze', 'grade']) o[k] = l[k]; return { ...t, ...o, when: t.altWhen, isAlt: true }; };
-export const ORDER = ['harbour', 'bridge', 'oldtown', 'hills'];
+export const ORDER = ['harbour', 'bridge', 'oldtown', 'hills', 'vestby', 'ostby'];
 export const Q = {
   high: { dpr: 1.5, msaa: 4, shadow: 2048, shadowR: 70, far: 4096, ssr: 34, ssrDiv: 2, blur: 1, tex: 512, trees: 210, view: 4200, cube: 160, cones: 6, part: 420, grid: 1 },
   mid: { taps: 5, nearR: 46, cast: 0, dpr: 1.25, msaa: 4, shadow: 1536, shadowR: 52, far: 3072, ssr: 18, ssrDiv: 2, blur: 1, tex: 512, trees: 120, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
