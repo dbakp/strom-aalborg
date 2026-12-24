@@ -77,8 +77,10 @@ vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*m
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<${CONES};i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow((a.y+.015)*16.,2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
 vec3 neon(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>40.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.80,1.75),0.); float r=length(e); s+=uNeon[i]*(exp(-r*r*2.2)*1.3+.30*exp(-r*1.4))*smoothstep(1.4,.1,abs(w.y-b.z))*(.35+.65*max(n.y,0.)); } return s; }
+#ifdef REFLECTS
 float lampS(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>4900.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; if(b.y<-900.||dot(v,v)>110.||abs(w.y-b.z)>.9)continue; vec2 f=vec2(sin(b.w),-cos(b.w)),r=vec2(-f.y,f.x);
   for(int j=0;j<2;j++){ vec4 l=uLs[i*2+j]; if(l.w<.02)continue; vec2 g=(l.xz-w.xz)/max(l.y-w.y,2.); vec2 a=v+g*.42,c=v+g*1.02; vec2 qa=max(abs(vec2(dot(a,r),dot(a,f)))-vec2(.70,1.85),0.),qc=max(abs(vec2(dot(c,r),dot(c,f)+.25))-vec2(.50,.95),0.); float k=mix(16.,3.,clamp(length(max(abs(vec2(dot(v,r),dot(v,f)))-vec2(.9,2.1),0.))/2.6,0.,1.)); s*=1.-l.w*max(exp(-dot(qa,qa)*k),exp(-dot(qc,qc)*k)); } } return s; }
+#endif
 float blobs(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>16.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.62,1.75),0.); s*=1.-.86*exp(-dot(e,e)*5.5)*smoothstep(.7,.0,abs(w.y-b.z)); } return s; }
 `;
 const C = THREE.ShaderChunk;
@@ -149,8 +151,8 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    cb=cb*.35/(1.+cb*.12);
    #endif
    float ls=1.;
-   #if !defined( LITE ) && !defined( CARMASK ) && !defined( FULLBRIGHT )
-   if(wN.y>.5) ls=lampS(vFogW);
+   #if defined( REFLECTS ) && !defined( LITE )
+   ls=lampS(vFogW);
    #endif
    irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)*ls+cb; }
   #ifdef CARMASK
@@ -168,6 +170,8 @@ export class Gfx {
   constructor(canvas, o) {
     this.o = o; if (o.cube === 0) C.fog_pars_fragment = C.fog_pars_fragment.replace('#ifdef USE_FOG\n', '#define LOWQ\n#ifdef USE_FOG\n'); const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false });
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio(1); r.setClearColor(0, 1);
+    // how long the chip takes to translate each program, for the readout; and all of them side by side instead of in a queue
+    { const x = r.getContext(), o = x.getProgramInfoLog.bind(x), T = this.slow = []; x.getProgramInfoLog = p => { const t = performance.now(), v = o(p), d = performance.now() - t; if (d > 150) { let n = '?'; try { for (const s of x.getAttachedShaders(p)) { const m = /#define SHADER_NAME (\S+)/.exec(x.getShaderSource(s)); if (m) n = m[1]; } } catch { } T.push(n + ' ' + (d | 0)); } return v; }; }
     this.scene = new THREE.Scene(); this.scene.fog = new THREE.FogExp2(0xffffff, .001); this.scale = 1;
     const su = {}; for (const k of ['uSun', 'uZen', 'uMidA', 'uMidB', 'uHorA', 'uHorB', 'uGlow', 'uClA', 'uClB', 'uSkyP', 'uTime']) su[k] = U[k]; this.su = su;
     this.skyRT = new THREE.WebGLCubeRenderTarget(o.cube || o.msaa > 2 ? 1024 : 512, { type: THREE.HalfFloatType, generateMipmaps: false }); this.skyCam = new THREE.CubeCamera(.1, 20, this.skyRT); this.skyS = new THREE.Scene(); this.skyS.add(new THREE.Mesh(new THREE.SphereGeometry(5, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: su, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 vD;${SKY}${CLOUDS}void main(){gl_FragColor=vec4(skyFull(normalize(vD),0.),1.);}` })));
@@ -241,6 +245,10 @@ export class Gfx {
     s = { w, h, last: last || new THREE.Matrix4(), fresh: true, main: new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: this.o.msaa, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) }), lit: new THREE.WebGLRenderTarget(w, h, o), ssr: new THREE.WebGLRenderTarget(Math.ceil(w / D), Math.ceil(h / D), o), d: [], u: [] }; let a = w, b = h; for (let q = 0; q < 6; q++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); s.d.push(new THREE.WebGLRenderTarget(a, b, o)); if (q < 5) s.u.push(new THREE.WebGLRenderTarget(a, b, o)); } s.ray = new THREE.WebGLRenderTarget(Math.max(2, w >> 2), Math.max(2, h >> 2), o); s.all = [s.main, s.lit, s.ssr, ...s.d, ...s.u, s.ray]; return this.sets[i] = s;
   }
   pass(m, rt) { this.fs.material = m; this.r.setRenderTarget(rt); this.r.render(this.fsS, this.fsC); }
+  // ask for every program the scene needs at once, and wait for the chip without freezing the page
+  async compile(cam) { const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); }
+  // day and night need different programs. fetch the other set while nobody is waiting for it
+  async other() { const s = this.sun, was = s.castShadow; if (this.both) return; this.both = 1; const c = new THREE.PerspectiveCamera(60, 1.6, .3, 4600); s.castShadow = !was; let p; try { this.r.setRenderTarget(null); p = this.r.compileAsync(this.scene, c); } catch { } s.castShadow = was; const t = performance.now(); try { await p; } catch { } this.slow.push('other ' + (performance.now() - t | 0)); }
   focus(x, y, z) { const R = this.shR, t = 2 * R / this.o.shadow, p = this.v.set(x, y, z), a = Math.round(p.dot(this.lx) / t) * t, b = Math.round(p.dot(this.ly) / t) * t, c = p.dot(sunDir); this.sun.target.position.set(0, 0, 0).addScaledVector(this.lx, a).addScaledVector(this.ly, b).addScaledVector(sunDir, c); this.sun.position.copy(this.sun.target.position).addScaledVector(sunDir, 210); U.uFocus.value.set(x, y, z, this.sun.castShadow ? R * .94 : .01); }
   view(i, cam, rect, fx = {}) {
     const r = this.r, D = this.dpr * this.scale, w = Math.max(8, Math.round(rect.w * D)), h = Math.max(8, Math.round(rect.h * D)), s = this.set(i, w, h), p = this.p; U.uClS.value.y = U.uTime.value * .055; U.uClS.value.z = U.uTime.value * .021;
