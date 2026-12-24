@@ -321,7 +321,7 @@ function house(w, C, env) {
   }
   // ---- shops
   if (shop && td < 45) shopFront();
-  else if (nightW && td < 24 && L > 3 && fh > 2.8 && g0 < .4) nightFront();
+  else if (nightW && !va && td < 24 && L > 3 && fh > 2.8 && g0 < .4) nightFront();
   // ---- small things on the wall
   if (near && dens > .3) {
     B = S; if (nf > 2 && R() < .30 && !hasBay) { const x = bw * floor(1 + R() * (nb - 1)); if (nb > 1) dish(x, fh * (1 + floor(R() * (nf - 1))) + rr(.5, 1.6)); }
