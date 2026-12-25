@@ -184,6 +184,6 @@ for k,q,w,g in W:
 log('zebras',nz)
 AP=AS;keep=[p for p in paint if AP.contains(p)];cutp=[p.intersection(AP) for p in paint if not AP.contains(p) and AP.intersects(p)];O['paint']=[x for p in keep+cutp for x in poly(p) if x.area>.02]
 log('paint',len(O['paint']))
-O['clear']=U([C,CORE,DK['out'].buffer(.4)]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
+O['clear']=U([C,CORE,DK['out'].buffer(.4),Point(decks.TUN[:2]).buffer(24)]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
 O['way']=[(k,q,w,{t:g.get(t) for t in('name','oneway','surface','bridge')}) for k,q,w,g in car+srv+ped]
 pickle.dump(O,open('data/net.bin','wb'));print({k:round(sum(x.area for x in O[k])) for k in NAMES})
