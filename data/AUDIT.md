@@ -5,11 +5,25 @@ Blue: OSM car streets. Green: OSM foot and cycle ways. Red: street graph of the 
 
 The old audit (`data/audit.py`) only asked whether the street GRAPH lies on the OSM lines. It does (median 0.00 m, 95th percentile 0.48 m). The graph is invisible. What is seen and driven on was never measured.
 
+## First: from the station to Nordkraft (the owner's own example)
+"The Main Street from the train station towards Nordkraft is different and way longer." He is right, and the reason is not scale. `python3 data/axis.py` drives every plausible way in OSM and in the game's street graph:
+
+| way | OSM | game before | game now |
+|---|---|---|---|
+| Boulevarden, Østerågade, Nytorv | 1686 m | **2241 m (+33 %)** | 1689 m (+0.2 %) |
+| Boulevarden, Østerågade, Nyhavnsgade | 2235 m | **2540 m (+14 %)** | 2235 m |
+| Jyllandsgade | 1402 m | 1402 m | 1402 m |
+| shortest (Jyllandsgade, Ågade, Danmarksgade) | 1150 m | 1150 m | 1150 m |
+
+Østerågade was cut at Nytorv and Nytorv itself was cut in several places. `data/streets.py` threw away every stretch where a coarse picture of the houses came too close: 103 loose ends in the middle of 52 named streets. Steering help, taxi routes and traffic went round by Adelgade, C.W. Obels Plads and Bispensgade. Jyllandsgade had the right length but not the right look: one sheet of asphalt up to 21 m wide, no island, no cycle tracks.
+Bends: the Nytorv way turns 1156 degrees in the game against 976 in OSM, so one short stretch there is still taken differently (3 m in all).
+
 ## Position, scale, orientation: right
 raw.json is already projected: tenths of a metre, x east, y north, origin 57.050 N 9.922 E, no rotation, no mirror. In the game z = -north. Fjord north of the centre, Nørresundby north of the fjord, station south, Vesterbro runs onto Limfjordsbroen, Jomfru Ane Gade is just south of the harbour. Metres per degree are those of a sphere (111320, times cos 57.05), so the town is 0.25 % too narrow east to west and 0.04 % short north to south: 3 m over 1.3 km. Not what he sees.
 
 ## Wrong, in order of harm
-1. **The six race routes are laid over the town in free drive too, and they are not the real streets.** 16.3 km of ribbon built 12.6 to 16.6 m wide where the carriageway is 6.1 to 9.9 m. Their line is smoothed (corner radius 14 to 19 m), pushed between the two halves of dual streets and rubs out the island between them. Off the real centre line: harbour mean 2.2 m, worst 25.6, 38 % of it more than 3 m off; bridge 18 %, ostby 15 %, vestby 10 %. These are Vesterbro, Borgergade, Østerågade, Boulevarden, Nyhavnsgade, Kastetvej: the streets everybody knows. Every junction on them loses its corners, islands, slip lanes and crossings.
+1. **The six race routes were laid over the town in free drive too, as ribbons of asphalt that are not the real streets.** 16.3 km of ribbon, 12.6 to 16.6 m wide. Of what they painted as road, 30 % (harbour) to 56 % (vestby) is not road in life: it is pavement, cycle track, island or verge (`data/crosswidth.py`). Corners were smoothed to 14 to 19 m. These are Vesterbro, Borgergade, Østerågade, Boulevarden, Jyllandsgade, Nyhavnsgade, Kastetvej: the streets everybody knows. Every junction on them lost its corners, islands, slip lanes and crossings.
+   Correction: the first version of this file said "off the real line, worst 25.6 m" and compared widths of 16 m with 6 to 10 m. Both were unfair. The 25.6 m was Toldbod Plads, a walking street the script did not count, and the widths set a whole dual street against one half of it. Counted properly the race lines were off by 0.7 to 2.0 m on average, 5.8 to 10.4 m at worst, and on dual streets most of that is on purpose: the line runs along the island.
 2. **The pedestrian heart of the town is not drawn.** Only 8 % of pedestrian streets has any surface: Bispensgade, Algade, Gravensgade, Jomfru Ane Gade, Nytorv, Gammeltorv, Slotspladsen show as the gravel of a back yard. Cycle tracks 41 % (where they fall under a widened road), footways 12 %, paths 4 %. Vesterbro has no cycle tracks at all.
 3. **Nearly half of the town is missing.** The extract holds 358 km of car streets; 194 km (54 %) can be reached. Vejgaard, Hadsundvej, the motorway E45 and its links, Øster Uttrup Vej, most of Nørresundby and Lindholm, and Hasseris west of the ring are bare grass. 9,753 houses over 40 m2 in the extract, 4,822 in the box, and those more than 540 m from a race route were dropped too.
 4. Widths are class averages; lanes with tags are used, parking lanes are not. Phones see kerbs through a picture of 3 m a dot.

@@ -16,6 +16,13 @@ for e in S['e']:
     q=dens([S['n'][e[0]],*[e[7][i:i+2] for i in range(0,len(e[7]),2)],S['n'][e[1]]])
     if (solid(q[:,0],q[:,1])<(.75 if e[2]==4 else 1.25)).any(): continue
     gp.append(q)
+# what is drawn: the street mesh (data/net.bin) if the game has one, else asphalt in the ground picture
+NEW='streets' in J['world']
+if NEW:
+    import pickle,shapely
+    N_=pickle.load(open('data/net.bin','rb'));G_=[g for k in('asphalt','sett','cycle','slab','square','service','gravel','path','kerb','kerb2') for g in N_[k]];TT=shapely.STRtree(G_)
+    def drawn(q): h=TT.query(shapely.points(q[:,0],-q[:,1]),predicate='dwithin',distance=.1)[0];m=np.zeros(len(q),bool);m[h]=True;return m
+else: drawn=lambda q:bil(rd,q[:,0],q[:,1],pic['x0'],pic['z0'],pic['size']/GA.shape[1])>0
 gk=cKDTree(np.vstack(gp));B=S['box'];ins=lambda q,m=45:(q[:,0]>B[0]+m)&(q[:,0]<B[2]-m)&(q[:,1]>B[1]+m)&(q[:,1]<B[3]-m)
 W0=[-2386,-2063,2559,1950] # where raw.json has houses: the part of Aalborg the extract really covers
 L=collections.defaultdict(lambda:np.zeros(6));P=[];per=collections.Counter()
@@ -25,7 +32,7 @@ for h in D['h']:
     q=dens(np.array(h['p'],float).reshape(-1,2)/10*[1,-1]);w=(q[:,0]>W0[0])&(q[:,0]<W0[2])&(q[:,1]>W0[1])&(q[:,1]<W0[3]);i=ins(q);L[k][0]+=w.sum();L[k][1]+=i.sum()
     skip=g.get('tunnel') or g.get('area')=='yes' or g.get('service') in('parking_aisle','driveway','drive-through')
     if i.any():
-        q=q[i];d=gk.query(q)[0];L[k][2]+=(d<3).sum();L[k][3]+=(bil(rd,q[:,0],q[:,1],pic['x0'],pic['z0'],pic['size']/GA.shape[1])>0).sum() # drawn as asphalt in the ground picture
+        q=q[i];d=gk.query(q)[0];L[k][2]+=(d<3).sum();L[k][3]+=drawn(q).sum()
         if k in CAR and not skip: P.append(d);L[k][4]+=len(q);L[k][5]+=(d>10).sum()
 print('%-15s %9s %9s %9s %9s'%('class','OSM km','playable','drivable','drawn'))
 for k in CAR+SOFT:
@@ -36,9 +43,9 @@ d=np.concatenate(P);r=np.random.default_rng(1).choice(d,2000,replace=False);prin
 sys.path.insert(0,'data');from widths import width
 lines=[];wd=[]
 for h in D['h']:
-    if h['t']=='w' and 'p' in h and h['g'].get('highway') in CAR[:-2] and h['g'].get('area')!='yes': q=dens(np.array(h['p'],float).reshape(-1,2)/10*[1,-1]);lines.append(q);wd.append(np.full(len(q),width(h['g'])))
+    if h['t']=='w' and 'p' in h and h['g'].get('highway') in CAR and h['g'].get('highway')!='service' and h['g'].get('area')!='yes': q=dens(np.array(h['p'],float).reshape(-1,2)/10*[1,-1]);lines.append(q);wd.append(np.full(len(q),width(h['g'])))
 ok=cKDTree(np.vstack(lines));wd=np.concatenate(wd)
-print('race line: off the nearest real centre line, and asphalt as built against the real carriageway')
+print('race line: off the nearest real centre line, and the width between the barriers less a metre against the real carriageway')
 for id,t in TR.items():
     q=np.c_[t['x'],-np.array(t['n'])];e,j=ok.query(q);hw=np.array(t['hw']);print('  %-8s %5d m  mean %.2f p95 %.2f worst %.1f, over 3 m %2.0f%%  built %.1f m wide, real %.1f'%(id,len(q)*2,e.mean(),np.percentile(e,95),e.max(),100*(e>3).mean(),2*hw.mean(),wd[j].mean()))
 # houses
