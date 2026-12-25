@@ -1,5 +1,5 @@
 // the soundtrack inside the running game: which piece plays in the menu, a race, the pause, the last lap, the results, free drive and a police chase.
-// flock /tmp/browser.lock timeout 500 node test/musicgame.mjs   (PORT=8145)
+// flock /tmp/browser2.lock timeout 550 node test/musicgame.mjs   (PORT=8161)
 import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright');
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const cx = await b.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 }), p = await cx.newPage(); let errs = 0, fails = 0;
@@ -9,15 +9,16 @@ await p.evaluate(() => { const v = STROM.g.view.bind(STROM.g); let n = 0; STROM.
 const w = ms => p.waitForTimeout(ms), st = () => p.evaluate(() => ({ game: STROM.state, ...(window.STROM_AUDIO ? STROM_AUDIO.stats() : {}), ctx: window.STROM_AUDIO?.ctx?.state, t: STROM.race ? +STROM.race.t.toFixed(2) : null }));
 const until = async (f, ms = 15000) => { const t0 = Date.now(); let s; while (Date.now() - t0 < ms) { s = await st(); if (f(s)) return s; await w(150); } return s; };
 const check = (name, s, ok) => { if (!ok) fails++; console.log(ok ? 'ok  ' : 'FAIL', name.padEnd(34), `game=${s.game} music=${s.music} want=${s.want} song=${s.song} section=${s.section} key=${s.key} ctx=${s.ctx} worker=${s.worker} live=${s.live}${s.t !== null ? ' t=' + s.t : ''}`); };
-await p.mouse.click(240, 30); let s = await until(s => s.music === 'menu' && s.section);
+await p.click('#tGo'); await p.mouse.click(240, 30); let s = await until(s => s.music === 'menu' && s.section);
 check('menu after the first tap', s, s.music === 'menu' && s.song === 'garage' && s.ctx === 'running' && s.worker);
 // a race: the piece of the track starts with the countdown, the drop section is reached around "go"
 await p.evaluate(() => { STROM.setTrack?.('harbour'); STROM.start(); }); s = await until(s => s.game === 'race' && s.music === 'race' && s.section, 60000);
 check('race starts', s, s.game === 'race' && s.music === 'race' && ['havn', 'bro', 'gammelby', 'bakker'].includes(s.song)); const raceSong = s.song, key0 = s.key;
 s = await until(s => s.section && s.section !== 'pre', 20000); check('drop reached near go (t about -0.7)', s, s.section === 'A' || s.section === 'B');
 // pause as the game does it today (suspend), then the new way (low-pass, music stays)
-await p.click('#pauseBtn', { force: true }); await w(500); s = await st(); check('pause (game: suspend)', s, s.game === 'pause' && (s.ctx === 'suspended' || s.paused));
-await p.click('#resume', { force: true }); await w(600); s = await st(); check('resume', s, s.game === 'race' && s.ctx === 'running' && s.music === 'race');
+// pause works at any time: here it falls in the countdown, which must stand still and go on where it was
+await p.click('#pauseBtn'); await w(500); s = await st(); check('pause (game: suspend)', s, s.game === 'pause' && (s.ctx === 'suspended' || s.paused)); { const t0 = s.t; await w(700); s = await st(); check('countdown stands still in the pause', s, s.game === 'pause' && Math.abs(s.t - t0) < .02 && t0 < .3); }
+{ const t0 = s.t; await p.click('#resume'); await w(600); s = await st(); check('resume', s, s.game === 'race' && s.ctx === 'running' && s.music === 'race' && s.t > t0 + .02 && s.t < t0 + 1.2); }
 const lp = await p.evaluate(async () => { const a = STROM_AUDIO; a.pause(true); await new Promise(r => setTimeout(r, 900)); const on = a.stats().paused, st = a.ctx.state; a.pause(false); await new Promise(r => setTimeout(r, 300)); return { on, st, off: a.stats().paused }; });
 check('audio.pause(true/false)', await st(), lp.on && lp.st === 'running' && !lp.off);
 // last lap
