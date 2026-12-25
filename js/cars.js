@@ -104,22 +104,28 @@ function makeField(d) {
   const pr = d.plateR; // plate recess in the tail: [y, halfHeight, halfWidth, depth]
   const by = d.arcY ?? R + .012;
   const arch = (y, z, i) => hypot(z - za[i], (y - by) * (y > by ? d.archS ?? 1 : 1));
-  const own = {}; let lz = NaN, zP, zS, zC, zK, zT, zc, zR, zk, zU, zG, zr0, zu;
+  const own = {}; let lz = NaN, ly = NaN, zP, zS, zC, zK, zT, zc, zR, zk, zU, zG, zr0, zu, yN, yT;
+  // the feature curves as tables of cubics (exact to rounding between knots): the field is asked half a million times per car
+  const table = (fs, a, b, n) => { const T = new Float64Array(n * fs.length * 4), h = (b - a) / n; fs.forEach((fn, q) => { let v3 = fn(a); for (let i = 0; i < n; i++) { const x = a + i * h, v0 = v3, v1 = fn(x + h / 3), v2 = fn(x + h * 2 / 3), k = (i * fs.length + q) * 4; v3 = fn(x + h); T[k] = v0; T[k + 1] = (-11 * v0 + 18 * v1 - 9 * v2 + 2 * v3) / 2; T[k + 2] = (18 * v0 - 45 * v1 + 36 * v2 - 9 * v3) / 2; T[k + 3] = (-9 * v0 + 27 * v1 - 27 * v2 + 9 * v3) / 2; } }); return T; };
+  const NZ = 768, za0 = zf - 1.25, zh = NZ / (L + 2.5), TZ = table([plan, sh, sc, kc, top, crown, ridge, kt, under, gw, roof, ku], za0, zr + 1.25, NZ), NY = 384, ya0 = -.6, yh = NY / 3.2, TY = table([nose, tail], ya0, ya0 + 3.2, NY), scT = d.scTilt ?? 0, aS = d.archS ?? 1;
   function ev(x, y, z) {
     if (x < 0) x = -x;
     if (x === C.x && y === C.y && z === C.z && C.own === own) return C.F;
-    if (z !== lz) { lz = z; zP = plan(z); zS = sh(z); zC = sc(z); zK = kc(z); zT = top(z); zc = crown(z); zR = ridge(z); zk = kt(z); zU = under(z); zG = gw(z); zr0 = roof(z); zu = ku(z); }
+    if (z !== lz) { lz = z; const u = (z - za0) * zh, i = u | 0;
+      if (u >= 0 && i < NZ) { const t = u - i, T = TZ; let k = i * 48; zP = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zS = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zC = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zK = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zT = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zc = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zR = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zk = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zU = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zG = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zr0 = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); k += 4; zu = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); }
+      else { zP = plan(z); zS = sh(z); zC = sc(z); zK = kc(z); zT = top(z); zc = crown(z); zR = ridge(z); zk = kt(z); zU = under(z); zG = gw(z); zr0 = roof(z); zu = ku(z); } }
+    if (y !== ly) { ly = y; const u = (y - ya0) * yh, i = u | 0; if (u >= 0 && i < NY) { const t = u - i, T = TY, k = i * 8; yN = T[k] + t * (T[k + 1] + t * (T[k + 2] + t * T[k + 3])); yT = T[k + 4] + t * (T[k + 5] + t * (T[k + 6] + t * T[k + 7])); } else { yN = nose(y); yT = tail(y); } }
     const ys = zS, W = zP, dy = y - ys;
     let fl = 0;
-    for (let i = 0; i < 2; i++) { const r = arch(y, z, i); if (r < Ra + fw) fl += (i ? fa1 : fa0) * (1 - s5((r - Ra) / fw)); }
-    const sy = (y - scy - (z * (d.scTilt ?? 0))) / sch, scal = zC * Math.exp(-sy * sy);
+    { const ay = (y - by) * (y > by ? aS : 1), al = Ra + fw; let az = z - za[0]; if (az < al && -az < al) { const r = sqrt(az * az + ay * ay); if (r < al) fl += fa0 * (1 - s5((r - Ra) / fw)); } az = z - za[1]; if (az < al && -az < al) { const r = sqrt(az * az + ay * ay); if (r < al) fl += fa1 * (1 - s5((r - Ra) / fw)); } }
+    let scal = 0; if (zC !== 0) { const sy = (y - scy - z * scT) / sch; scal = zC * Math.exp(-sy * sy); }
     const lower = x - W - fl + scal - lo * dy;
     const upper = x - W - fl * .75 + up * dy + upc * dy * abs(dy);
     const bs = smax(lower, upper, zK) / 1.08;
     const x2 = x * x, rq = (x - rx) / rw;
-    const bt = (y - zT + zc * x2 - zR * Math.exp(-rq * rq)) / 1.04;
-    const bf = (zf + nose(y) + bw2 * x2 + bw4 * x2 * x2 - z) / 1.1;
-    let br = (z - zr + tail(y) + br2 * x2 + br4 * x2 * x2) / 1.1;
+    const bt = (y - zT + zc * x2 - (zR !== 0 ? zR * Math.exp(-rq * rq) : 0)) / 1.04;
+    const bf = (zf + yN + bw2 * x2 + bw4 * x2 * x2 - z) / 1.1;
+    let br = (z - zr + yT + br2 * x2 + br4 * x2 * x2) / 1.1;
     if (pr) { const a = s5((pr[2] - x) / .05 + .5), b = s5((pr[1] - abs(y - pr[0])) / .035 + .5); br += pr[3] * a * b; }
     let B = smax(bs, bt, zk); B = smax(B, bf, kf); B = smax(B, br, kr); B = smax(B, zU - y, .07);
     // glasshouse
@@ -142,14 +148,14 @@ function makeField(d) {
     g[0] = a / l; g[1] = b / l; g[2] = c / l; return l / (2 * e);
   }
   // outermost hit along a ray from inside
-  function cast(ox, oy, oz, dx, dy, dz, t0 = 1.7) {
+  function cast(ox, oy, oz, dx, dy, dz, t0 = 1.7, nb = 13) {
     let t = t0, f = 1, tp = t0;
     for (let i = 0; i < 400 && t > 0; i++) { f = ev(ox + dx * t, oy + dy * t, oz + dz * t); if (f < 0) break; tp = t; t -= max(f * .55, .0015); }
     let a = t, b = tp;
-    for (let i = 0; i < 26; i++) { const m = (a + b) / 2; if (ev(ox + dx * m, oy + dy * m, oz + dz * m) < 0) a = m; else b = m; }
+    for (let i = 0; i < nb; i++) { const m = (a + b) / 2; if (ev(ox + dx * m, oy + dy * m, oz + dz * m) < 0) a = m; else b = m; }
     return (a + b) / 2;
   }
-  return { d, zf, zr, za, by, Ra, ev, grad, g, cast, arch, nose, tail, top, sh, plan, roof, gw, under,
+  return { d, zf, zr, za, by, Ra, own, ev, grad, g, cast, arch, nose, tail, top, sh, plan, roof, gw, under,
     front: (x, y) => zf + 1 - cast(x, y, zf + 1, 0, 0, -1, 1.2), rear: (x, y) => zr - 1 + cast(x, y, zr - 1, 0, 0, 1, 1.2),
     side: (y, z) => cast(0, y, z, 1, 0, 0, 1.2), up: (x, z) => .6 + cast(x, .6, z, 0, 1, 0, 1.2) };
 }
@@ -158,7 +164,7 @@ function makeField(d) {
 const TAG = {}; let tagN = 0; const tag = s => TAG[s] ??= tagN++;
 class Shell {
   constructor(f, q) {
-    this.f = f; this.P = []; this.N = []; this.T = [];
+    this.f = f; this.P = []; this.N = []; this.T = []; this.S = [];
     const { zf, zr } = f, d = f.d, yc = d.yc ?? .5, z0 = zf + .62, z1 = zr - .6, th = [];
     const nb = max(2, Math.round(q.nt * .1)), ntt = q.nt - nb, id = [];
     for (let j = 0; j <= nb; j++) th.push(j / nb * 1.1);
@@ -172,7 +178,7 @@ class Shell {
       th.forEach((t, j) => {
         const pole = abs(a) > 1.5707;
         if (pole && j) { row.push(row[0]); return; }
-        const dx = sin(t) * cos(a), dy = -cos(t) * cos(a), dz = sin(a), h = f.cast(0, yc, z, dx, dy, dz);
+        const dx = sin(t) * cos(a), dy = -cos(t) * cos(a), dz = sin(a), h = f.cast(0, yc, z, dx, dy, dz, 1.7, 5);
         row.push(this.vert(j === 0 || j === th.length - 1 || pole ? 0 : dx * h, yc + dy * h, z + dz * h));
       });
       id.push(row);
@@ -189,8 +195,14 @@ class Shell {
     const f = this.f, on = x === 0;
     let ok = 0; for (let i = 0; i < 2 && !ok; i++) { const F = f.ev(x, y, z), s = f.grad(x, y, z), v = F / s; if (abs(v) < 1e-5) { ok = 1; break; } x -= f.g[0] * v; y -= f.g[1] * v; z -= f.g[2] * v; if (on) x = 0; }
     if (!ok) f.grad(x, y, z); let [a, b, c] = f.g; if (on) { a = 0; const l = hypot(b, c); b /= l; c /= l; }
+    f.ev(x, y, z); this.S.push(C.bs, C.bt, C.bf, C.br, C.B, C.hs, C.hr, C.hw, C.hb, C.H, C.F, C.ys, C.k, C.kc);
     this.P.push(x, y, z); this.N.push(a, b, c); return this.P.length / 3 - 1;
   }
+  // the field at the middle of a triangle, taken from its corners: only used to ask in which region a triangle lies
+  tri(a, b, c) { const S = this.S, P = this.P; a *= 3; b *= 3; c *= 3; C.x = this.cx = (P[a] + P[b] + P[c]) / 3; C.y = this.cy = (P[a + 1] + P[b + 1] + P[c + 1]) / 3; C.z = this.cz = (P[a + 2] + P[b + 2] + P[c + 2]) / 3; a = a / 3 * 14; b = b / 3 * 14; c = c / 3 * 14;
+    C.bs = (S[a] + S[b] + S[c]) / 3; C.bt = (S[a + 1] + S[b + 1] + S[c + 1]) / 3; C.bf = (S[a + 2] + S[b + 2] + S[c + 2]) / 3; C.br = (S[a + 3] + S[b + 3] + S[c + 3]) / 3; C.B = (S[a + 4] + S[b + 4] + S[c + 4]) / 3; C.hs = (S[a + 5] + S[b + 5] + S[c + 5]) / 3; C.hr = (S[a + 6] + S[b + 6] + S[c + 6]) / 3; C.hw = (S[a + 7] + S[b + 7] + S[c + 7]) / 3; C.hb = (S[a + 8] + S[b + 8] + S[c + 8]) / 3; C.H = (S[a + 9] + S[b + 9] + S[c + 9]) / 3; C.F = (S[a + 10] + S[b + 10] + S[c + 10]) / 3; C.ys = (S[a + 11] + S[b + 11] + S[c + 11]) / 3; C.k = (S[a + 12] + S[b + 12] + S[c + 12]) / 3; C.kc = (S[a + 13] + S[b + 13] + S[c + 13]) / 3; C.own = this.f.own; }
+  // the field at vertex i, as it was when the vertex was made: nothing is evaluated twice
+  at(i) { const S = this.S, P = this.P, k = i * 14, j = i * 3; C.x = P[j]; C.y = P[j + 1]; C.z = P[j + 2]; C.bs = S[k]; C.bt = S[k + 1]; C.bf = S[k + 2]; C.br = S[k + 3]; C.B = S[k + 4]; C.hs = S[k + 5]; C.hr = S[k + 6]; C.hw = S[k + 7]; C.hb = S[k + 8]; C.H = S[k + 9]; C.F = S[k + 10]; C.ys = S[k + 11]; C.k = S[k + 12]; C.kc = S[k + 13]; C.own = this.f.own; }
   // insert midpoints on edges whose normals turn more than `deg` (and that are longer than `len`)
   refine(tags, deg, len, passes = 1, where) {
     const { P, N, T } = this, cs = cos(deg * PI / 180), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a, set = new Set(tags.map(tag));
@@ -205,22 +217,27 @@ class Shell {
   near(tags, g, dist, len, where, passes = 2) {
     const { P, f } = this, set = new Set((Array.isArray(tags) ? tags : [tags]).map(tag)), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a;
     for (let q = 0; q < passes; q++) {
-      const E = new Map(), T = this.T, V = new Map(), val = i => { let v = V.get(i); if (v === undefined) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f.ev(x, y, z); v = abs(g(x, y, z)); V.set(i, v); } return v; };
+      const E = new Map(), T = this.T, V = new Map(), val = i => { let v = V.get(i); if (v === undefined) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; this.at(i); v = abs(g(x, y, z)); V.set(i, v); } return v; };
       const test = (a, b) => { const k = key(a, b); if (E.has(k)) return; const i = a * 3, j = b * 3, l = hypot(P[i] - P[j], P[i + 1] - P[j + 1], P[i + 2] - P[j + 2]); if (l < len || val(a) + val(b) > l * 1.45 + dist) return; E.set(k, this.vert((P[i] + P[j]) / 2, (P[i + 1] + P[j + 1]) / 2, (P[i + 2] + P[j + 2]) / 2)); };
-      for (let i = 0; i < T.length; i += 4) { if (!set.has(T[i + 3]) || (where && !where(P[T[i] * 3], P[T[i] * 3 + 1], P[T[i] * 3 + 2]))) continue; test(T[i], T[i + 1]); test(T[i + 1], T[i + 2]); test(T[i + 2], T[i]); }
+      for (let i = 0; i < T.length; i += 4) { if (!set.has(T[i + 3])) continue; if (where) { this.at(T[i]); if (!where(P[T[i] * 3], P[T[i] * 3 + 1], P[T[i] * 3 + 2])) continue; } test(T[i], T[i + 1]); test(T[i + 1], T[i + 2]); test(T[i + 2], T[i]); }
       if (!E.size) break; this.weave(E, t => t);
     }
   }
   // find shapes narrower than the grid: edges with equal signs at both ends but another sign between get a vertex there
   probe(tags, g, where) {
-    const { P, T, f } = this, set = new Set((Array.isArray(tags) ? tags : [tags]).map(tag)), V = new Map(), E = new Map(), seen = new Set(), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a;
-    const val = i => { let v = V.get(i); if (v === undefined) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f.ev(x, y, z); v = g(x, y, z); V.set(i, v); } return v; };
+    const { P, T, f } = this, set = new Set((Array.isArray(tags) ? tags : [tags]).map(tag)), V = new Float64Array(P.length / 3).fill(NaN), E = new Map(), seen = new Set(), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a, free = g.noC;
+    const val = i => { let v = V[i]; if (v !== v) { if (!free) this.at(i); v = V[i] = g(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } return v; };
+    let ax, ay, az, bx, by, bz, s0, lim, k;
+    // halve the edge; a stretch whose end values are too large for the shape to reach it is left alone
+    const rec = (ta, wa, tb, wb, dep) => {
+      if (wa + wb > lim * (tb - ta)) return false; const t = (ta + tb) / 2, x = lerp(ax, bx, t), y = lerp(ay, by, t), z = lerp(az, bz, t); if (!free) f.ev(x, y, z); const v = g(x, y, z);
+      if (v * s0 < 0 && abs(v) > 5e-4) { E.set(k, this.vert(ax === 0 && bx === 0 ? 0 : x, y, z)); return true; } if (dep === 2) return false; const w = abs(v); return rec(ta, wa, t, w, dep + 1) || rec(t, w, tb, wb, dep + 1); };
     const test = (a, b) => {
-      const k = key(a, b); if (seen.has(k)) return; seen.add(k); let va = val(a), vb = val(b); if (va * vb <= 0) { if (abs(va) < 6e-4 && abs(vb) > 6e-4) va = 1e-5 * Math.sign(vb); else if (abs(vb) < 6e-4 && abs(va) > 6e-4) vb = 1e-5 * Math.sign(va); else return; }
-      const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], bx = P[b * 3], by = P[b * 3 + 1], bz = P[b * 3 + 2]; if (abs(va) + abs(vb) > 1.6 * hypot(ax - bx, ay - by, az - bz)) return;
-      for (const t of [va / (va + vb), .5, .25, .75, .125, .375, .625, .875]) { const x = lerp(ax, bx, t), y = lerp(ay, by, t), z = lerp(az, bz, t); f.ev(x, y, z); const v = g(x, y, z); if (v * va < 0 && abs(v) > 5e-4) { E.set(k, this.vert(ax === 0 && bx === 0 ? 0 : x, y, z)); return; } }
+      let va = val(a), vb = val(b); if (va * vb <= 0) { if (abs(va) < 6e-4 && abs(vb) > 6e-4) va = 1e-5 * Math.sign(vb); else if (abs(vb) < 6e-4 && abs(va) > 6e-4) vb = 1e-5 * Math.sign(va); else return; }
+      ax = P[a * 3]; ay = P[a * 3 + 1]; az = P[a * 3 + 2]; bx = P[b * 3]; by = P[b * 3 + 1]; bz = P[b * 3 + 2]; lim = 1.6 * hypot(ax - bx, ay - by, az - bz); if (abs(va) + abs(vb) > lim) return;
+      k = key(a, b); if (seen.has(k)) return; seen.add(k); s0 = va; rec(0, abs(va), 1, abs(vb), 0);
     };
-    for (let i = 0; i < T.length; i += 4) { if (!set.has(T[i + 3])) continue; const a = T[i], b = T[i + 1], c = T[i + 2]; if (where && !where((P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3)) continue; test(a, b); test(b, c); test(c, a); }
+    for (let i = 0; i < T.length; i += 4) { if (!set.has(T[i + 3])) continue; const a = T[i], b = T[i + 1], c = T[i + 2]; if (where) { this.tri(a, b, c); if (!where(this.cx, this.cy, this.cz)) continue; } test(a, b); test(b, c); test(c, a); }
     if (E.size) this.weave(E, t => t); return E.size;
   }
   // cut triangles whose tag is in `tags` along g = 0; the g < 0 side becomes `to` (or keeps its tag)
@@ -228,14 +245,16 @@ class Shell {
     if (fine) for (let i = 0; i < 2; i++) if (!this.probe(tags, g, where)) break;
     const { P, f } = this, T = this.T, set = new Set((Array.isArray(tags) ? tags : [tags]).map(tag)), tt = to === undefined ? -1 : tag(to);
     const V = new Float64Array(P.length / 3 + 0).fill(NaN), EPS = 3e-4;
-    const val = i => { let v = V[i]; if (v !== v) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; f.ev(x, y, z); v = g(x, y, z); if (abs(v) < EPS) v = 0; V[i] = v; } return v; };
+    const val = i => { let v = V[i]; if (v !== v) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (!g.noC) this.at(i); v = g(x, y, z); if (abs(v) < EPS) v = 0; V[i] = v; } return v; };
     const E = new Map(), sel = new Uint8Array(T.length / 4), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a;
     const mid = (a, b) => {
       const k = key(a, b); if (E.has(k)) return;
       let va = val(a), vb = val(b); if (va * vb >= 0) return;
       let ta = 0, tb = 1, x, y, z; const on = P[a * 3] === 0 && P[b * 3] === 0;
+      let t0 = -1; for (let i = 0; i < 3; i++) { // along the straight edge first: one field call a step
+        const t = t0 = i === 2 ? (ta + tb) / 2 : ta + (tb - ta) * va / (va - vb); x = lerp(P[a * 3], P[b * 3], t); y = lerp(P[a * 3 + 1], P[b * 3 + 1], t); z = lerp(P[a * 3 + 2], P[b * 3 + 2], t); if (!g.noC) f.ev(x, y, z); const w = g(x, y, z); if (abs(w) < 4e-4) break; if (w * va > 0) { ta = t; va = w; } else { tb = t; vb = w; } }
       for (let i = 0; i < 12; i++) {
-        const t = i % 3 === 2 ? (ta + tb) / 2 : ta + (tb - ta) * va / (va - vb);
+        const t = i === 0 ? t0 : i % 3 === 2 ? (ta + tb) / 2 : ta + (tb - ta) * va / (va - vb);
         x = lerp(P[a * 3], P[b * 3], t); y = lerp(P[a * 3 + 1], P[b * 3 + 1], t); z = lerp(P[a * 3 + 2], P[b * 3 + 2], t);
         const F = f.ev(x, y, z); if (abs(F) > 1e-5) { const v = F / f.grad(x, y, z); x -= f.g[0] * v; y -= f.g[1] * v; z -= f.g[2] * v; if (on) x = 0; }
         f.ev(x, y, z); const w = g(x, y, z); if (abs(w) < 1e-4) break;
@@ -246,7 +265,7 @@ class Shell {
     for (let i = 0; i < T.length; i += 4) {
       if (!set.has(T[i + 3])) continue;
       const a = T[i], b = T[i + 1], c = T[i + 2];
-      if (where && !where((P[a * 3] + P[b * 3] + P[c * 3]) / 3, (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3)) continue;
+      if (where) { this.tri(a, b, c); if (!where(this.cx, this.cy, this.cz)) continue; }
       sel[i / 4] = 1; mid(a, b); mid(b, c); mid(c, a);
     }
     this.weave(E, (t, i, x, y, z) => { if (sel[i] && tt >= 0) { const v0 = q => q < V.length ? V[q] : 0; let q = v0(x) + v0(y) + v0(z); if (q === 0) { const X = (P[x * 3] + P[y * 3] + P[z * 3]) / 3, Y = (P[x * 3 + 1] + P[y * 3 + 1] + P[z * 3 + 1]) / 3, Z = (P[x * 3 + 2] + P[y * 3 + 2] + P[z * 3 + 2]) / 3; f.ev(X, Y, Z); q = g(X, Y, Z); } if (q < 0) return tt; } return t; });
@@ -443,7 +462,7 @@ function bake(sh, bufs, { offsets = true, lens = true, xin = .5, walls = true } 
   const { P, N, T, f } = sh, names = Object.keys(TAG), maps = {};
   const emit = (buf, key, i, off, st, ao) => {
     const m = maps[key] ??= new Map(); let r = m.get(i); if (r) return r;
-    if (st.p === 1) { f.ev(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); st = { c: st.c, p: 1, r: C.H < C.B + .02 ? clamp((C.hr - C.hs) * 2 + .16, -1, 1) : -1, m: 0, e: sh.G ? max(0, 1 - sh.gapDist(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) * 10) : 0 }; }
+    if (st.p === 1) { sh.at(i); st = { c: st.c, p: 1, r: C.H < C.B + .02 ? clamp((C.hr - C.hs) * 2 + .16, -1, 1) : -1, m: 0, e: sh.G ? max(0, 1 - sh.gapDist(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]) * 10) : 0 }; }
     let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], a = N[i * 3], b = N[i * 3 + 1], c = N[i * 3 + 2]; const q = sh.ao(i) * ao, xx = x === 0 ? 0 : max(0, x + a * off);
     r = [buf.v(xx, y + b * off, z + c * off, a, b, c, st, q), buf.v(-xx, y + b * off, z + c * off, -a, b, c, st, q)]; m.set(i, r); return r;
   };
@@ -488,16 +507,17 @@ function bake(sh, bufs, { offsets = true, lens = true, xin = .5, walls = true } 
 }
 
 /* ------------------------------------------------------------------ cutting plan shared by all cars */
+const noC = g => { g.noC = true; return g; }; // this shape does not read the field
 const ALL = ['paint', 'trim', 'mask', 'pillar', 'glass', 'seal'];
 function modes(f) {
   const { zf, zr, nose, tail } = f;
   return {
     F: { g: s => (x, y, z) => max(s(x + .9 * (z - zf - nose(y)), y), C.bt + .012), w: (x, y, z) => z < zf + .95 },
-    R: { g: s => (x, y, z) => s(x + .9 * (zr - tail(y) - z), y), w: (x, y, z) => z > zr - .95 },
+    R: { g: s => noC((x, y, z) => s(x + .9 * (zr - tail(y) - z), y)), w: (x, y, z) => z > zr - .95 },
     H: { g: s => (x, y, z) => s(x + .9 * (zr - tail(y) - z), y), w: (x, y, z) => z > zr - 1.1 && C_side(f, x, y, z) < -.03 && !(C.H < C.B && C.hr > -.04) }, // hatch outline over body and glasshouse
-    S: { g: s => (x, y, z) => s(z, y), w: (x, y, z) => C_side(f, x, y, z) > -.07 && !(C.H < C.B && C.hr > -.03) },
-    Q: { g: s => (x, y, z) => s(z, y), w: (x, y, z) => C_side(f, x, y, z) > -.24 && x > .4 && y < 1.1 },
-    T: { g: s => (x, y, z) => s(x, z), w: (x, y, z) => { f.ev(x, y, z); return y > f.d.topMin && C.bt > -.025 && C.B < C.H; } },
+    S: { g: s => noC((x, y, z) => s(z, y)), w: (x, y, z) => C_side(f, x, y, z) > -.07 && !(C.H < C.B && C.hr > -.03) },
+    Q: { g: s => noC((x, y, z) => s(z, y)), w: (x, y, z) => C_side(f, x, y, z) > -.24 && x > .4 && y < 1.1 },
+    T: { g: s => noC((x, y, z) => s(x, z)), w: (x, y, z) => { f.ev(x, y, z); return y > f.d.topMin && C.bt > -.025 && C.B < C.H; } },
   };
 }
 const C_side = (f, x, y, z) => { f.ev(x, y, z); return C.B < C.H ? C.bs : C.hs; };
@@ -520,9 +540,9 @@ const SKIP1 = { beam: 1, brake: 1, slat: 1, glow: 1 };
 function carve(sh, d, lod, show = false) {
   const f = sh.f, M = modes(f), hi = lod === 0, { ap = .06, cant = .05, hdr = .06, e = .012, cowl = .05 } = d.glass;
   // edge loops exactly on the feature lines
-  if (hi) for (const o of show ? [-1.05, -.8, -.6, -.4, -.2, 0, .2, .4, .6, .8, 1.05] : [-.85, -.3, .3, .85]) sh.cut('paint', (x, y, z) => y - C.ys - o * C.kc, undefined, (x, y, z) => { f.ev(x, y, z); return C.bs > -.05 && y < d.gy; });
+  if (hi) for (const o of show ? [-1.05, -.8, -.6, -.4, -.2, 0, .2, .4, .6, .8, 1.05] : [-.85, -.3, .3, .85]) sh.cut('paint', (x, y, z) => y - C.ys - o * C.kc, undefined, (x, y, z) => { f.ev(x, y, z); return C.bs > -.05 && y < d.gy; }, false);
   if (hi) for (const o of [-.012, .012]) sh.cut('paint', () => C.H - C.B - o);
-  if (hi && d.archEdge !== false) for (const i of [0, 1]) sh.cut('paint', (x, y, z) => f.arch(y, z, i) - f.Ra - .012, undefined, x => x > .5);
+  if (hi && d.archEdge !== false) for (const i of [0, 1]) sh.cut('paint', (x, y, z) => f.arch(y, z, i) - f.Ra - .012, undefined, x => x > .5, false);
   const xin = d.xin ?? .55;
   sh.cut('paint', (x, y, z) => max(min(f.arch(y, z, 0), f.arch(y, z, 1)) - f.Ra, xin - x, y - 1.2), 'hole');
   if (d.clad && lod < 2) sh.cut('paint', (x, y, z) => max(min(f.arch(y, z, 0), f.arch(y, z, 1)) - f.Ra - d.clad, xin - x), 'trim');
