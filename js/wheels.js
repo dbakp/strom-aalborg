@@ -67,7 +67,7 @@ export function bike(d, c = new Clay()) {
   return c;
 }
 // ---- a dog on a lead, a pram, a pushchair. Limbs: 0..9 dog (0 body, 1..4 legs, 5 tail, 6 head, 7 lead), 10..13 pram, 20..23 pushchair (x0 still, x1 front wheels, x2 back wheels, x3 handle) ----
-const P = { fur: 0, dark: 1, eye: 2, ear: 3, collar: 4, lead: 5, tag: 6, cloth: 8, hood: 9, lining: 10, skin: 11, knit: 12, chrome: 13, tyre: 14, rim: 15, grip: 16, mesh: 17, red: 18, suit: 19, cover: 20, frame: 21 };
+const P = { fur: 0, dark: 1, eye: 2, ear: 3, collar: 4, lead: 5, tag: 6, cloth: 8, hood: 9, lining: 10, skin: 11, knit: 12, chrome: 13, tyre: 14, rim: 15, grip: 16, mesh: 17, red: 18, suit: 19, cover: 20, frame: 21, spk: 22 };
 function dog(c, d) {
   const N = (a, b) => d ? b : a, T = (l, o = {}) => ({ limb: l, w: still, slot: P.fur, ...o });
   // body from rump to chest: deep ribs, a waist that tucks up
@@ -87,7 +87,7 @@ function dog(c, d) {
   if (!d) { band(c, Array.from({ length: 13 }, (_, i) => { const a = i / 12 * TAU; return [sin(a) * .069, .513 + cos(a) * .058, -.220 + cos(a) * .061]; }), [.012, .0045], 5, T(6, { slot: P.collar, w: p => [1] }), [0, .73, -.69]); c.ball([0, .448, -.268], [.012, .014, .004], 6, 4, T(6, { slot: P.tag, w: p => [1] })); }
   { const n = N(10, 5); c.skin(Array.from({ length: n + 1 }, (_, i) => [0, 1, 2].map(k => [sin(k / 3 * TAU) * .006, i / n, cos(k / 3 * TAU) * .006])), T(7, { slot: P.lead })); }
 }
-function pwheel(c, x, y, z, R, d, l, wd = .021) { const o = { limb: l, w: still }; hoop(c, x, y, z, R - wd, [wd, wd * .95], d ? 8 : 18, d ? 3 : 6, { ...o, slot: P.tyre }); if (!d) hoop(c, x, y, z, R - 2 * wd - .006, [.014, .008], 16, 4, { ...o, slot: P.rim }); c.tube([[x - .022, y, z], [x + .026, y, z]], d ? R * .55 : .020, d ? 5 : 8, { ...o, slot: P.rim, cap: [1, 1] }); if (!d) { const n = R > .12 ? 10 : 6; for (let k = 0; k < n; k++) { const a = k / n * TAU, r = R - 2 * wd - .004; c.tube([[x + (k & 1 ? .016 : -.012), y + cos(a + .25) * .016, z - sin(a + .25) * .016], [x, y + cos(a) * r, z - sin(a) * r]], R > .12 ? .0028 : .006, 3, { ...o, slot: R > .12 ? P.chrome : P.rim }); } } }
+function pwheel(c, x, y, z, R, d, l, wd = .021) { const o = { limb: l, w: still }; hoop(c, x, y, z, R - wd, [wd, wd * .95], d ? 10 : 18, d ? 3 : 6, { ...o, slot: P.tyre }); if (!d) hoop(c, x, y, z, R - 2 * wd - .006, [.014, .008], 16, 4, { ...o, slot: P.rim }); c.tube([[x - .022, y, z], [x + .026, y, z]], d ? R * .34 : .020, d ? 5 : 8, { ...o, slot: P.rim, cap: [1, 1] }); if (d) for (const e of [-.012, .012]) face(c, [0, 1, 2, 3].map(k => [x + e, y + Math.cos(k * PI / 2) * (R - wd), z - Math.sin(k * PI / 2) * (R - wd)]), [Math.sign(e), 0, 0], { ...o, slot: P.spk }); if (!d) { const n = R > .12 ? 10 : 6; for (let k = 0; k < n; k++) { const a = k / n * TAU, r = R - 2 * wd - .004; c.tube([[x + (k & 1 ? .016 : -.012), y + cos(a + .25) * .016, z - sin(a + .25) * .016], [x, y + cos(a) * r, z - sin(a) * r]], R > .12 ? .0028 : .006, 3, { ...o, slot: R > .12 ? P.chrome : P.rim }); } } }
 // a hood on ribs: rows from behind over the top to the front, the cloth sags a little between the ribs
 const canopy = (c, y0, z0, W, R, a0, a1, d, o) => { const n = d ? 4 : 12, m = d ? 6 : 14; c.skin(Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n, rib = d ? 1 : (i % 3 === 0 ? 1.022 : .992) - (i === n ? .03 : 0); return Array.from({ length: m + 1 }, (_, k) => { const t = -PI / 2 + k / m * PI, q = cos(t) ** .8 * R * rib; return [sin(t) * W * (1 + (rib - 1) * .6), y0 + q * sin(a) * 1.03, z0 + q * cos(a)]; }); }), { ...o, open: 1 }); };
 function pram(c, d) {
@@ -134,6 +134,8 @@ void yaw(inout vec3 p,inout vec3 n,float x,float z,float a){vec2 q=ro(vec2(p.x-x
 void pose(inout vec3 p,inout vec3 n){ float l=floor(aK.x/64.),kd=floor(l/10.),j=l-kd*10.,k=iS.x,A=iS.w,g=clamp(A*4.,0.,1.),br=floor(iC.z),hs=fract(iC.z); bool hide=abs(kd-iS.y+1.)>.5||kd<.5&&aK.z>.5&&((aK.z<1.5)!=(br<1.5));
  #ifndef CAST
  if(iH.w<0.)hide=true;
+ #else
+ if(aK.x-l*64.==22.)hide=true;
  #endif
  vQ=vec4(position,aK.x-l*64.); vF=vec4(iC.w,br,kd,hs); vC=un(iC.x); vD=un(iC.y);
  if(hide){p=iP.xyz-vec3(0.,9.,0.);return;}
@@ -183,6 +185,7 @@ vec3 paint(){ float s=floor(vQ.w+.5),br=vF.y,hs=vF.w; vec3 r=vQ.xyz,c=vC; float 
  if(s==13.){ qR=.22; qM=1.; return vec3(.62,.63,.65); } if(s==14.){ qR=.78; c=vec3(.016); float a=atan(r.y-.15,r.z); c*=1.+.5*step(.5,fract(a*14.))*det; return c; } if(s==15.){ qR=.4; return pc?vec3(.50,.51,.53):vec3(.07); }
  if(s==16.){ qR=.95; return vec3(.022)*(.8+.4*pn(r.xy*900.)); } if(s==17.){ qR=.9; float q=step(.5,fract(r.x*90.+r.y*90.))+step(.5,fract(r.z*90.-r.y*90.)); return vec3(.02)*(.6+.5*q); }
  if(s==18.){ qR=.5; return vec3(.45,.03,.03); } if(s==19.){ qR=.7; float q=abs(sin(r.y*60.)); qH=.004*sqrt(q)*det; vec3 k=hs<.25?vec3(.42,.06,.05):hs<.5?vec3(.05,.16,.30):hs<.75?vec3(.50,.30,.04):vec3(.08,.24,.16); return k*(.75+.25*smoothstep(0.,.3,q)); }
+ if(s==22.){ float a=atan(r.y-(pc?.15:r.z<0.?.09:.14),r.z-(pc?(r.z<0.?-.33:.30):(r.z<0.?-.335:.30))); if(fract(a*1.5915+.25)>.16)discard; qR=.4; return vec3(.40,.41,.43); }
  if(s==21.){ qR=.42; return hs<.5?vec3(.028,.029,.032):vec3(.40,.41,.43); }
  return c; }
 `;
