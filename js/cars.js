@@ -568,7 +568,7 @@ function carve(sh, d, lod, show = false) {
   const sideG = (x, y, z) => smax(smax(dlo(z, y), C.hr + cant, .03), max(e + C.k - C.B, C.hw + (d.glass.apS ?? ap)), .012);
   sh.cut('paint', sideG, 'glass', (x, y, z) => C_side(f, x, y, z) > -.12);
   if (hi) sh.cut('paint', (x, y, z) => max(smax(smax(dlo(z, y) - .011, C.hr + cant - .003, .03), max(e + C.k - C.B, C.hw + (d.glass.apS ?? ap)) - .011, .012), .003 - C.B), d.trim === 'chrome' ? 'wtrimC' : 'wtrim', (x, y, z) => x > .3 && y > .6); // the frame round the side windows: gloss black or bright
-  if (hi) sh.refine(['paint', 'wtrim', 'wtrimC'], show ? 8.5 : 14, show ? .042 : .065, show ? 3 : 2, (x, y) => y > .3); if (!show && hi) sh.refine(['paint'], 5, .062, 2, (x, y) => y > .26); if (show) sh.refine(['paint'], 4.2, .085, 2, (x, y) => y > .3);
+  if (hi) sh.refine(['paint', 'wtrim', 'wtrimC'], show ? 8.5 : 14, show ? .042 : .065, show ? 3 : 2, (x, y) => y > .3); if (!show && hi) { sh.refine(['paint'], 5, .062, 2, (x, y) => y > .26); sh.refine(['paint'], 9, .024, 2, (x, y, z) => y > .3 && (z > f.zr - .5 || z < f.zf + .6)); } if (show) sh.refine(['paint'], 4.2, .085, 2, (x, y) => y > .3);
   if (show) { sh.refine(['glass'], 6, .04, 2); sh.cut('glass', (x, y, z) => -.034 - wsG(x, y, z), 'frit', (x, y, z) => z < zm && C_side(f, x, y, z) < -.03); sh.cut('glass', (x, y, z) => -.026 - rwG(x, y, z), 'frit', (x, y, z) => z > zm && C_side(f, x, y, z) < -.03); }
   if (hi) { const F = show ? [.034, .060, .026, .046] : [.026, .062, .018, .042]; sh.cut('glass', (x, y, z) => -F[1] - wsG(x, y, z), undefined, (x, y, z) => z < zm && C_side(f, x, y, z) < -.03, false); sh.cut('glass', (x, y, z) => -F[3] - rwG(x, y, z), undefined, (x, y, z) => z > zm && C_side(f, x, y, z) < -.03, false);
     sh.frit = i => { sh.at(i); if ((C.B < C.H ? C.bs : C.hs) > -.03) return 0; const z = C.z; return z < zm ? (wsG(C.x, C.y, z) + F[1]) / (F[1] - F[0]) : (rwG(C.x, C.y, z) + F[3]) / (F[3] - F[2]); }; } // the printed band round the screens: solid at the edge, dots thinning out inwards (drawn in the glass shader)
@@ -769,7 +769,7 @@ function lampParts(M, f, d, seg, dn) {
     let a = .2, b = .98; for (let i = 0; i < 22; i++) { const x = (a + b) / 2, z = f.front(x, y); x + .9 * (z - f.zf - f.nose(y)) < u ? a = x : b = x; } const x = (a + b) / 2, z = f.front(x, y); f.grad(x, y, z); const n = [...f.g]; V.set(n[0] * .35, n[1] * .2, n[2] * .6 - .5).normalize();
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x - n[0] * .038, y - n[1] * .038, z - n[2] * .038), new THREE.Quaternion().setFromUnitVectors(X, V), new THREE.Vector3(1, 1, 1));
     put(M, lathe([[-.020, r * 1.30, S.rib], [.004, r * 1.30, S.rib], [.008, r * 1.24, S.chrome], [.009, r * 1.14, S.chrome], [.002, r * 1.04, S.black], [-.002, r * 1.0, S.black]], seg), m, S.rib, true); const D = []; for (let i = 0; i <= dn; i++) { const t = i / dn * PI / 2; D.push([-.004 + r * .62 * sin(t), max(0, r * cos(t)), i < dn * .45 ? S.proj : S.projHot]); } put(M, lathe(D, seg), m, S.proj, true); }
-  for (const c of d.cuts) if (c.t === 'tail' && c.g.line) { const L = c.g.line, house = d.cuts.find(q => q.t === 'tlamp' && q.m === c.m)?.g, sq = dn > 5 ? 8 : 4;
+  if (dn > 5) for (const c of d.cuts) if (c.t === 'tail' && c.g.line) { const L = c.g.line, house = d.cuts.find(q => q.t === 'tlamp' && q.m === c.m)?.g, sq = dn > 5 ? 8 : 4;
     for (let i = 1; i < L.length; i++) { const A = L[i - 1], B = L[i], a0 = max(A[0], .0), len = hypot(B[0] - A[0], B[1] - A[1]), ex = (B[0] - A[0]) / len, ey = (B[1] - A[1]) / len, t0 = A[0] < 0 ? -A[0] / (B[0] - A[0]) : 0, n = max(1, Math.round(len * (1 - t0) / .052));
       for (let k = 0; k < n; k++) for (const o of [-.0135, .0135]) { const t = t0 + (1 - t0) * (k + .5) / n, u = lerp(A[0], B[0], t) - ey * o, y = lerp(A[1], B[1], t) + ex * o; if (u < .035 || (house && house(u, y) > -.009)) continue; put(M, lathe([[-.042, .0098, S.modS], [-.025, .0086, S.modS], [-.0245, .0062, S.mod], [-.0245, 0, S.mod]], sq), along(onEnd(f, 1, u, y)).multiply(M4(0, 0, 0, PI / 4 + atan2(ey, ex))), S.mod, true); void a0; } } }
 }
@@ -1377,7 +1377,7 @@ const ROLL = `
 if (vM.z > .5 && uRoll > 0.) { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float dt = dot(px, r1); vec3 gr = sign(dt) * (dFdx(gD) * r1 + dFdy(gD) * r2) / max(abs(dt), 1e-9); gT = -gr * min(1., 1. / max(length(gr), 1e-4)) * .75 * (1. - smoothstep(.0021, .0062, gD)) * (1. - smoothstep(.0010, .0034, gPx)); normal = normalize(normal + gT); }`;
 const COAT = `
 clearcoatNormal = normalize(clearcoatNormal + gT);
-{ float op = 1. - smoothstep(.0006, .0022, gPx); if (op > 0.) { vec3 q = vFl * 150.; float n0 = lN(q); clearcoatNormal = normalize(clearcoatNormal + (vec3(lN(q + vec3(.5, 0., 0.)), lN(q + vec3(0., .5, 0.)), lN(q + vec3(0., 0., .5))) - n0) * .014 * op); } }`;
+{ float op = 1. - smoothstep(.0006, .0022, gPx); if (op > 0.) { vec3 q = vFl * 150.; float n0 = lN(q); clearcoatNormal = normalize(clearcoatNormal + (vec3(lN(q + vec3(.5, 0., 0.)), lN(q + vec3(0., .5, 0.)), lN(q + vec3(0., 0., .5))) - n0) * .006 * op); } }`;
 // form: lamps and sky are above, the street is dark below; a long light card in the show gives the shoulder its edge
 const PAINTLIT = `
 #ifdef USE_FOG
