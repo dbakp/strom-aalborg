@@ -110,10 +110,10 @@ export const glass=patch(new THREE.MeshStandardMaterial({vertexColors:true,color
     float blind=step(.80,r1)*step(1.-.5*r2,u.y/vSz.y);col=mix(col,wl*(.62+.1*step(.5,fract(u.y*14.))),blind);
     float lit=step(1.-vSf.w,pH(id*2.3+sd*1.37+1.7));vec3 lc=mix(vec3(1.,.66,.34),vec3(.86,.93,1.),step(.7,r2));
     gEm=col*lc*lit*uNightP*(.5+.75*r1)*(1.-bar)+vec3(.006,.008,.012)*uNightP*(1.-bar);
-    vec3 day=col*.055+vec3(.004,.006,.007);c=mix(mix(day,col*.03,uNightP),fc,bar);
+    vec3 day=col*.12+vec3(.004,.006,.007);c=mix(mix(day,col*.03,uNightP),fc,bar);
   }`).replace('#include <color_fragment>','#include <color_fragment>\npane(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,.5,gF);')
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+(vec3(pN(vWp.xy*.55+vSf.z),pN(vWp.zy*.6+vSf.z*2.),.5)-.5)*.022*(1.-gF));')
-  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEm;')});
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gEm;\n#ifdef USE_FOG\n{vec3 gV=normalize(vWp-cameraPosition),gNn=normalize(vWn),gR=reflect(gV,gNn);float gFr=1.-max(dot(-gV,gNn),0.);gFr*=gFr;totalEmissiveRadiance+=(1.-uNightP)*(1.-gF)*skyBase(normalize(vec3(gR.x,abs(gR.y)*.7+.10,gR.z)))*(.13+.60*gFr*gFr);}\n#endif')}); // by day the panes show the sky, never a black hole
 // optional: clear panes of the bus shelter
 export const clear=new THREE.MeshStandardMaterial({name:'clear',color:0x9fb4b4,roughness:.05,metalness:0,transparent:true,opacity:.22,depthWrite:false,side:THREE.DoubleSide});
 
