@@ -222,7 +222,7 @@ export class Gfx {
       vec3 vp(vec2 u,float d){vec4 p=iP*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
       void main(){ float a=texture2D(t,vUv).a; if(a>=.985){gl_FragColor=vec4(0.);return;}
         float d=texture2D(z,vUv).r; vec3 p=vp(vUv,d), w=(iV*vec4(p,1.)).xyz; vec3 N=vec3(0.,1.,0.); float dist=length(p);
-        if(w.y<.6){ vec2 q=w.xz; float f=1./(1.+dist*.012); vec2 g=vec2(vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(.3,0.)),vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(0.,.3)))*.6+vec2(vn(q*2.1-uTime*.9)-.5,vn(q*2.1+9.-uTime*.8)-.5)*.16; N=normalize(vec3(g.x*f,1.,g.y*f)); }
+        if(w.y<.6){ vec2 q=w.xz; float f=1./(1.+dist*.012); vec2 g=vec2(vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(.3,0.)),vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(0.,.3)))*.6+vec2(vn(q*2.1-uTime*.9)-.5,vn(q*2.1+9.-uTime*.8)-.5)*.16; ${o.ssr > 14 ? 'if(dist<70.){ float nr=1.-dist/70.; g+=vec2(vn(q*6.7+uTime*vec2(1.3,.4))-.5,vn(q*6.7+31.-uTime*vec2(.5,1.2))-.5)*.22*nr*nr; }' : ''} N=normalize(vec3(g.x*f,1.,g.y*f)); }
         else { vec2 q=w.xz*3.; N=normalize(vec3((vn(q)-.5)*.035,1.,(vn(q+17.)-.5)*.035)); }
         vec3 R=reflect(normalize(w-cam),N); R.y=max(R.y,.004); vec3 rv=mat3(V)*R; vec3 sky=skyBase(R); if(w.y>=.6) sky*=ng;
         float j=h21(gl_FragCoord.xy+fract(uTime)*17.), st=.35, tt=st*(.4+.8*j), hit=0., pt=0.; vec2 hu=vec2(0.); vec3 q0=p+(mat3(V)*N)*(.02+dist*.0015);
