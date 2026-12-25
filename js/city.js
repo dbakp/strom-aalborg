@@ -212,8 +212,9 @@ export function buildLand(J, T, land, scene, stride = 1) {
       else { asphalt(q,xz); driven(xz,sd.r,aa,nr); sCol*=1.-.45*bx(0.,.40,sd.r,.12);
         if(abs(mF)<.4||mZ>.52){ float ap=aa*.45+.004,pa=0.,worn=(.50+.50*smoothstep(.22,.62,nf(xz*.9)))*(.72+.28*smoothstep(.2,.5,gN(xz*.23+41.))); // paint: a broken centre line, and striped crossings at the lights. Worn where the wheels go
           if(mZ>.52){ float sr=fract(sd.r); pa=smoothstep(.5,.5+ap*.5+.02,mZ)*smoothstep(.5-ap,.5+ap,abs(sr-.5)*2.)*smoothstep(.10,.30,sd.r)*mix(1.,.5,smoothstep(.25,.6,ap)); }
-          else if(mZ>.34&&sd.r>1.1){ vec2 gm=abs(det)>1e-10?vec2(dy.y*g3.x-dx.y*g3.y,dx.x*g3.y-dy.x*g3.x)/det:vec2(1.,0.); float lm=along(xz,normalize(gm+1e-6)); pa=smoothstep(.055+ap,.055-ap,abs(mF))*smoothstep(.33+ap*.2,.33-ap*.2,abs(fract(lm/10.)-.5)*2.-.0)*min(1.,.11/(ap+.055)); }
-          pa*=worn*(.4+.6*nr)*smoothstep(.36,.46,mZ); sCol=mix(sCol,vec3(.50,.495,.48),pa*.88); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
+          else { vec2 gm=abs(det)>1e-10?vec2(dy.y*g3.x-dx.y*g3.y,dx.x*g3.y-dy.x*g3.x)/det:vec2(1.,0.); float gl=length(gm);
+          if(mZ>.34&&sd.r>1.1){ float lm=along(xz,normalize(gm+1e-6)); pa=smoothstep(.055+ap,.055-ap,abs(mF))*smoothstep(.33+ap*.2,.33-ap*.2,abs(fract(lm/10.)-.5)*2.-.0)*min(1.,.11/(ap+.055))*smoothstep(.36,.46,mZ); } }
+          pa*=worn*(.4+.6*nr); sCol=mix(sCol,vec3(.50,.495,.48),pa*.88); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
         float gb=bx(.03,.55,sd.r,.12)*nr; if(gb>.01){ float dn=smoothstep(.30,.72,gN(xz*.085+2.)); sCol=mix(sCol,vec3(.25,.23,.19)*(.6+.8*gN(xz*6.)),.40*gb*dn); // grit washed into the gutter
 #ifndef LOWQ
           vec2 lc=floor(xz/.085); float lf=step(1.-.34*dn*dn,ih(lc,13.))*gb*smoothstep(.07,.015,aa); sCol=mix(sCol,mix(vec3(.26,.16,.05),vec3(.44,.36,.10),ih(lc,14.))*(.55+.7*ih(lc,15.)),lf); // and last year's leaves
