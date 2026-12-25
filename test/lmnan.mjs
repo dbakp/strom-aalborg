@@ -1,0 +1,6 @@
+// which landmark carries broken numbers, and how many triangles each has. node test/lmnan.mjs
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright');
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); p.on('console', m => { if (/landmark/.test(m.text())) console.log(m.text().slice(0, 600)); });
+await p.goto(`http://localhost:${process.env.PORT || 8164}/index.html?still&lang=en&q=low`); await p.waitForFunction('window.__ready', null, { timeout: 280000 });
+console.log(await p.evaluate(async () => { const out = []; STROM.g.scene.traverse(o => { if (o.isMesh && o.name && o.geometry?.attributes?.position && !o.isInstancedMesh) { const a = o.geometry.attributes.position.array; let bad = -1; for (let i = 0; i < a.length; i++) if (a[i] !== a[i]) { bad = i; break; } if (/kennedy|station|railbridge|nordkraft|utzon|musikkens|bridge/.test(o.name) || bad >= 0) out.push(o.name + ' tris ' + (o.geometry.index ? o.geometry.index.count / 3 : a.length / 9) + (bad >= 0 ? ' NaN at vertex ' + (bad / 3 | 0) + ' of ' + a.length / 3 : '')); } }); return out.join('\n'); }));
+await b.close();
