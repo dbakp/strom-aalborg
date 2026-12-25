@@ -10,6 +10,8 @@ const R2D = 180 / Math.PI, cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = d
 export const TILT = { dead: .9, full: [36, 30, 24], pow: 1.25, powV: .3, fast: .12, v0: 14, v1: 50, far: 8, farRate: .12, farWait: 2.5, slew: 8, gone: .4, fade: .4, fmin: 2.4, beta: .09, dcut: 1.5, mendBand: 3.5, mendRate: .22, mendWait: 1.6, tau: .045 };
 // the game tells the hands how fast the car goes and whether the road is straight (sim.js and roamsim.js write, Tilt reads)
 export const FEEL = { v: 0, straight: -1 };
+// the brake pedal, for both sims: how hard (m/s2) at speed v when full strength is `full`. Softer at town speeds, and the last metre is eased so the car does not nod
+export const brakeForce = (v, full) => Math.min(full * (.55 + .45 * ss(0, 14, v)), 2.5 + Math.max(0, v) * 3);
 // degrees of tilt to steering -1..1. v: speed in m/s, sens 0..2. Number as T: old callers that pass their own table { dead, full, pow }
 export function curve(deg, T = TILT, v = 0, sens = 1) { const a = Math.abs(deg), q = cl((v - (T.v0 || 14)) / ((T.v1 || 55) - (T.v0 || 14)), 0, 1), f0 = typeof T.full === 'number' ? T.full : T.full[sens] ?? T.full[1], full = f0 * (1 + (T.fast || 0) * q); return a <= T.dead ? 0 : Math.sign(deg) * Math.pow(Math.min(1, (a - T.dead) / (full - T.dead)), T.pow + (T.powV || 0) * q); }
 // the direction of "down" in the phone's own axes (x right, y to the top edge, z out of the glass) from what deviceorientation says
