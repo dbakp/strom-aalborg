@@ -1,11 +1,11 @@
 // Town in node with the real streets: node test/town.mjs [seconds factor] [filter] [-v] [-s<seed shift>]
-import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { Net, Town, over } from '../js/town.js';
+import fs from 'fs'; import zlib from 'zlib'; import { fileURLToPath } from 'url'; import { Net, Town, over } from '../js/town.js'; import { Solid } from '../js/streets.js';
 const A = fileURLToPath(new URL('../assets/', import.meta.url)), S = JSON.parse(fs.readFileSync(A + 'streets.json'));
 export function png(f) { // 8 bit grey or palette-free png to bytes
   const b = fs.readFileSync(f); let p = 8, W = 0, H = 0, ct = 0; const I = []; while (p < b.length) { const n = b.readUInt32BE(p), t = b.toString('latin1', p + 4, p + 8), d = b.subarray(p + 8, p + 8 + n); if (t === 'IHDR') { W = d.readUInt32BE(0); H = d.readUInt32BE(4); ct = d[9]; } if (t === 'IDAT') I.push(d); p += n + 12; } const ch = { 0: 1, 2: 3, 6: 4 }[ct], r = zlib.inflateSync(Buffer.concat(I)), L = W * ch, o = new Uint8Array(L * H); for (let y = 0, q = 0; y < H; y++) { const f = r[q++]; for (let x = 0; x < L; x++) { const a = x >= ch ? o[y * L + x - ch] : 0, u = y ? o[(y - 1) * L + x] : 0, c = x >= ch && y ? o[(y - 1) * L + x - ch] : 0; let v = r[q++]; if (f === 1) v += a; else if (f === 2) v += u; else if (f === 3) v += a + u >> 1; else if (f === 4) { const e = a + u - c, pa = Math.abs(e - a), pb = Math.abs(e - u), pc = Math.abs(e - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? u : c; } o[y * L + x] = v; } } return { w: W, ch, data: o };
 }
 const P = png(A + 'solid.png'), B = P.ch === 1 ? P.data : P.data.filter((_, i) => i % P.ch === 0);
-export const solid = (x, z) => { const u = (x + 1649) / 2, v = (z + 1121) / 2, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i > 1534 || j > 1534) return -9; const a = u - i, b = v - j, k = j * 1536 + i; return ((B[k] * (1 - a) + B[k + 1] * a) * (1 - b) + (B[k + 1536] * (1 - a) + B[k + 1537] * a) * b - 128) / 10; };
+const SO = new Solid(B, P.w || 2400); export const solid = (x, z) => SO.at(x, z); // the game's own reader
 const g = JSON.parse(fs.readFileSync(new URL('../data/world.json', import.meta.url))).grid; export const ground = (x, z) => { const u = (x - g.x0) / g.s, v = (z - g.z0) / g.s, i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = g.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; };
 export const net = new Net(S, solid); export const streets = S; const { sin, cos, abs, hypot, PI } = Math, wrap = a => { a %= 2 * PI; return a > PI ? a - 2 * PI : a < -PI ? a + 2 * PI : a; };
 export const town = (seed = 1, o = {}) => new Town(S, { solid, net, seed, ground, ...o });

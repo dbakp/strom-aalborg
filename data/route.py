@@ -33,7 +33,7 @@ def path(a,b):
     while u!=a: o.append(u);nm.append(P[u][1]);u=P[u][0]
     return [a]+o[::-1],nm[::-1]
 def route(w,loop):
-    pts=[];names=[];ws=[near(*p[:2]) for p in w];st=[len(p)>2 for p in w]+[len(w[0])>2] # a third value: straight across to this point
+    pts=[];names=[];ws=[near(*p[:2]) for p in w];st=[len(p)>2 for p in w]+[len(w[0])>2] # a third value: straight across to this point. Used twice: ostby crosses the island of Nyhavnsgade at Stormgade (43 m), vestby the paved forecourt between Vestre Kanalgade and Strandvejen (30 m)
     if loop: ws.append(ws[0])
     for a,b,o in zip(ws,ws[1:],st[1:]): p,n=path(a,b) if not o else ([a,b],['-']);pts+=p if not pts else p[1:];names+=n
     # cut out-and-back spurs
@@ -81,7 +81,7 @@ def centre(s,loop):
     for i,p in enumerate(s):
         j=ST.query_ball_point(p,24);
         if not j: continue
-        v=seg[j];q=v[:,:2]-p;la=q@N[i];lo=q@t[i];al=v[:,2]*t[i,0]+v[:,3]*t[i,1];m=(np.abs(lo)<3)&(np.abs(al)>.9)&(np.abs(la)>4.5)&(al<0) if 0 else (np.abs(lo)<3)&(np.abs(al)>.9)&(np.abs(la)>4.5)
+        v=seg[j];q=v[:,:2]-p;la=q@N[i];lo=q@t[i];al=v[:,2]*t[i,0]+v[:,3]*t[i,1];m=(np.abs(lo)<3)&(np.abs(al)>.9)&(np.abs(la)>4.5)&(al<0) if 0 else (np.abs(lo)<3)&(np.abs(al)>.95)&(np.abs(la)>4.5)&(np.abs(la)<13.5)
         if m.any(): k=np.argmin(np.abs(la[m]));off[i]=la[m][k]
     md='wrap' if loop else 'nearest';from scipy.ndimage import median_filter
     off=median_filter(off,31,mode=md);o=gaussian_filter1d(off,14,mode=md);return s+N*o[:,None]/2,np.abs(o)
@@ -114,10 +114,17 @@ def room(q,want):
         g=np.c_[minimum_filter1d(f[:,0],13,mode='wrap'),minimum_filter1d(f[:,1],13,mode='wrap')];need=np.where(g.min(1)<want,(g[:,1]-g[:,0])/2,0);need=np.sign(need)*np.minimum(np.abs(need),want-np.minimum(g.min(1),want))
         q=q+R*gaussian_filter1d(need,5,mode='wrap')[:,None];q=np.c_[gaussian_filter1d(q[:,0],2,mode='wrap'),gaussian_filter1d(q[:,1],2,mode='wrap')]
     print('tightest',f.min(0),'at',f.argmin(0)*2,'narrow part %.2f'%(f.min(1)<want-1).mean());return q
-out={};im=cv2.imread('shots/map.jpg');S=.42;x0,y1=-2300,2010
+out={};im=np.full((2100,2200,3),255,np.uint8);S=.42;x0,y1=-2300,2010
+RAWL=[]
+for h in d['h']:
+    if h['t']=='w' and 'p' in h and h['g'].get('highway') in OK: q_=np.array(h['p'],float).reshape(-1,2)/10;RAWL.append(np.vstack([np.c_[np.linspace(a_[0],b_[0],max(2,int(np.hypot(*(b_-a_)))+1)),np.linspace(a_[1],b_[1],max(2,int(np.hypot(*(b_-a_)))+1))] for a_,b_ in zip(q_,q_[1:])]))
+RAWT=cKDTree(np.vstack(RAWL))
 for i,(id,t) in enumerate(DT.T.items()):
-    q,n=route(t['w'],t['loop']);s=smooth(q,t['loop'],3,R=8);s,gap=centre(s,t['loop']);s=smooth(s,t['loop'],t.get('sig',7),R=t.get('R',14))
-    if 'room' in t: s=smooth(room(s,t['room']),t['loop'],3,R=t.get('R',14))
+    # the real centre line, no smoothing but what a corner needs: the arc a car takes inside the kerbs (R metres). On streets in two halves the line runs along the middle island
+    q,n=route(t['w'],t['loop']);s=smooth(q,t['loop'],1.2,R=6);c_,gap=centre(s,t['loop']);s=c_ if t.get('dual',1) else s;s=smooth(s,t['loop'],1.6,R=t.get('R',10.5))
+    if 'room' in t: # between house fronts or beside a quay the race line may lie up to two metres off the middle of the street (the street itself stays where it is)
+        a_=room(s.copy(),t['room']);v_=a_[cKDTree(a_).query(s)[1]]-s;l_=np.hypot(*v_.T);s=s+v_*np.minimum(1,2.2/np.maximum(l_,1e-6))[:,None];s=smooth(s,t['loop'],2,R=t.get('R',10.5))
+    off_=RAWT.query(s)[0];print(id,'off the real line: mean %.2f p95 %.2f worst %.1f over 3 m %.0f%%'%(off_.mean(),np.percentile(off_,95),off_.max(),100*(off_>3).mean()))
     L=len(s)*2;c=np.roll(s,-1,0)+np.roll(s,1,0)-2*s;k=np.hypot(*c.T)/4
     seq=[];[seq.append(a) for a in n if not seq or seq[-1]!=a];print(id,'len',L,'gap max %.0f'%gap.max(),'min R %.0f'%(1/k[3:-3].max()),'|',' > '.join(seq)[:900]);out[id]=s
     px=np.array([[(x-x0)*S*8,(y1-y)*S*8] for x,y in s],np.int32);col=[(255,0,160),(0,0,255),(0,120,0),(200,60,0),(200,0,200),(200,120,0)][i];cv2.polylines(im,[px],t['loop'],(255,255,255),9,cv2.LINE_AA,3);cv2.polylines(im,[px],t['loop'],col,5,cv2.LINE_AA,3)

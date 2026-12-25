@@ -11,7 +11,7 @@ px=lambda p:np.round(np.c_[(p[:,0]-X0)/PX,(p[:,1]-Z0)/PX]*16).astype(np.int32)
 def poly(im,p,v=255): cv2.fillPoly(im,[px(p)],v,cv2.LINE_8,4)
 def line(im,p,w,v=255):
     for a,b in zip(p,p[1:]): cv2.line(im,tuple(np.round([(a[0]-X0)/PX,(a[1]-Z0)/PX]).astype(int).tolist()),tuple(np.round([(b[0]-X0)/PX,(b[1]-Z0)/PX]).astype(int).tolist()),v,max(1,int(math.ceil(w/PX))))
-sl=cv2.imread('assets/solid.png',0);yy,xx=np.mgrid[0:M,0:M].astype(np.float32);wx=X0+(xx+.5)*PX;wz=Z0+(yy+.5)*PX;free=(cv2.remap(sl,(wx+1649)/2,(wz+1121)/2,cv2.INTER_LINEAR).astype(np.float32)-128)/10
+sl=cv2.imread('assets/solid.png',0);yy,xx=np.mgrid[0:M,0:M].astype(np.float32);wx=X0+(xx+.5)*PX;wz=Z0+(yy+.5)*PX;free=(cv2.remap(sl,(wx+2399)/2,(wz+2047)/2,cv2.INTER_LINEAR).astype(np.float32)-128)/10
 N=S['n'];path=lambda e:np.array([N[e[0]],*[e[7][i:i+2] for i in range(0,len(e[7]),2)],N[e[1]]],float)
 st=np.zeros((M,M),np.uint8);foot=st.copy();race=st.copy()
 for e in S['e']: line(st if e[2]<4 else foot,path(e),e[3]+2.4 if e[2]<4 else e[3]+.8)
@@ -235,10 +235,11 @@ print('dashes',nd,'teeth',teeth,'stops',stops,'zebras',nz,'strips',len(paint))
 # dashes that would run across a zebra
 zz=[(x,z) for L in Z.g.values() for x,z in L];ZP=np.array(zz)
 paint=[p for i,p in enumerate(paint) if i>=nd or np.hypot(ZP[:,0]-p[0],ZP[:,1]-p[1]).min()>4.5]
+paint=[] # all street paint now comes from the map, in the street mesh (data/net.py)
 # the lamps came later: what stands on one goes
 from scipy.spatial import cKDTree
 LK=cKDTree(np.array([l[:2] for l in T['lamps']]));trees=[t for t in trees if LK.query(t[:2])[0]>1.6];cars=[c for c in cars if LK.query(c[:2])[0]>1.7]
-b64=lambda a,sc:base64.b64encode(np.round(np.array(a,float)*sc).astype('<i2').tobytes()).decode()
+b64=lambda a,sc:base64.b64encode(np.round(np.array(a,float).reshape(-1,len(sc))*sc).astype('<i2').tobytes()).decode()
 out=dict(bays=b64(bays,[10,10,1000,1,1]),walls=b64(walls,[10,10,10,10,1,100]),paint=b64(paint,[16,16,1000,100,1000,1]),trees=b64(trees,[10,10,10,1]),cars=b64(cars,[10,10,1000,1,1]))
 json.dump(out,open('assets/yards.json','w'),separators=(',',':'));print({k:len(v) for k,v in out.items()})
 np.save('/tmp/paint.npy',np.array(paint))

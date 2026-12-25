@@ -12,6 +12,10 @@ add('i',pl(np.diff(i.astype(np.int64),prepend=0).astype('<i4')),'d32')
 for c in W['cells']: c['b']=[round(x) for x in c['b']]
 for t in TR['tracks'].values():
     for k in('x','n','y','hw','l','r'): t[k]=[round(x,2) for x in t[k]]
+SM=np.load('data/streets_mesh.npz') # the streets: corners in 2 cm steps from the middle of their tile, what they are, which way the paving runs (data/streets_mesh.py)
+for k in('px','pz'): add('s'+k,pl(np.diff(SM[k].astype(np.int64),prepend=0).astype('<i2')),'d16')
+for k in('t','a','n'): add('s'+k,SM[k],'u8')
+add('si',pl(np.diff(SM['i'].astype(np.int64),prepend=0).astype('<i4')),'d32');W['streets']=[[float(v) for v in r] for r in SM['head']]
 WL=W.pop('walls');J=json.dumps({'walls':WL,'arrays':head,'nv':n,'ni':len(i),'world':W,'things':TH,'tracks':TR['tracks'],'bridge':TR['bridge'],'landmarks':LM},separators=(',',':')).encode();J+=b' '*(-len(J)%4)
 os.makedirs('assets',exist_ok=True);raw=struct.pack('<I',len(J))+J+b''.join(parts);z=gzip.compress(raw,9);open('assets/city.bin','wb').write(z) # the bytes as they are: a third smaller on the wire than base64 in JSON
 if os.path.exists('assets/city.json'): os.remove('assets/city.json')
