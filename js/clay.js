@@ -4,7 +4,7 @@ export const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x, mixf = (a, 
 const TAU = Math.PI * 2, bell = (x, c, s) => Math.exp(-(((x - c) / s) ** 2));
 // limbs (who moves a point) and slots (what it is made of)
 export const L = { body: 0, legL: 1, legR: 2, armL: 3, armR: 4, skirt: 5, head: 6, frame: 10, wheelF: 11, wheelR: 12, crank: 13, pedL: 14, pedR: 15, bar: 16, wheelC: 17, saddle: 18 };
-export const S = { skin: 0, hair: 1, coat: 2, legs: 3, shoe: 4, wool: 5, bag: 6, inner: 7, dark: 8, white: 9, screen: 10, brim: 11, hand: 12, skirt: 14, metal: 15, lampF: 16, lampR: 17, wicker: 18, paper: 19 };
+export const S = { skin: 0, hair: 1, coat: 2, legs: 3, shoe: 4, wool: 5, bag: 6, inner: 7, dark: 8, white: 9, screen: 10, brim: 11, hand: 12, skirt: 14, metal: 15, lampF: 16, lampR: 17, wicker: 18, paper: 19, spoke: 22, tyre: 23, amber: 24, leather: 25, ply: 26, leek: 27 };
 // things a person may or may not have: one bit each
 export const HAS = {}; ['short', 'bob', 'long', 'bun', 'beanie', 'pom', 'nisse', 'scarf', 'tail', 'skirt', 'pack', 'tote', 'hood', 'phone', 'cup', 'shop', 'cap', 'boots', 'helmet', 'basket', 'plain', 'cargo', 'tuck', 'pony'].forEach((k, i) => HAS[k] = 2 ** i);
 // the still figure is 1.76 m, looks to -z, right hand at +x
@@ -41,7 +41,7 @@ function fine(c, n) { if (!n || n === c.length) return c; const o = []; for (let
 const ring = ([y, x, z, rx, rz, pw = 2], seg, bump) => Array.from({ length: seg }, (_, k) => { const t = k / seg * TAU, s = Math.sin(t), c = -Math.cos(t), e = 2 / pw, p = [x + Math.sign(s) * Math.abs(s) ** e * rx, y, z + Math.sign(c) * Math.abs(c) ** e * rz]; return bump ? bump(p, t) : p; });
 // a second set of bits, kept with the face: beard, glasses, big curls, collar
 export const FACE = { beard: 1, glass: 2, lips: 4, smile: 8, glove: 16, kid: 32, old: 64, curl: 128, hem: 256, collar: 512, fringe: 1024, phones: 2048, lapel: 4096, DOOR: 32768 };
-const PART = k => !k ? 0 : HAS[k] ?? -FACE[k];
+const PART = k => !k ? 0 : typeof k === 'number' ? k : HAS[k] ?? -FACE[k];
 // a ring at one height: [y, x, z, half width, to the front, to the back, corners]. The first point is in front (-z)
 const sec = (r, n, ph = 0) => Array.from({ length: n }, (_, k) => { const t = (k + ph) / n * TAU, s = Math.sin(t), c = Math.cos(t), q = 2 / (r[6] ?? 2.2); return [r[1] + Math.sign(s) * Math.abs(s) ** q * r[3], r[0], r[2] + (c > 0 ? -(c ** q) * r[4] : (-c) ** q * (r[5] ?? r[4]))]; });
 // the ring at height y between the rings given (they go steadily up or down)

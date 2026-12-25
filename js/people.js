@@ -4,7 +4,7 @@ import { U, hook, lite, sunDir } from './gfx.js';
 import { egg } from './track.js';
 import { JUL } from './life.js';
 import { Clay, person, HAS, FACE, J, S, L, clamp, mixf, sm } from './clay.js';
-import { bike, friends } from './wheels.js';
+import { bike, friends, KIT } from './wheels.js';
 import { N, A, put4, act, stand, leg, reach, stride } from './gait.js';
 const TAU = Math.PI * 2, { sin, cos, abs, min, max, hypot, atan2, acos, floor, PI } = Math;
 // ---- one person is 48 numbers: 12 vec4 attributes ----
@@ -21,6 +21,9 @@ void ry(inout vec3 p,inout vec3 n,float x,float z,float a){vec2 q=ro(vec2(p.x-x,
 void rz(inout vec3 p,inout vec3 n,float x,float y,float a){vec2 q=ro(vec2(p.x-x,p.y-y),a);p.xy=q+vec2(x,y);n.xy=ro(n.xy,a);}
 bool has(float b){return mod(floor(iS.w/b),2.)>.5;}float gY;
 void pose(inout vec3 p,inout vec3 n){ rd();
+  #ifdef CAST
+  if(aM.x==22.){p=vec3(iP.x,iP.y-9.,iP.z);return;}
+  #endif
   if(aM.z>0.&&!has(aM.z)||aM.z<0.&&mod(floor(iX.y/-aM.z),2.)<.5||aM.x==12.&&has(${HAS.tuck}.)){p=vec3(iP.x,iP.y-9.,iP.z);return;}
   #ifndef CAST
   if(iX.w>50.){p=vec3(iP.x,iP.y-9.,iP.z);return;}
@@ -66,7 +69,7 @@ void pose(inout vec3 p,inout vec3 n){ rd();
 const PAINT_V = /* glsl */`varying vec4 vR;varying float vA,vY;flat varying vec4 vX;flat varying vec3 vC,vI;flat varying float vB;
 vec3 un(float c){vec3 v=vec3(floor(c/65536.),mod(floor(c/256.),256.),mod(c,256.))/255.;return v*v;}
 void paint(){ float s=aM.x; vec3 c=un(iC.x),c0=c; float hd=iX.y; bool dress=has(${HAS.skirt}.);
-  if(s==1.)c=un(iC.y); else if(s==2.)c=un(iC.z); else if(s==3.)c=dress?un(iD.w)*.6:un(iC.w); else if(s==4.||s==4.5)c=un(iD.x); else if(s==5.)c=un(iD.y); else if(s==6.)c=un(iD.z); else if(s==7.)c=un(iD.w); else if(s==8.)c=vec3(.028,.029,.032); else if(s==9.)c=vec3(.62,.61,.58); else if(s==10.)c=vec3(.02); else if(s==11.)c=has(${HAS.nisse}.)?vec3(.74,.73,.70):mix(un(iD.y),vec3(.7,.68,.63),.75); else if(s==12.)c=mod(floor(hd/16.),2.)>.5?mix(un(iD.y)*.06+.008,vec3(.030,.018,.011),step(.6,fract(iX.z*13.7))):c; else if(s==14.)c=un(iC.w); else if(s==15.)c=vec3(.42,.43,.45); else if(s==16.)c=vec3(.8); else if(s==17.)c=vec3(.35,.01,.012); else if(s==18.)c=vec3(.30,.17,.075); else if(s==19.)c=vec3(.50,.36,.21);
+  if(s==1.)c=un(iC.y); else if(s==2.)c=un(iC.z); else if(s==3.)c=dress?un(iD.w)*.6:un(iC.w); else if(s==4.||s==4.5)c=un(iD.x); else if(s==5.)c=un(iD.y); else if(s==6.)c=un(iD.z); else if(s==7.)c=un(iD.w); else if(s==8.)c=vec3(.028,.029,.032); else if(s==9.)c=vec3(.62,.61,.58); else if(s==10.)c=vec3(.02); else if(s==11.)c=has(${HAS.nisse}.)?vec3(.74,.73,.70):mix(un(iD.y),vec3(.7,.68,.63),.75); else if(s==12.)c=mod(floor(hd/16.),2.)>.5?mix(un(iD.y)*.06+.008,vec3(.030,.018,.011),step(.6,fract(iX.z*13.7))):c; else if(s==14.)c=un(iC.w); else if(s==15.)c=vec3(.42,.43,.45); else if(s==16.)c=vec3(.8); else if(s==17.)c=vec3(.35,.01,.012); else if(s==18.)c=vec3(.30,.17,.075); else if(s==19.)c=vec3(.50,.36,.21); else if(s==22.)c=vec3(.60,.61,.63); else if(s==23.)c=vec3(.017); else if(s==24.)c=vec3(.75,.28,.02); else if(s==25.)c=fract(iX.z*7.7)>.5?vec3(.15,.065,.028):vec3(.022); else if(s==26.)c=vec3(.40,.25,.115); else if(s==27.)c=vec3(.15,.28,.07);
   vC=c; vR=vec4(position,s+(aM.w>.5&&s<1.5?20.:0.)); vX=iX; vA=aM.y; vY=gY; if(s==1.)vI=c0;vB=has(${HAS.pack}.)?1.:has(${HAS.tote}.)?2.:0.; vI=un(iD.w); if(vR.w==20.)vI=un(iC.y); }
 `;
 const PAINT_F = /* glsl */`varying vec4 vR;varying float vA,vY;flat varying vec4 vX;flat varying vec3 vC,vI;flat varying float vB;uniform float uT2;uniform vec3 uSunW;float pAo=1.,pRo=.85,pH=0.,pSk=0.,pHr=0.,pSh=0.;vec3 pEm=vec3(0.);
@@ -138,7 +141,16 @@ vec3 dress(vec3 c){ float s=floor(vR.w+.5); vec3 r=vR.xyz; pAo=vA; float px=max(
     float a=atan(r.x,-r.z); float rib=sin(a*34.)*smoothstep(1.80,1.74,r.y); pH=.0011*rib*det; c*=.90+.10*rib*det; if(s==11.){ pH=.0018*pn(vec2(a*24.,r.y*160.))*det; c*=.86+.18*pn(vec2(a*24.,r.y*160.)); }
     #endif
     if(s==5.&&r.y<1.56&&vX.x>.5&&fract(vX.z*9.1)>.6)c=mix(c,mix(c,vI,.42),step(.6,fract(r.y/.040))); return c; }
+  if(s==22.){ vec2 cc=ax>.2?vec2(.25,-1.02):r.z>-.05?vec2(.345,.50):vec2(.345,-.60); float R1=ax>.2?.208:.299; vec2 q=r.yz-cc; float rho=length(q),th=atan(q.y,q.x)+(r.x>0.?.11:0.),t=clamp((rho-.016)/(R1-.016),0.,1.),sp=.69813,cov=0.;
+    for(int i=0;i<2;i++){ float sg=i==0?1.:-1.,dd=abs(fract((th-sg*.42*(1.-t))/sp+.5*float(i))-.5)*sp*rho; cov=max(cov,clamp((.0013+px*.5-dd)/px,0.,1.)); }
+    cov*=clamp(.0026/px,.36,1.); ivec2 fp=ivec2(gl_FragCoord.xy); int fi=fp.x^fp.y; float fl=float(((fi&1)<<3)|((fp.y&1)<<2)|(fi&2)|((fp.y&2)>>1)); if(cov*16.<fl+.5)discard; pRo=.3; return c; }
+  if(s==23.){ pRo=.82; vec2 cc=ax>.2?vec2(.25,-1.02):r.z>-.05?vec2(.345,.50):vec2(.345,-.60); vec2 q=r.yz-cc; float rho=length(q),R0=ax>.2?.25:.345; c=mix(c,vec3(.30,.29,.26),smoothstep(.006,.004,abs(rho-R0+.026))*step(fract(vX.z*3.3),.6)*det); c*=1.+.6*step(.5,fract(atan(q.y,q.x)*30.))*smoothstep(R0-.008,R0-.004,rho)*det; return c; }
+  if(s==24.){ pRo=.35; pEm=c*uNight*.5; return c; } if(s==25.){ pRo=.42; return c; } if(s==27.){ pRo=.6; return mix(vec3(.55,.56,.42),c,smoothstep(.0,1.,pn(r.xy*40.))); }
+  if(s==26.){ pRo=.55; float gr=pn(vec2(r.y*16.+r.x*3.,(r.x+r.z)*240.))*.6+pn(vec2(r.y*5.,(r.x-r.z)*60.))*.4; c*=.72+.5*gr; if(r.y>.812)c=vec3(.03); c=mix(c,c*.4,ln(r.y-.56,.002,px)); return c; }
   if(s==6.){ pRo=.7;
+    #ifdef RIDER
+    if(!(r.y>1.0&&r.z>.15&&ax<.16)){ pRo=.26; return c; }
+    #endif
     #ifdef NEAR
     pH=fo*.003*det; c=mix(c,c*.5,ln(r.y-1.285,.0025,px)+ln(r.y-1.13,.0015,px)*step(.27,r.z)); 
     #endif
@@ -215,7 +227,7 @@ export class Folk {
     const low = !!q.taps, G = build(); this.max = max; this.rn = q.nearR ? (q.taps < 5 ? 9 : 11) : 14; this.nn = q.nearR ? (q.taps < 5 ? 4 : 8) : 10; this.rm = q.cube === 0 ? 20 : q.taps ? 38 : 45; this.D = new Float32Array(max);
     this.g = [new Gang(G[0].geometry(), cloth(1, 0, low), this.nn, scene, 0), new Gang(G[1].geometry(), cloth(0, 0, low), max, scene, 1), new Gang(G[2].geometry(), cloth(0, 0, low), max, scene, 0)]; this.pets = friends(scene, low, 24); this.ct = new Patch(max + 40, scene);
     this.v = new Float32Array(max * F); this.V = Array.from({ length: max }, (_, i) => this.v.subarray(i * F, i * F + F)); this.J = Array.from({ length: max }, (_, i) => this.v.subarray(i * F + 8, i * F + 8 + N)); this.from = Array.from({ length: max }, () => new Float32Array(N)); this.w = Array.from({ length: max }, () => ({ seed: null, pose: '', since: 0, u: 0, x: 0, z: 0, V: 0, look: 0, blend: 1, age: 0, al: 0, d: 1e9 })); this.gh = new Ghosts();
-    this.m = [...this.g.map(g => g.m), this.pets.m, this.ct.m]; }
+    this.m = [...this.g.map(g => g.m), ...this.pets.ms, this.ct.m]; }
   // the finest figure is for the nearest few only: how far out does it reach just now?
   close(list, n, cams) { const D = this.D, R2 = this.rn ** 2; let c = 0; for (let i = 0; i < n; i++) { const o = list[i]; D[i] = o.on ? near2(o.x, o.z, cams) : 1e9; if (D[i] < R2) c++; } if (c <= this.nn) return R2; let lo = 0, hi = R2; for (let k = 0; k < 18; k++) { const m = (lo + hi) / 2; c = 0; for (let i = 0; i < n; i++) if (D[i] <= m) c++; if (c > this.nn) hi = m; else lo = m; } return lo; }
   draw(list, cams, dt) {
@@ -223,7 +235,7 @@ export class Folk {
     for (let i = 0; i < n; i++) { const o = list[i], w = this.w[i], v = this.V[i], p = this.J[i]; if (!o.on) { if (w.seed !== null) { this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.seed = null; } continue; } let fresh = false;
       if (w.seed !== o.seed) { if (w.seed !== null) this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.age = 0; who(o.seed, v, w); w.seed = o.seed; w.pose = o.pose; w.since = 9; w.blend = 1; w.u = w.ph; w.x = o.x; w.z = o.z; w.V = o.v; w.look = 0; fresh = true; }
       // how far they really went since the last picture drives the stride
-      const dx = o.x - w.x, dz = o.z - w.z, k = v[4], fwd = dx * sin(o.a) - dz * cos(o.a), st = hypot(dx, dz); w.x = o.x; w.z = o.z; const far = st > 2, sp = o.pose === 'sit' || o.pose === 'dodge' ? 0 : o.v; w.V += (sp / k - w.V) * (fresh ? 1 : min(1, dt * 7)); if (!far && w.V > .1) w.u = (w.u + max(0, fwd) / k / (stride(max(w.V, .15)) * w.pace)) % 1;
+      const dx = o.x - w.x, dz = o.z - w.z, k = v[4], fwd = dx * sin(o.a) - dz * cos(o.a), st = hypot(dx, dz); w.x = o.x; w.z = o.z; const far = st > 2, sp = o.pose === 'sit' || o.pose === 'dodge' ? 0 : o.v; w.V += (sp / k - w.V) * (fresh ? 1 : min(1, dt * 7)); w.C = stride(max(w.V, .15)) * w.pace; if (!far) w.roll = (w.roll || 0) + fwd; if (!far && w.V > .1) w.u = (w.u + max(0, fwd) / k / w.C) % 1;
       const d = this.D[i]; w.d = d; if (d > 28900) { w.al = 0; continue; } w.age += dt; const al = w.al = this.force || this.nofade ? 1 : min(1, w.age / IN, (28900 - d) / 5000), S = al >= 1 ? 16 : floor(al * 16);
       if (o.pose !== w.pose) { if (!(w.pose === 'walk' && o.pose === 'run' || w.pose === 'run' && o.pose === 'walk')) { this.from[i].set(p); w.blend = 0; } w.pose = o.pose; w.since = 0; } w.since += dt; const t = o.t ?? U.uTime.value, lift = act(p, o.pose, t, w.since, w.V, w.u, w);
       if (w.blend < 1) { w.blend = min(1, w.blend + dt / (o.pose === 'dodge' ? .10 : .32)); const e = sm(0, 1, w.blend), a = this.from[i]; for (let j = 0; j < N; j++) p[j] = a[j] + (p[j] - a[j]) * e; }
@@ -236,7 +248,7 @@ export class Folk {
         if (a >= 16) { g[0].put(v, 0, door(0, S)); g[1].put(v, 1); } else if (a > 0) { const h = Math.round(a * al); g[0].put(v, 0, door(0, h)); g[1].put(v, 0, door(a, a + Math.round((16 - a) * al))); }
         else { const b = d < rm ? 16 - Math.round(clamp((d / rm - .78) / .22) * 16) : 0; if (b >= 16) g[1].put(v, 0, door(0, S)); else if (b > 0) { g[1].put(v, 0, door(0, Math.round(b * al))); g[2].put(v, 0, door(b, b + Math.round((16 - b) * al))); } else g[2].put(v, 0, door(0, S)); } }
       if (d < 3600) { const s = o.pose === 'sit' ? .30 : .27, e = max(0, 1 - lift * 2.2); this.ct.put(o.x, o.y, o.z, o.a, s * k + .07, (s + (w.V > .3 ? .10 : 0)) * k + .07, .62 * e * al, 0); }
-      if (d < 4900 && (w.pram || w.dog) && o.pose !== 'sit' && o.pose !== 'dodge') this.pets.put(o, w, k, this.ct);
+      if (d < 4900 && (w.pram || w.dog) && o.pose !== 'sit' && o.pose !== 'dodge') this.pets.put(o, w, k, this.ct, al, d);
     } const G = this.gh; if (G.live) for (let i = 0; i < G.n; i++) { const S = G.step(dt, i); if (S > 0) g[G.d[i] < rm ? 1 : 2].put(G.V[i], 0, door(0, S)); }
     for (const q of g) q.end(); this.pets.end(); this.ct.end(); }
 }
@@ -249,17 +261,19 @@ export function spectators(scene, q, max = 260) {
 }
 // ---- cyclists ----
 export class Riders {
-  constructor(scene, q, max = 14) { const low = !!q.taps, no = ['tail', 'skirt', 'tote', 'shop', 'cup', 'phone', 'boots'], G = [0, 1].map(d => bike(d, person(d ? 2 : 1, new Clay(no)))); this.max = max; this.g = [new Gang(G[0].geometry(), cloth(1, 1, low), max, scene, 0, 1), new Gang(G[1].geometry(), cloth(0, 1, low), max, scene, 1, 1)]; this.rn = q.cube === 0 ? 26 : 40; this.ct = new Patch(max * 4, scene); this.v = Array.from({ length: max }, () => new Float32Array(F)); this.J = this.v.map(v => v.subarray(8, 8 + N)); this.w = this.v.map(() => ({ seed: null, age: 0, al: 0, d: 1e9 })); this.gh = new Ghosts(6); this.m = [...this.g.map(g => g.m), this.ct.m]; }
-  draw(list, cams, dt) { const [a, b] = this.g; a.begin(); b.begin(); this.ct.begin(); const n = min(list.length, this.max);
-    for (let i = 0; i < n; i++) { const o = list[i], w = this.w[i], v = this.v[i], p = this.J[i]; if (!o.on) { if (w.seed !== null) { this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.seed = null; } continue; } if (w.seed !== o.seed) { if (w.seed !== null) this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.age = 0; who(o.seed, v, w, 1); w.seed = o.seed; w.crank = w.ph * TAU; w.go = 1; w.st = 0; w.a = o.a; sd = o.seed * 31 + 7; let k = w.mask & ~(HAS.skirt | HAS.tote | HAS.tail); w.cargo = R() < .16; if (R() < .42) { k |= HAS.helmet; k &= ~(HAS.beanie | HAS.pom | HAS.nisse | HAS.cap | HAS.bun | HAS.pony); if (!(k & (HAS.short | HAS.bob | HAS.long))) k |= HAS.short; } k |= w.cargo ? HAS.cargo : HAS.plain | (R() < .5 ? HAS.basket : 0); v[7] = w.mask = k; v[4] = clamp(v[4], .90, 1.07); v[38] = one([hex(0x1c1f22), hex(0x2f4a3a), hex(0x7a1f22), hex(0xb9b4a6), hex(0x2f5f7a), hex(0xc09a3a), hex(0x4a4d52)]); const s = v[4], hy = (.22 + .80 * s) / s, lean = w.lean = .10 + R() * .10; w.up = hy - J.hy; // hands on the grips
-          w.arm = [-1, 1].map(e => { const X = e * .285 / s, Y = (1.06 / s) - w.up, Z = (-.205 - .27) / s, yy = Y - 1, c = cos(lean), q = sin(lean); return reach(e, [X, 1 + yy * c - Z * q, yy * q + Z * c], [.75, .16, .10, .55], .0005, v[6], v[5]); }); }
-      const d = near2(o.x, o.z, cams); w.d = d; if (d > 28900) { w.al = 0; continue; } w.age += dt; const al = w.al = this.nofade ? 1 : min(1, w.age / IN, (28900 - d) / 5000), S = al >= 1 ? 16 : floor(al * 16), R2 = this.rn ** 2; let da = o.a - w.a; da -= TAU * floor(da / TAU + .5); w.a = o.a; const steer = dt > 0 ? clamp(da / dt * 1.1 / max(o.v, 1.5), -.5, .5) : 0; w.st += (steer - w.st) * min(1, dt * 8);
+  constructor(scene, q, max = 14) { const low = !!q.taps, lo = q.taps < 5, no = ['tail', 'skirt', 'tote', 'shop', 'cup', 'phone', 'boots'], G = [0, 1].map(d => bike(d, person(d || lo ? 1 : 0, new Clay(no)))); this.max = max; this.nn = lo ? 3 : 4; this.D = new Float32Array(max); this.g = [new Gang(G[0].geometry(), cloth(1, 1, low), this.nn, scene, 0, 1), new Gang(G[1].geometry(), cloth(0, 1, low), max, scene, 1, 1)]; this.rn = q.cube === 0 ? 20 : 30; this.ct = new Patch(max * 4, scene); this.v = Array.from({ length: max }, () => new Float32Array(F)); this.J = this.v.map(v => v.subarray(8, 8 + N)); this.w = this.v.map(() => ({ seed: null, age: 0, al: 0, d: 1e9 })); this.gh = new Ghosts(6); this.m = [...this.g.map(g => g.m), this.ct.m]; }
+  draw(list, cams, dt) { const [a, b] = this.g; a.begin(); b.begin(); this.ct.begin(); const n = min(list.length, this.max), D = this.D; let R2 = this.rn ** 2, c = 0;
+    // the fine bicycle is for the nearest few: how far out does it reach just now?
+    for (let i = 0; i < n; i++) { D[i] = list[i].on ? near2(list[i].x, list[i].z, cams) : 1e9; if (D[i] < R2) c++; } if (c > this.nn) { let last = -1; for (let k = 0; k <= this.nn; k++) { let m = 1e9; for (let i = 0; i < n; i++) if (D[i] > last && D[i] < m) m = D[i]; last = m; } R2 = last; }
+    for (let i = 0; i < n; i++) { const o = list[i], w = this.w[i], v = this.v[i], p = this.J[i]; if (!o.on) { if (w.seed !== null) { this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.seed = null; } continue; } if (w.seed !== o.seed) { if (w.seed !== null) this.gh.add(v, this.nofade ? 0 : w.al, w.d); w.age = 0; who(o.seed, v, w, 1); w.seed = o.seed; w.crank = w.ph * TAU; w.go = 1; w.st = 0; w.a = o.a; sd = o.seed * 31 + 7; let k = w.mask & ~(HAS.skirt | HAS.tote | HAS.tail | HAS.shop | HAS.cup | HAS.phone | HAS.boots); w.cargo = R() < .16; w.race = !w.cargo && !w.old && R() < .15; if (R() < .42 || w.race) { k |= HAS.helmet; k &= ~(HAS.beanie | HAS.pom | HAS.nisse | HAS.cap | HAS.bun | HAS.pony); if (!(k & (HAS.short | HAS.bob | HAS.long))) k |= HAS.short; } k |= w.cargo ? HAS.cargo | (R() < .6 ? KIT.kid : KIT.goods) : HAS.plain | (w.race ? KIT.race : KIT.city | (R() < .5 ? HAS.basket : 0) | (R() < .16 ? KIT.seat : 0)); v[7] = w.mask = k; v[4] = clamp(v[4], .90, 1.07); v[38] = one([hex(0x1c1f22), hex(0x2f4a3a), hex(0x7a1f22), hex(0xb9b4a6), hex(0x2f5f7a), hex(0xc09a3a), hex(0x4a4d52)]); const s = v[4], hy = (.22 + .80 * s) / s, lean = w.lean = w.race ? .72 : .10 + R() * .10; w.up = hy - J.hy; // hands on the grips
+          w.arm = [-1, 1].map(e => { const X = e * (w.race ? .205 : .285) / s, Y = ((w.race ? 1.005 : 1.06) / s) - w.up, Z = ((w.race ? -.535 : -.205) - .27) / s, yy = Y - 1, c = cos(lean), q = sin(lean); return reach(e, [X, 1 + yy * c - Z * q, yy * q + Z * c], [.75, .16, .10, .55], .0005, v[6], v[5]); }); }
+      const d = this.D[i]; w.d = d; if (d > 28900) { w.al = 0; continue; } w.age += dt; const al = w.al = this.nofade ? 1 : min(1, w.age / IN, (28900 - d) / 5000), S = al >= 1 ? 16 : floor(al * 16); let da = o.a - w.a; da -= TAU * floor(da / TAU + .5); w.a = o.a; const steer = dt > 0 ? clamp(da / dt * 1.1 / max(o.v, 1.5), -.5, .5) : 0; w.st += (steer - w.st) * min(1, dt * 8);
       // they pedal, and now and then let it roll
       const t = U.uTime.value, roll = sin(t * .5 + w.ph * 40) > .72 || o.v < .4; w.go += ((roll ? 0 : 1) - w.go) * min(1, dt * 3); w.crank = (w.crank + o.v * dt / 1.0 * w.go * .92) % TAU; const s = v[4], up = w.up, hip = J.hy + up;
       for (let k = 0; k < 2; k++) { const e = k ? 1 : -1, c = w.crank, py = .285 - e * .17 * cos(c), pz = .05 + e * .17 * sin(c); leg(p, k * 4, hip, (.27 - pz) / s - .115, (py + .02) / s + .085 + .03, e * .020 / s, -.28 + .16 * sin(c + (k ? 0 : PI))); }
-      put4(p, 8, w.arm[0]); put4(p, 12, w.arm[1]); const sw = sin(w.crank); p[16] = up; p[17] = .008 * sw; p[18] = 0; p[19] = w.lean; p[20] = 0; p[21] = .02 * sw; p[22] = .22 * sin(t * .4 + w.ph * 30) + w.st; p[23] = w.lean * .5; if (o.v < .3) { leg(p, 0, hip, .02, .085 / s, -.16, 0); }
+      put4(p, 8, w.arm[0]); put4(p, 12, w.arm[1]); const sw = sin(w.crank); p[16] = up; p[17] = .008 * sw; p[18] = 0; p[19] = w.lean; p[20] = 0; p[21] = .02 * sw; p[22] = .22 * sin(t * .4 + w.ph * 30) + w.st; p[23] = w.lean * (w.race ? .62 : .5); if (o.blink) put4(p, o.blink > 0 ? 12 : 8, A.wide); if (o.v < .3) { leg(p, 0, hip, .02, .085 / s, -.16, 0); }
       v[0] = o.x; v[1] = o.y; v[2] = o.z; v[3] = o.a; v[40] = o.spin ?? 0; v[41] = w.crank; v[42] = (o.lean || 0) - (o.v < .3 ? .07 : 0); v[43] = w.st; if (S > 0) { const n = d < R2 ? 16 - Math.round(clamp((d / R2 - .75) / .25) * 16) : 0; if (n >= 16 && a.put(v, 0, door(0, S))) b.put(v, 1); else if (n > 0 && a.put(v, 0, door(0, Math.round(n * al)))) b.put(v, 0, door(n, n + Math.round((16 - n) * al))); else b.put(v, 0, door(0, S)); }
-      const S1 = sin(o.a), C1 = cos(o.a); if (d < 3600) this.ct.put(o.x + S1 * .05, o.y, o.z - C1 * .05, o.a, w.cargo ? .5 : .26, w.cargo ? 1.35 : 1.0, .60 * al, 0); if (U.uNight.value > .1) { const f = w.cargo ? 1.42 : .555, y = w.cargo ? .62 : .80; this.ct.put(o.x + S1 * f, o.y + y, o.z - C1 * f, 0, 0, 0, 1, 1); this.ct.put(o.x - S1 * .80, o.y + .62, o.z + C1 * .80, 0, 0, 0, .9, 2); }
+      const S1 = sin(o.a), C1 = cos(o.a); if (d < 3600) this.ct.put(o.x + S1 * .05, o.y, o.z - C1 * .05, o.a, w.cargo ? .5 : .26, w.cargo ? 1.35 : 1.0, .60 * al, 0); if (U.uNight.value > .1 && !w.race) { const f = w.cargo ? 1.48 : .555, y = w.cargo ? .62 : .80; this.ct.put(o.x + S1 * f, o.y + y, o.z - C1 * f, 0, 0, 0, 1, 1); this.ct.put(o.x - S1 * .80, o.y + .72, o.z + C1 * .80, 0, 0, 0, .9, 2); }
     } const G = this.gh; if (G.live) for (let i = 0; i < G.n; i++) { const S = G.step(dt, i); if (S > 0) b.put(G.V[i], 0, door(0, S)); }
     a.end(); b.end(); this.ct.end(); }
 }
