@@ -2,7 +2,7 @@
 import * as THREE from '../lib/three.module.min.js';
 const v3 = () => ({ value: new THREE.Vector3() }), T = v => ({ value: v ?? null });
 export const sunDir = new THREE.Vector3(0, 1, 0);
-export const CONES = 6, LAMPS = { n: CONES }; // LAMPS.n: how many cars throw real light on this tier
+export const CONES = 6, LAMPS = { n: CONES, phone: 0 }; // LAMPS.n: how many cars throw real light on this tier
 export const JOBS = []; // pictures still being painted at start; compile() waits for them
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
@@ -331,7 +331,7 @@ export class Gfx {
     // phones: no picture goes to the chip wider than maxTex (three makes it smaller on the way)
     if (o.maxTex) { const c = r.capabilities; this.maxT = c.maxTextureSize; c.maxTextureSize = Math.min(c.maxTextureSize, o.maxTex); }
     if (o.wall) C.fog_pars_fragment = `#define FOGWALL vec2(${o.wall[0].toFixed(1)},${o.wall[1].toFixed(1)})\n` + C.fog_pars_fragment;
-    LAMPS.n = Math.min(CONES, o.cones ?? CONES); if (o.cube === 0) C.fog_pars_fragment = C.fog_pars_fragment.replace('#ifdef USE_FOG\n', '#define LOWQ\n#ifdef USE_FOG\n'); if (o.cones < CONES && !C.fog_pars_fragment.includes('#define NC ')) C.fog_pars_fragment = '#define NC ' + o.cones + '\n' + C.fog_pars_fragment;
+    LAMPS.n = Math.min(CONES, o.cones ?? CONES); LAMPS.phone = o.phone || 0; if (o.cube === 0) C.fog_pars_fragment = C.fog_pars_fragment.replace('#ifdef USE_FOG\n', '#define LOWQ\n#ifdef USE_FOG\n'); if (o.cones < CONES && !C.fog_pars_fragment.includes('#define NC ')) C.fog_pars_fragment = '#define NC ' + o.cones + '\n' + C.fog_pars_fragment;
     r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.info.autoReset = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.setPixelRatio(1); r.setClearColor(0, 1); if (pmode) PROF = new Prof(r, pmode, o); else if (o.phone) this.mem = chipCount(r.getContext());
     // how long the chip takes to translate each program, for the readout; and all of them side by side instead of in a queue
     { const x = r.getContext(), o = x.getProgramInfoLog.bind(x), T = this.slow = []; x.getProgramInfoLog = p => { const t = performance.now(), v = o(p), d = performance.now() - t; if (d > 150) { let n = '?', q = ''; try { for (const s of x.getAttachedShaders(p)) { const m = /#define SHADER_NAME (\S+)/.exec(x.getShaderSource(s)); if (m) n = m[1]; q += x.getShaderSource(s).slice(-90).replace(/\s+/g, ' '); } if (n === '?' || n === 'ShaderMaterial') n = q.slice(0, 34); } catch { } T.push(n + ' ' + (d | 0)); } return v; }; }
