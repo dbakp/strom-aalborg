@@ -17,7 +17,7 @@ raw.json is already projected: tenths of a metre, x east, y north, origin 57.050
 6. Things placed to suit the wide ribbons: Cimbrertyren stands 20 m from its real place (OSM x -340.7, z 36.2; game x -327, z 50.5).
 
 ## Levels and height
-Heights come from a real height grid (160 x 130 points, about 36 m), smoothed: the hills are true (tower 32 m, Hasseris 44 m, Nytorv 9 m). The land is one sheet, so only Limfjordsbroen is a real bridge. Meeting at grade in the game but not in life: Østre Allé over the railway and the Østerå (x -340 to -20, z 1133 to 1210), Dag Hammarskjølds Gade (0, 1071), the bus and service bridges at Kennedy Arkaden (-225, 980 to 1150), Vesterbro over Kong Christians Allé's underpass (-506, 393), Kærlundsvej under Østre Allé (-546, 1066), motorway bridges at Øster Uttrup Vej. In the graph they are not joined (OSM has no shared node), so traffic does not turn there.
+Heights come from a real height grid (160 x 130 points, about 36 m), smoothed: the hills are true (tower 32 m, Hasseris 44 m, Nytorv 9 m). The land is one sheet, so only Limfjordsbroen is a real bridge. Meeting at grade in the game but not in life: Østre Allé over the railway and the Østerå (x -340 to -20, z 1133 to 1210), Dag Hammarskjølds Gade (0, 1071), the bus and service bridges at Kennedy Arkaden (-225, 980 to 1150), Vesterbro over the old railway cutting, now a cycle path (-506, 393), Kærlundsvej under Østre Allé (-546, 1066), motorway bridges at Øster Uttrup Vej. In the graph they are not joined (OSM has no shared node), so traffic does not turn there.
 
 ## Names
 3,535 named stretches: every one carries the OSM name of its place.

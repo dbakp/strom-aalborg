@@ -71,16 +71,9 @@ for n in D['n']:
     if g.get('landuse')=='cemetery' or u in('park','garden','pitch','golf_course') or l in('grass','forest','cemetery','recreation_ground','meadow','flowerbed','greenery','religious','brownfield','village_green') or a in('wood','scrub','grassland','shrubbery','heath'): area_(green,n)
 for n in D['n']:
     if n['g'].get('amenity')=='parking' or n['g'].get('man_made') in('pier','quay','courtyard'): area_(pave,n);area_(green,n,0)
-WD={'motorway':10,'motorway_link':6,'primary':8,'secondary':8,'tertiary':7.5,'primary_link':5.5,'secondary_link':5.5,'tertiary_link':5.5,'residential':6,'unclassified':6,'living_street':5.5,'busway':6.5,'service':3.6,'pedestrian':6,'cycleway':2.6,'footway':2.0,'path':1.6,'steps':2,'track':2.6}
-def wid(g):
-    k=g['highway'];w=WD.get(k,3)
-    try: w=float(g['width'])
-    except: 
-        try:
-            n=int(g['lanes']);
-            if k in('primary','secondary','tertiary','residential','unclassified','motorway'): w=max(w if g.get('oneway')!='yes' else 4,n*3.35+.8)
-        except: pass
-    return min(w,16)
+import pickle;from widths import width as wid
+NET=pickle.load(open('data/net.bin','rb'))
+WD=dict.fromkeys(('motorway','motorway_link','primary','secondary','tertiary','primary_link','secondary_link','tertiary_link','residential','unclassified','living_street','busway','service','pedestrian','cycleway','footway','path','steps','track'))
 lines=[]
 for e in D['h']:
     k=e['g'].get('highway')
@@ -88,10 +81,21 @@ for e in D['h']:
         q=pts(e['p'])
         if e['g'].get('area')=='yes' and len(q)>3: fill(pave,q,255);fill(green,q,0);continue
         lines.append((k,q,wid(e['g']),e['g']))
-for k,q,w,g in lines:
-    im=road if k in('motorway','motorway_link','primary','secondary','tertiary','primary_link','secondary_link','tertiary_link','residential','unclassified','living_street','busway','service') and not (k=='living_street' and 0) else pave
-    cv2.polylines(im,[px(q)],False,255,max(1,int(round(w/PX))),cv2.LINE_8,4)
-    if im is road and k!='service': cv2.polylines(pave,[px(q)],False,255,int(round((w+5.6)/PX)),cv2.LINE_8,4)
+for n_,im in(('asphalt',road),('sett',road),('service',road),('slab',pave),('square',pave),('cycle',pave)): # the ground picture shows the same shapes as the street mesh
+    for t_ in NET[n_]:
+        for p_ in (t_.geoms if hasattr(t_,'geoms') else [t_]):
+            if p_.geom_type!='Polygon': continue
+            fill(im,np.array(p_.exterior.coords),255)
+for n_ in('asphalt','sett','service'): # islands
+    for t_ in NET[n_]:
+        for p_ in (t_.geoms if hasattr(t_,'geoms') else [t_]):
+            if p_.geom_type=='Polygon':
+                for i in p_.interiors: fill(road,np.array(i.coords),0)
+for n_ in('asphalt','sett','service'): # what lies inside an island
+    for t_ in NET[n_]:
+        for p_ in (t_.geoms if hasattr(t_,'geoms') else [t_]):
+            if p_.geom_type=='Polygon' and len(p_.exterior.coords)<60 and p_.area<3000: fill(road,np.array(p_.exterior.coords),255)
+green[pave>0]=0
 yard[green>0]=0
 # ---------- buildings ----------
 bl=[]
@@ -130,7 +134,10 @@ allp=np.vstack([r[::4] for r in RT.values()]);trT=cKDTree(allp);allO=np.vstack([
 keep=[]
 for b in B:
     b['d']=trT.query(b['c'])[0];d=b['d0']=trO.query(b['c'])[0];b['new']=d>950 or (d>420 and b['a']<60) or (d>600 and b['a']<150);d=b['d']
-    if b['new'] and (d>540 or (d>170 and b['a']<60) or (d>290 and b['a']<150)): continue
+    if b['new'] and (d>540 or (d>170 and b['a']<60) or (d>290 and b['a']<150)): # far from every race: the drive still passes it. Sheds are left out, outlines are plainer
+        if b['a']<100 or not(-2325<b['c'][0]<2385 and -1965<b['c'][1]<2000): continue
+        q_=b['p'].simplify(1.4);b['p']=q_ if q_.is_valid and q_.geom_type=='Polygon' and q_.area>40 else b['p'];b['far']=1;o_=b['p'].minimum_rotated_rectangle
+        if b['a']<450 and b['a']/max(o_.area,1)>.66: k_=math.sqrt(b['a']/o_.area);b['p']=affinity.scale(o_,k_,k_) # a plain villa: its rectangle, same size, same place, same way round
     g=b['g'];k=g.get('building',g.get('building:part'));dc=np.hypot(*(b['c']-ctr))
     if 'lv' not in b:
         if k in low and b['a']<900: lv=low[k]
@@ -151,7 +158,7 @@ for b in B:
         HT=num(g['height']);b['eave']=max(2.2,HT-(3.5 if rs not in('flat',None) and b['a']<700 else 0));b['fl']=max(1,int(round(b['eave']/fh)))
     b['min']=num(g.get('min_height',0)) or (num(g.get('building:min_level',0))*fh if 'building:min_level' in g else 0)
     b['rs']=rs;b['k']=k;b['dc']=dc;keep.append(b)
-B=[b for b in keep if not b['new']]+[b for b in keep if b['new']];log('in range',len(B))
+B=[b for b in keep if not b['new']]+[b for b in keep if b['new']];log('in range',len(B),'far ones',sum('far' in b for b in B));json.dump({'drawn':len(B),'far':sum('far' in b for b in B)},open('data/kept.json','w'))
 P=[b['p'] for b in B];tr=STRtree(P)
 hr=np.zeros((M//2,M//2),np.float32) # height raster at 1.5 m
 for b in B: 
@@ -163,7 +170,7 @@ def sdf(m,cl=12.): return np.clip(cv2.distanceTransform(m,cv2.DIST_L2,5)-cv2.dis
 rs_=[(LineString(q),w,k) for k,q,w,g in lines if k in('primary','secondary','tertiary','residential','unclassified','living_street','primary_link','secondary_link','tertiary_link')];rt=STRtree([r[0] for r in rs_])
 TR={};bdist=cv2.distanceTransform(255-fpm,cv2.DIST_L2,5)*PX;bw_=np.minimum(bdist,cv2.distanceTransform(255-wat,cv2.DIST_L2,5)*PX+5.*(wat==0)) # the race road may stand on a deck 5 m out over the quay
 bw_=np.where((wat>0)&(cv2.distanceTransform(wat,cv2.DIST_L2,5)*PX<5),bdist,bw_)
-MINW={'harbour':6.6,'bridge':7.0,'oldtown':5.2,'hills':5.0,'vestby':7.6,'ostby':7.4}
+MINW={'harbour':6.2,'bridge':6.6,'oldtown':5.2,'hills':5.0,'vestby':6.2,'ostby':6.2} # the race may use cycle track and pavement where the carriageway is narrower
 br=None
 for id,q in RT.items():
     loop=id!='bridge';n=len(q);t=np.roll(q,-1,0)-np.roll(q,1,0)
@@ -209,11 +216,7 @@ for id,q in RT.items():
 Tx=np.vstack([np.c_[t['x'],t['n'],t['y'],np.arange(len(t['x'])),np.full(len(t['x']),i)] for i,t in enumerate(TR.values())]);isbr=(Tx[:,4]==1)&(Tx[:,3]>br[0]-50)&(Tx[:,3]<br[1]+45);Tk=Tx[~isbr];kt=cKDTree(Tk[:,:2])
 gX,gN=np.meshgrid(gx,gn);dd,ii=kt.query(np.c_[gX.ravel(),gN.ravel()],k=4);ww=1/(dd+2)**2;tz=(Tk[ii,2]*ww).sum(1)/ww.sum(1);f=np.clip(1-(dd[:,0]-22)/45,0,1);f=f*f*(3-2*f);HG=(HG.ravel()*(1-f)+(tz)*f).reshape(HG.shape)
 for id,t in TR.items():
-    z=np.array(t['y']);z2=H(t['x'],t['n']);log(id,'track above land',(z-z2).min().round(2),(z-z2).max().round(2))
-# asphalt under every track, wide enough
-for id,t in TR.items():
-    q=np.c_[t['x'],t['n']];hw=np.array(t['hw'])
-    for i in range(0,len(q)-1): cv2.line(road,*[tuple(int(v) for v in px(q[j:j+1])[0]) for j in(i,i+1)],255,int(2*hw[i]/PX),cv2.LINE_8,4);
+    z=np.array(t['y']);z2=H(t['x'],t['n']);t['y']=(z2 if id!='bridge' else np.where((np.arange(len(z))>br[0]-56)&(np.arange(len(z))<br[1]+51),z,z2)).round(3).tolist();log(id,'track above land',(z-z2).min().round(2),(z-z2).max().round(2))
 road[wat>0]=0;green[(road>0)|(fpm>0)]=0
 # what the street is made of, and where the zebra crossings are
 nm=[];nl=[]
@@ -229,6 +232,10 @@ for id,t in TR.items():
     for v in z:
         if not zs or v-zs[-1]>16: zs.append(v)
     t['zs']=zs;log(id,'stone part %.2f'%sf.mean(),'crossings',len(zs),sorted(names.items(),key=lambda k:-k[1])[:9])
+import data_tracks as DT_
+for id in TR:
+    a_=DT_.T[id].get('start_at')
+    if a_: TR[id]['start']=int(np.hypot(np.array(TR[id]['x'])-a_[0],np.array(TR[id]['n'])-a_[1]).argmin())
 json.dump({'tracks':TR,'bridge':BR},open('data/tracks.json','w'),separators=(',',':'))
 # ---------- walls and roofs ----------
 STY={'red':0,'yellow':1,'plaster':2,'concrete':3,'glass':4,'dark':5,'wood':6,'metal':7,'white':8}
@@ -446,7 +453,7 @@ for bi,b in enumerate(B):
             A2,B2=ends;zs_=zb_-.11
             tri(m,((a_[0],zs_,-a_[1]),(b_[0],zs_,-b_[1]),(B2[0],zs_,-B2[1]),(A2[0],zs_,-A2[1])),((0,0),)*4,np.array([0,-1.,0]),(11,seed,1,0),trim_,(0,1,2,0,2,3))
             if near_<130 and L>3: tri(m,((A2[0],zs_,-A2[1]),(B2[0],zs_,-B2[1]),(B2[0],zb_+.03,-B2[1]),(A2[0],zb_+.03,-A2[1])),((0,0),)*4,np.array([o[0],0,-o[1]]),(11,seed,1,0),zn_,(0,1,2,0,2,3))
-    if kind=='flat' and b['a']>60: # parapet
+    if kind=='flat' and b['a']>60 and 'far' not in b: # parapet
         inn=p.buffer(-.35,join_style=2)
         if inn.geom_type=='Polygon' and len(inn.exterior.coords)>3:
             for (a_,b_,L,d,o,hit,cov) in wall:
@@ -477,7 +484,7 @@ for bi,b in enumerate(B):
                     e_=.14;C0=A-d*e_+o*e_;C1=Bb+d*e_+o*e_;C2=B2+d*e_;C3=A2-d*e_;tri(m,(v3(C0,zt+.02),v3(C1,zt+.02),v3(C2,zt+.10),v3(C3,zt+.10)),((0,0),)*4,np.array([0,1.,0]),(11,seed,1,0),zinc,(0,1,2,0,2,3));tri(m,(v3(C0,zt-.10),v3(C1,zt-.10),v3(C1,zt+.02),v3(C0,zt+.02)),((0,0),)*4,nr,(11,seed,1,0),(200,198,190),(0,1,2,0,2,3))
     if not flat and old_topf and b['a']>70 and near_<420 and tiley and rnd.random()<.8: rnd.uniform(-.3,.3) # the dice as they always fell
     # chimneys: on the ridge, where a flue comes up, standing in the roof
-    if RF is not None and kind in('gabled','half','hipped','mansard') and b['a']>60 and tiley and (near_<520 or rq.random()<.2) and rq.random()<.8:
+    if RF is not None and kind in('gabled','half','hipped','mansard') and b['a']>60 and tiley and (near_<520 or rq.random()<.2) and rq.random()<.8 and 'far' not in b:
         tops=RF.top();ztop=zb_+float(f_(RF.lv[-1]))
         if tops:
             tp=max(tops,key=lambda g_:g_.area);rb=np.array(tp.minimum_rotated_rectangle.exterior.coords)[:4];ea,eb=rb[1]-rb[0],rb[2]-rb[1];la,lb=np.hypot(*ea),np.hypot(*eb);ta=(ea/la if la>=lb else eb/lb) if max(la,lb)>1e-6 else axl;hl=max(la,lb)/2;ce=rb.mean(0);tn_=np.array([-ta[1],ta[0]])
@@ -616,7 +623,7 @@ for k,q,w,g in lines:
         for s_ in np.arange(3,L.length-4,9):
             a_=np.array(L.interpolate(s_).coords[0]);b_=np.array(L.interpolate(s_+3).coords[0]);d_,i_=tk.query((a_+b_)/2)
             if d_>ta[i_,2]+4 and d_<260: dash.append([round(float(v),1) for v in(a_[0],-a_[1],b_[0],-b_[1])])
-log('dashes',len(dash))
+dash=[];log('street paint is in the street mesh now')
 def face(p): # turn towards the nearest street
     P0=Point(p);js=rt.query(P0.buffer(26));
     if not len(js): return 0.,0.
@@ -708,7 +715,7 @@ for g in (W.geoms if hasattr(W,'geoms') else [W]):
     for r in [g.exterior,*g.interiors]:
         c=np.array(r.simplify(.4).coords);s=[]
         for a,b_ in zip(c,c[1:]):
-            if min(abs(a[0]),abs(b_[0]))<2300 and -1900<a[1]<2050 and np.hypot(*(b_-a))<700: s.append([round(float(a[0]),1),round(float(-a[1]),1),round(float(b_[0]),1),round(float(-b_[1]),1)])
+            if min(abs(a[0]),abs(b_[0]))<2300 and -1975<a[1]<2050 and np.hypot(*(b_-a))<700: s.append([round(float(a[0]),1),round(float(-a[1]),1),round(float(b_[0]),1),round(float(-b_[1]),1)])
         qq+=s
 from matplotlib.path import Path
 wm=np.zeros(GW*GH,bool);gp=np.c_[gX.ravel(),gN.ravel()]

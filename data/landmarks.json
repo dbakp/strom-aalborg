@@ -136,7 +136,7 @@
 ]
 ],
 "levels": 2.4,
-"ground": 28.85,
+"ground": 28.86,
 "tags": {
 "architect": "Alvar Aalto",
 "architect:wikidata": "Q82840",
@@ -398,7 +398,7 @@
 ]
 ],
 "levels": 3,
-"ground": 12.45,
+"ground": 12.44,
 "tags": {
 "amenity": "place_of_worship",
 "building": "church",
@@ -574,7 +574,7 @@
 ]
 ],
 "levels": 2.0,
-"ground": 9.93,
+"ground": 9.92,
 "tags": {
 "alt_name": "\u00c5lborg R\u00e5dhus",
 "building": "townhall",
@@ -2378,7 +2378,7 @@
 ]
 ],
 "levels": 6.0,
-"ground": 6.68,
+"ground": 6.67,
 "tags": {
 "building:levels": "6",
 "building:part": "yes"

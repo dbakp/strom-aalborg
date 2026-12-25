@@ -5,8 +5,7 @@ export class Streets {
     this.G = 24; this.g = new Map(); for (const e of this.e) if (e.k < 5) for (let j = 1; j < e.c; j++) { const x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], x1 = e.p[j * 2], z1 = e.p[j * 2 + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12)); let last = -1; for (let t = 0; t <= n; t++) { const k = this.key(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n); if (k === last) continue; last = k; let a = this.g.get(k); if (!a) this.g.set(k, a = []); a.push(e.i, j); } }
     this.r = { e: null, j: 0, t: 0, d: 0, s: 0, dir: 1, x: 0, z: 0, hx: 0, hz: 0 };
   }
-  // streets that run through a house on the map (passages, new buildings) are closed
-  close(W) { const o = {}; let n = 0; const bad = new Set(); for (const e of this.e) { if (e.k > 4) continue; for (let s = 0; s <= e.L; s += 2) { this.at(e, s, o); if (W.at(o.x, o.z) < (e.k === 4 ? .75 : 1.25)) { bad.add(e.i); n++; break; } } } for (let i = 0; i < this.out.length; i++) this.out[i] = this.out[i].filter(([e]) => !bad.has(e.i)); for (const [k, a] of this.g) { const b = []; for (let i = 0; i < a.length; i += 2) if (!bad.has(a[i])) b.push(a[i], a[i + 1]); this.g.set(k, b); } this.bad = bad; return n; }
+  close() { this.bad = new Set(); return 0; } // nothing is closed any more: data/solid.py keeps every street of the map open
   name(x, z, max = 30) { const o = this.rn ??= {}, r = this.near(x, z, 0, 0, max + 14, o); return r && r.e.nm || ''; }
   key(x, z) { return (Math.floor(x / this.G) + 2048) * 4096 + Math.floor(z / this.G) + 2048; }
   // nearest drivable street, preferring one that runs the way you are heading (hx,hz)
@@ -22,7 +21,7 @@ export class Streets {
 }
 // how far to the nearest house or water, from the picture made by data/solid.py
 export class Solid {
-  constructor(u8, n = 1536) { this.u = u8; this.n = n; }
-  at(x, z) { const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 1649) / 2)), v = Math.max(0, Math.min(n - 1.01, (z + 1121) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10; }
+  constructor(u8, n = 2400) { this.u = u8; this.n = n; this.m = u8.length / n | 0; }
+  at(x, z) { const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 2399) / 2)), v = Math.max(0, Math.min(this.m - 1.01, (z + 2047) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10; }
   grad(x, z, o) { const e = 1.2; let gx = this.at(x + e, z) - this.at(x - e, z), gz = this.at(x, z + e) - this.at(x, z - e); const l = Math.hypot(gx, gz) || 1; o[0] = gx / l; o[1] = gz / l; return o; }
 }
