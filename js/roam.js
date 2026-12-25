@@ -149,7 +149,7 @@ export class Roam {
       this.unjam(u, dt);
     } else { const pad = I.pad; u.gas = k.KeyW || k.ArrowUp ? 1 : pad ? I.gas : 0; u.brake = k.KeyS || k.ArrowDown || (pad && I.brake) ? 1 : 0; u.slide = !!k.Space || (pad && I.drift); u.boost = !!(k.ShiftLeft || k.ShiftRight || (pad && I.boost)); if (u.boost) u.gas = 1; { const r = this.ur, w = pad || this.watch?.on ? c.p.top : [40, 32, 25, 18, 15][r?.e ? r.e.k : 2] ?? 20; this.tp = ease(this.tp ?? w, w, 1.2, dt); } u.top = this.tp; u.auto = false; u.soft = true; if (u.gas || u.brake) this.self = false; if (this.self) { u.gas = 1; u.auto = true; u.top = 14; this.unjam(u, dt); } }
     u.hot = !!this.watch?.on;
-    if (u.auto && u.gas && !u.boost && !(this.back > 0) && Math.abs(u.steer) < .1) { const g = this.gap(this.self); if (g < 2.2 + c.v * c.v / 15) { u.gas = 0; if (c.v > .2) u.brake = cl((2.6 + c.v * c.v / 13 - g) / 4, .15, 1); this.jam = 0; } if (this.self) { const w = this.wt = c.v < .4 ? (this.wt || 0) + dt : 0; if (w > 16) { this.wt = 0; this.x.veil(() => { const a = c.a + (Math.random() < .5 ? 1.57 : -1.57); this.go(c.x + Math.sin(a) * 110, c.z - Math.cos(a) * 110); }); } } }
+    if (u.auto && u.gas && !(this.back > 0) && Math.abs(u.steer) < .1) { const g = this.gap(this.self); if (g < 2.2 + c.v * c.v / 15) { u.gas = 0; u.boost = false; if (c.v > .2) u.brake = cl((2.6 + c.v * c.v / 13 - g) / 4, .15, 1); this.jam = 0; } if (this.self) { const w = this.wt = c.v < .4 ? (this.wt || 0) + dt : 0; if (w > 16) { this.wt = 0; this.x.veil(() => { const a = c.a + (Math.random() < .5 ? 1.57 : -1.57); this.go(c.x + Math.sin(a) * 110, c.z - Math.cos(a) * 110); }); } } }
     return u;
   }
   // style in the open city pays: slides, close calls, jumps and speed build a chain, a wall loses it
