@@ -51,4 +51,12 @@ Heights come from a real height grid (160 x 130 points, about 36 m), smoothed: t
 | houses drawn | about 7,400 (worked out from the old rule) | 9,447 of 9,753 over 40 m2 and sheds in the middle |
 | names of stretches against OSM | 0 of 3,535 wrong | 0 wrong |
 
-Not 1:1 yet: levels (list above; under Limfjordsbroen Strandvejen has 1.4 to 2.2 m of headroom where a car needs 2.5 and life has over 4); passages through houses are closed; the race corridor between the barriers takes in cycle track and pavement where the carriageway is narrower than 10 to 12 m; two short links of the races cross an island or a forecourt (ostby 43 m, vestby 30 m); houses in the new outer area over 100 m2 only, villas as plain rectangles, no lamps, trees or parked cars there yet; pavements are 2.2 to 2.5 m where OSM does not map them; the motorway tunnel is not built.
+Not 1:1 yet:
+- The motorway tunnel under the fjord is closed at the north mouth with a barrier (it would leave the map).
+- The disused railway path over Vesterbro (-506, 393) crosses at grade; the parking deck on Kennedy Arkaden and the ramps inside car parks cannot be driven.
+- Kærlundsvej is dug 2.3 m down under Østre Allé, by eye: OpenStreetMap has no height. The heights of the raised streets (11.0, 13.4 and 9.5 m) and their 5.5 % ramps are estimates too.
+- 347 houses were cut back, 3,616 m2 in all, where the drawn outline stood on a carriageway (worst: the works hall at 542, -550 and garages at 913, 1152).
+- A few lanes are narrower than in life because a hand made landmark stands close: Cortesgyde (-94, 169), Tiendeladen (-326, 196), (96, -925), (-296, 566). Passages through landmarks are closed.
+- The race corridor between the barriers takes in cycle track and pavement where the carriageway is narrower than 10 to 12 m.
+- In the outer area: houses over 100 m2 only, villas as plain rectangles. Pavements are 2.2 to 2.5 m where OpenStreetMap does not map them. No rails are drawn.
+Checked by data/check_clear.py (every carriageway against every house and wall) and test/handle.mjs (every street driven both ways).
