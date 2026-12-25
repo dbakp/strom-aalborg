@@ -263,9 +263,10 @@ def addtris(m,v3,ix,meta,c):
         if n[1]<0: Bb,Cc=Cc,Bb;n=-n
         tri(m,(A,Bb,Cc),((0,0),(0,0),(0,0)),n,meta,c,(0,1,2))
 lmout={}
-SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus')
+SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station')
 def nameof(b):
     nm=NAMES.get(b['name'])
+    if b['g'].get('building')=='train_station': nm='station'
     if nm is None and b.get('par') is not None: nm=NAMES.get(outl[b['par']]['name'])
     if nm is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: nm='utzon'
     return nm
@@ -274,9 +275,10 @@ for bi,b in enumerate(B):
     rnd.new(b['new']);p=b['p'];g=b['g'];name=NAMES.get(b['name']);par=b.get('par')
     if name is None and par is not None: name=NAMES.get(outl[par]['name'])
     if name is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: name='utzon'
+    if b['g'].get('building')=='train_station': name='station'
     if name:
         lmout.setdefault(name,[]).append({'poly':[[round(x,2),round(y,2)] for x,y in ring(p)],'levels':b['lv'],'ground':round(float(H(*b['c'])),2),'tags':{k:v for k,v in g.items() if k!='email'}})
-        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus'): continue
+        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station'): continue
     simp=p.simplify(.35);p=simp if simp.is_valid and simp.geom_type=='Polygon' and simp.area>5 else p
     q=ring(p);n=len(q);c=b['c'];m=cell(c);y0=float(min(H(q[:,0],q[:,1])))-.4;yb=float(H(*c));k=b['k'];new=False
     try: new=int(str(g.get('start_date','0'))[:4])>1985
