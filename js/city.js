@@ -55,7 +55,7 @@ const FACADE = /* glsl */`
    if(mt>12.5){ float g=bx(.03,.97,fract(al/1.04),aw)*bx(.02,.98,fract(up/1.7),aw); sCol=mix(vec3(.11),base*.42,g); sR=mix(.5,.06,g); sM=.55*g; sN=ZN; }
    else if(mt>11.5){ float sm=smoothstep(.035+aw,.035-aw,abs(fract(al/.52)-.5)); sCol=base*(.80+.25*nf(q*.3+seed))*(1.-.35*sm); sR=.40; sM=.5; sN=ZN; }
    else if(l==10){ sCol*=.8+.3*nf(wp.xz*.2); }
-   else { vec2 c=vec2(al/3.6+s1,up/3.3+s2),i=floor(c),f=(fract(c)-.5)*vec2(3.6,3.3); if(n1(i+seed)<.16&&abs(sW.y)<.94){ float d=max(abs(f.x)-.42,abs(f.y)-.62),fr=smoothstep(aw,-aw,d),gl=smoothstep(aw,-aw,d+.07); sCol=mix(sCol,vec3(.10),fr); sN=mix(sN,ZN,fr); sR=mix(sR,.08,gl); sM=.35*gl; sEm+=gl*uNight*step(.55,n1(i+seed+.7))*vec3(1.,.62,.30)*1.1; } }
+   else { vec2 c=vec2(al/3.6+s1,up/3.3+s2),i=floor(c),f=(fract(c)-.5)*vec2(3.6,3.3); if(n1(i+seed)<.16){ float d=max(abs(f.x)-.42,abs(f.y)-.62),fr=smoothstep(aw,-aw,d),gl=smoothstep(aw,-aw,d+.07); sCol=mix(sCol,vec3(.10),fr); sR=mix(sR,.08,gl); sEm+=gl*uNight*step(.55,n1(i+seed+.7))*vec3(1.,.62,.30)*1.1; } }
  } else {
    float ub=vU.x,fh=vP.x,bw=vP.y,va=vP.z,blank=mod(vP.w,2.),ev=nfl*fh+.62; bool sh0=mod(vP.w,4.)>1.5,flats=mod(vP.w,8.)>3.5,old=vP.w>7.5,brick=mt<1.5,hall=!flats&&(mt>6.5&&mt<7.5||mt>2.5&&mt<3.5);
    float aa=max(abs(qx.y)+abs(qy.y),abs(qx.x)+abs(qy.x))*.75+.002,fi=floor(v/fh),far=smoothstep(.02,.14,aa),day=1.-min(uNight*2.,1.);
@@ -75,7 +75,7 @@ const FACADE = /* glsl */`
      float cx=(fract(ub)-.5)*bw,cy=v-fi*fh,ww=vWin.x,wh=vWin.y,si=vWin.z,cross_=vWin.w,fr=vFc.a,keep=1.,asym=0.; vec2 id=vec2(bay,fi); vec3 fc=vFc.rgb; bool sh=sh0&&fi<.5;
      if(flats){ // seven rhythms from one table: width on even and odd bays, what lies between the windows (1 a band of panels, 2 a panel under each, 3 the floor as a band), the glazing bars
        vec4 F=FW[int(va+.5)]; ww=min(mod(bay,2.)<.5?F.x:F.y,bw-.4); asym=step(ww,1.5); cross_=F.w;
-       float pm=F.z<.5?0.:F.z<1.5?bx(si-.02,si+wh+.02,cy,aa):F.z<2.5?bx(.10,si-.05,cy,aa)*smoothstep(aa,-aa,abs(cx)-ww*.5):bx(fh-.26,fh+.01,cy,aa); sCol=mix(sCol,(F.z>2.5?vec3(.47,.46,.43):pan)*(.85+.25*grime),pm); sN.xy*=1.-pm;
+       float pm=F.z<.5?0.:F.z<1.5?bx(si-.02,si+wh+.02,cy,aa):F.z<2.5?bx(.10,si-.05,cy,aa)*smoothstep(aa,-aa,abs(cx)-ww*.5):bx(fh-.26,fh+.01,cy,aa); sCol=mix(sCol,(F.z>2.5?vec3(.47,.46,.43):pan)*(.85+.25*grime),pm);
        if(stair){ cy=mod(v+fh*.5,fh); id.y=floor((v+fh*.5)/fh)+40.; ww=1.2; asym=0.; keep=step(v+fh*.5,nfl*fh); if(v<fh*.5+.9){ cy=v; id.y=0.; keep=step(v,2.62); ww=1.12; si=.06; wh=2.2; cross_=3.; } } }
      float r=n1(id*1.7+seed*.31),r2=n1(id*2.3+seed*.77+4.);
      if(sh){ ww=bw-.34;wh=fh-1.05;si=.36;fr=.06;cross_=0.;fc=s4<.5?vec3(.05,.055,.06):vec3(.16,.13,.10); if(r2<.16){ww=1.3;si=.06;wh=2.35;} }
@@ -86,7 +86,7 @@ const FACADE = /* glsl */`
      if(win>0.){
        float on=step(sh?.28:mt>3.5&&mt<5.5?.56:.66,n1(id*3.1+seed*1.3))*(sh?max(uNight,.30*step(.5,s4+s1*.3)):uNight),qv=ih(id+vec2(seed,2.),7.); vec3 lc=sh?mix(vec3(1.,.74,.44),vec3(.9,.92,1.),step(.7,s1)):qv>.92?vec3(.40,.56,.80):mix(vec3(1.,.55,.22),vec3(1.,.80,.56),r2)*(.38+1.25*qv*qv);
        if(aa>.085){ // far off: a dark pane, or a lit one
-         float w=win*(cross_>2.5?.6:1.); vec3 pane=mix(vec3(.085,.09,.095),fc,cross_<.5?.10:.30); pane=mix(pane,vec3(.30,.27,.22),day*(sh?.6:.5*step(.55,r))); sCol=mix(sCol,pane,w*.92); sR=mix(sR,.22,w*.8); sM=.1*w; sEm+=(on*lc*(sh?.62:.72)+gsky*(cross_<.5?.95:.72)*(.55+.9*r2))*w; dark*=1.-w; }
+         float w=win*(cross_>2.5?.6:1.); vec3 pane=mix(vec3(.085,.09,.095),fc,cross_<.5?.10:.30); pane=mix(pane,vec3(.30,.27,.22),day*(sh?.6:.5*step(.55,r))); sCol=mix(sCol,pane,w*.92); sR=mix(sR,.22,w*.8); sEm+=(on*lc*(sh?.62:.72)+gsky*(cross_<.5?.95:.72)*(.55+.9*r2))*w; dark*=1.-w; }
        else {
          vec3 vt=vec3(dot(V,sT),dot(V,sB),max(dot(V,sW),.08)),S=vec3(dot(uSun,sT),dot(uSun,sB),dot(uSun,sW)); vec2 pr=clamp(vt.xy/vt.z,-3.,3.),g=vec2(cx,y)-pr*.11*(1.-far),e=vec2(hx-abs(g.x),min(g.y,wh-g.y)); // set back into the wall
          float reveal=smoothstep(-aa,aa,max(abs(g.x)-hx,max(-g.y,g.y-wh))),fm=1.-smoothstep(fr-aa,fr+aa,min(e.x,e.y)),shd=1.; fm=max(fm,max(smoothstep(.033+aa,.033-aa,cross_<.5?abs(asym>.5?g.x-hx*.30:abs(g.x)-hx*(sh?.0:.36)):cross_<1.5?abs(g.x):9.),smoothstep(.03+aa,.03-aa,cross_>.5&&cross_<2.5?abs(g.y-wh*(cross_<1.5?.64:.72)):9.)));
@@ -106,7 +106,7 @@ const FACADE = /* glsl */`
          vec3 wc=mix(mix(inside*.55,fc*mix(.55,1.,shd),fm),sCol*.42,reveal); float nr=win*(1.-reveal),gg=gl*nr;
          sCol=mix(sCol,wc,win); sN=mix(sN,ZN,nr); sR=mix(sR,mix(.55,.05,gl),nr); sM=.42*gg*(1.-cur*.35)*(1.-.6*day); sEm+=em*gg+gsky*gg*(1.-.4*cur)*(.45+1.1*n1(id+seed)); dark*=1.-win; } }
      if(sh){ float fb=fh-.61,fa=bx(fb,fh-.10,cy,aa),sq=ih(vec2(floor(ub/2.),seed),61.),rw=mod(va+5.*floor(ub/2.),16.); vec2 tu=vec2((fract(ub/2.)-.5)*2.*bw/4.4+.5,clamp(1.-(cy-fb)/.51,0.,1.)); float tx2=(tu.x>.01&&tu.x<.99&&sq<.93&&bw>2.1&&far<.95)?textureGrad(uSign,vec2(tu.x,(rw+tu.y)/16.),vec2(qx.x/4.4,qx.y/8.16),vec2(qy.x/4.4,qy.y/8.16)).r:0.; // the board over the shop, with its name
-       vec3 sg=ware(sq)*(sq<.25?1.3:.55); sN=mix(sN,ZN,fa); sCol=mix(sCol,mix(sg,sq<.25?vec3(.05,.045,.04):s1<.5?vec3(.78,.75,.66):vec3(.80,.62,.28),tx2),fa*.95); sR=mix(sR,.4,fa); sEm+=fa*uNight*(tx2*(s2<.5?vec3(1.,.85,.62):vec3(.62,.88,1.))*1.5); }
+       vec3 sg=ware(sq)*(sq<.25?1.3:.55); sN=mix(sN,ZN,fa); sCol=mix(sCol,mix(sg,sq<.25?vec3(.05,.045,.04):s1<.5?vec3(.78,.75,.66):vec3(.80,.62,.28),tx2),fa*.95); sEm+=fa*uNight*(tx2*(s2<.5?vec3(1.,.85,.62):vec3(.62,.88,1.))*1.5); }
    }
    sCol*=1.-min(dark,.8);
  }
