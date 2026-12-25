@@ -19,9 +19,26 @@ export class Streets {
     this.at(e, s, o); o.hx *= dir; o.hz *= dir; const off = lane * (e.ow || e.k > 2 ? 0 : Math.min(2.6, e.w * .24)); o.x += -o.hz * off; o.z += o.hx * off; o.end = false; o.e = e; return o;
   }
 }
+// Floors above the land: bridges and the ramps up to them. Each is a line of points x, z, y and how far that is above the land, with half the width between its railings (w). Made by data/solid.py, kept in assets/streets.json (dk).
+// Whoever asks says how high they are (ref): a car on the quay is under the bridge, a car on the bridge is on it. Without that, a ramp that is hardly above the land counts as the land, a bridge does not
+export class Decks {
+  constructor(L) { this.o = { y: 0, up: 0, e: 0, d: 0, p: null, hx: 0, hz: 0 }; this.L = (L || []).map(k => { const q = k.p, n = q.length / 4, w = k.w; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 4) { x0 = Math.min(x0, q[i] - w); x1 = Math.max(x1, q[i] + w); z0 = Math.min(z0, q[i + 1] - w); z1 = Math.max(z1, q[i + 1] + w); } return { k, q: Float32Array.from(q), n, w, x0, x1, z0, z1, a: !!k.a, b: !!k.b }; }); }
+  // the floor over or under this spot, the one you are furthest inside of; null: none. e: metres to its edge
+  at(x, z) {
+    let best = -.001; const o = this.o; for (let u = 0; u < this.L.length; u++) { const D = this.L[u]; if (x < D.x0 || x > D.x1 || z < D.z0 || z > D.z1) continue; const q = D.q; let bd = D.w * D.w, bi = -1, bt = 0; for (let i = 0, e = (D.n - 1) * 4; i < e; i += 4) { const dx = q[i + 4] - q[i], dz = q[i + 5] - q[i + 1], l = dx * dx + dz * dz || 1; let t = ((x - q[i]) * dx + (z - q[i + 1]) * dz) / l; if (t < 0) { if (!i && D.a) continue; t = 0; } else if (t > 1) { if (i + 4 === e && D.b) continue; t = 1; } const ex = q[i] + dx * t - x, ez = q[i + 1] + dz * t - z, d = ex * ex + ez * ez; if (d < bd) { bd = d; bi = i; bt = t; } }
+      if (bi < 0) continue; const d = Math.sqrt(bd), e = D.w - d; if (e > best) { best = e; o.e = e; o.d = d; o.p = D; o.y = q[bi + 2] + (q[bi + 6] - q[bi + 2]) * bt; o.up = q[bi + 3] + (q[bi + 7] - q[bi + 3]) * bt; const dx = q[bi + 4] - q[bi], dz = q[bi + 5] - q[bi + 1], l = Math.hypot(dx, dz) || 1; o.hx = dx / l; o.hz = dz / l; } }
+    return best >= 0 ? o : null;
+  }
+  // is somebody at height ref on it?
+  on(k, ref) { return ref === undefined || ref === LOW ? k.up < 2.2 : ref > k.y - 1.3; }
+  // room for a street below: the deck is about a metre thick
+  over(x, z) { const k = this.at(x, z); return !!k && k.up > 4; }
+}
+export const UP = 99, LOW = -1e9; // ref for: on the bridge, wherever that is; on the land, or below the bridge
 // how far to the nearest house or water, from the picture made by data/solid.py
 export class Solid {
-  constructor(u8, n = 2400) { this.u = u8; this.n = n; this.m = u8.length / n | 0; }
-  at(x, z) { const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 2399) / 2)), v = Math.max(0, Math.min(this.m - 1.01, (z + 2047) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10; }
-  grad(x, z, o) { const e = 1.2; let gx = this.at(x + e, z) - this.at(x - e, z), gz = this.at(x, z + e) - this.at(x, z - e); const l = Math.hypot(gx, gz) || 1; o[0] = gx / l; o[1] = gz / l; return o; }
+  constructor(u8, n = 2400, decks = null) { this.u = u8; this.n = n; this.m = u8.length / n | 0; this.D = decks; this.y = undefined; }
+  // y: how high whoever asks is, or the height left in this.y by whoever moves right now. On a bridge the railing is the wall, below it the quay, the water and the piers
+  at(x, z, y = this.y) { if (this.D) { const k = this.D.at(x, z); if (k && this.D.on(k, y)) return k.e; } const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 2399) / 2)), v = Math.max(0, Math.min(this.m - 1.01, (z + 2047) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10; }
+  grad(x, z, o, y = this.y) { const e = 1.2; let gx = this.at(x + e, z, y) - this.at(x - e, z, y), gz = this.at(x, z + e, y) - this.at(x, z - e, y); const l = Math.hypot(gx, gz) || 1; o[0] = gx / l; o[1] = gz / l; return o; }
 }

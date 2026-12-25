@@ -9,19 +9,24 @@ T0=time.time();log=lambda *a:print('%5.1f'%(time.time()-T0),*a,flush=True)
 BOX=(-2336.,-1976.,2396.,2012.);D=json.load(open('data/raw.json'));R=lambda p:np.array(p,float).reshape(-1,2)/10;FR=box(*BOX)
 STREET=set(MAIN)|{'motorway_link','residential','unclassified','living_street','busway'};STONE=('sett','cobblestone','paving_stones','unhewn_cobblestone','concrete:plates')
 FILL=4.5 # kerb radius at a corner
-W=[]
+from passages import passages,corridor,indoors
+PS=passages(D);IN=indoors(D,PS)
+W=[];LIMF=LineString([(-275,275),(30,802)]).buffer(17)
 for h in D['h']:
     g=h['g'];k=g.get('highway')
     if h['t']!='w' or 'p' not in h or k in(None,'elevator','corridor','platform','bus_stop','construction','raceway','proposed'): continue
     if g.get('tunnel') in('yes',) or (num(g.get('layer'))<0 and g.get('tunnel')) or g.get('indoor')=='yes' or num(g.get('level'))!=0 and k!='steps': continue
     if num(g.get('layer'))>=1 and k=='service' and not g.get('bridge'): continue # decks of car parks
+    if id(g) in IN: continue
+    if h['g'].get('bridge') in('yes','movable') and num(g.get('layer'))>=1 and LIMF.contains(LineString(R(h['p'])) if len(h['p'])>3 else Point(0,0)): continue # on Limfjordsbroen
     q=R(h['p'])
     if len(q)<2 or np.hypot(*np.diff(q,axis=0).T).sum()<.3: continue
     W.append((k,q,width(g),g))
 log('ways',len(W))
 deck=None
 try:
-    B=json.load(open('data/tracks.json'))['bridge']['deck'];deck=LineString([p[:2] for p in B]).buffer(9.2,cap_style='flat')
+    B=np.array(json.load(open('data/tracks.json'))['bridge']['deck'])[:,:2];k0,k1=[int(np.hypot(*(B-np.array(e)).T).argmin()) for e in((-269,285),(24,792))] # the ramps lie on the land and are drawn with the bridge; below the bridge itself the quays go on
+    deck=unary_union([LineString(B[:k0+1]).buffer(9.2,cap_style='flat'),LineString(B[k1:]).buffer(9.2,cap_style='flat')])
 except Exception: pass
 # water: nothing is paved on it but bridges
 coast=[LineString(R(n['p'])) for n in D['n'] if n['g'].get('natural')=='coastline'];frame=box(-2560,-1990,2800,2160);ml=linemerge(unary_union(coast))
@@ -40,7 +45,16 @@ for i,(k,q,w,g) in enumerate(car):
         a=arm.setdefault(p,[0,0.,0,9]);a[0]+=1 if j in(0,len(q)-1) else 2;a[1]=max(a[1],w);a[2]+=1
 J={p:a for p,a in arm.items() if a[0]>=3}
 C0=U([buf(q,w) for k,q,w,g in car if g.get('bridge')!='yes' or not (g.get('name')=='Limfjordsbroen')]);log('carriageways',round(C0.area))
-disc=U([Point(p).buffer(a[1]*.71+FILL+1,quad_segs=4) for p,a in J.items()]);fill=C0.buffer(FILL,quad_segs=3).buffer(-FILL,quad_segs=3).intersection(disc);C=U([C0,fill]);C=C.buffer(.01).simplify(.12)
+# houses. A carriageway gives way to a house front, but keeps the room a car needs (CORE); data/city.py then cuts the few houses that stand in CORE, and opens the gateways
+HS=[]
+for b in D['b']:
+    if 'building' not in b['g'] or b['g'].get('building') in('roof','carport','bridge','shelter') or b['g'].get('location')=='underground' or num(b['g'].get('layer'))<0: continue
+    for m in [b['p']] if 'p' in b else [m['p'] for m in b.get('m',[]) if m['r']!='inner']:
+        if len(m)>=8: a=Polygon(R(m));HS.append(a if a.is_valid else a.buffer(0))
+HS=U(HS).difference(U([corridor(p) for p in PS]));CORE=U([buf(q,min(w,3.3)) for k,q,w,g in car+srv]+[buf(q,min(w,3.)) for k,q,w,g in ped]+[corridor(p) for p in PS if p['car']]);log('houses')
+# places to turn at the end of a street
+turn=U([Point(np.array(h['p'],float)/10).buffer(num(h['g'].get('diameter'),13.)/2,quad_segs=5) for h in D['h'] if h['t']=='n' and h['g'].get('highway')=='turning_circle'])
+disc=U([Point(p).buffer(a[1]*.71+FILL+1,quad_segs=4) for p,a in J.items()]);fill=C0.buffer(FILL,quad_segs=3).buffer(-FILL,quad_segs=3).intersection(disc);C=U([C0,fill,turn]).buffer(.01).simplify(.12).difference(HS.buffer(.35,join_style='mitre'));C=U([C,CORE.intersection(C0)])
 C=unary_union([Polygon(p.exterior,[i for i in p.interiors if Polygon(i).area>2.5]) for p in poly(C)]);log('with corners',round(C.area))
 isl=[Polygon(i) for p in poly(C) for i in p.interiors if Polygon(i).area<900 and Polygon(i).buffer(-2.6).is_empty or Polygon(i).area<420]
 # cycle tracks: their own ways, or beside the street where the tags say so
@@ -60,12 +74,6 @@ near=U([buf(q,w+(4.4 if k in('residential','living_street','unclassified') else 
 FW=[(q,num(g.get('width')) or (2.2 if g.get('footway')=='sidewalk' else 1.9),g) for k,q,w,g in W if k in('footway','path') and g.get('footway')!='crossing' and g.get('area')!='yes']
 paved=lambda g:g.get('surface') in STONE+('concrete','paved','concrete:lanes') or g.get('footway')=='sidewalk'
 P0=U([near]+[buf(q,w) for q,w,g in FW if paved(g)]).simplify(.12)
-HS=[]
-for b in D['b']:
-    if 'building' not in b['g'] or b['g'].get('building') in('roof','carport','bridge','shelter') or b['g'].get('location')=='underground' or num(b['g'].get('layer'))<0: continue
-    for m in [b['p']] if 'p' in b else [m['p'] for m in b.get('m',[]) if m['r']!='inner']:
-        if len(m)>=8: a=Polygon(R(m));HS.append(a if a.is_valid else a.buffer(0))
-HS=U(HS);log('houses')
 # pedestrian streets and squares
 sq=[]
 for e in D['h']+D['n']:
@@ -77,7 +85,7 @@ for e in D['h']+D['n']:
             for m in e['m']:
                 if m['r']=='inner' and len(m['p'])>=8: a=a.difference(Polygon(R(m['p'])).buffer(0))
             sq.append(a)
-E0=U([buf(q,max(w,6.)) for k,q,w,g in ped]+sq);EN=U([buf(q,17.) for k,q,w,g in ped if g.get('name')]);V0=U([buf(q,w) for k,q,w,g in srv])
+E0=U([buf(q,max(w,6.)) for k,q,w,g in ped]+sq);EN=U([buf(q,17.) for k,q,w,g in ped if g.get('name')]);V0=U([buf(q,w) for k,q,w,g in srv]).difference(HS.buffer(.2,join_style='mitre'));V0=U([V0]+[buf(q,min(w,3.3)) for k,q,w,g in srv]+[corridor(p) for p in PS if p['car']])
 F0=U([buf(q,w) for q,w,g in FW if not paved(g) and g.get('surface')!='asphalt']);A0=U([buf(q,w) for q,w,g in FW if not paved(g) and g.get('surface')=='asphalt']);stone=U([buf(q,w,'flat') for k,q,w,g in car if g.get('surface') in STONE])
 I0=U([i if i.is_valid else i.buffer(0) for i in isl]);cut=FJ.buffer(-.3) if deck is None else unary_union([FJ.buffer(-.3),deck]);log('raw shapes')
 def clip(g,*b):
@@ -173,5 +181,6 @@ for k,q,w,g in W:
 log('zebras',nz)
 AP=AS;keep=[p for p in paint if AP.contains(p)];cutp=[p.intersection(AP) for p in paint if not AP.contains(p) and AP.intersects(p)];O['paint']=[x for p in keep+cutp for x in poly(p) if x.area>.02]
 log('paint',len(O['paint']))
+O['clear']=U([C,CORE]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
 O['way']=[(k,q,w,{t:g.get(t) for t in('name','oneway','surface','bridge')}) for k,q,w,g in car+srv+ped]
 pickle.dump(O,open('data/net.bin','wb'));print({k:round(sum(x.area for x in O[k])) for k in NAMES})

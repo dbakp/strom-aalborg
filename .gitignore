@@ -4,3 +4,4 @@ data/*.bin
 data/raw.json
 data/*.png
 data/*.npz
+data/__pycache__

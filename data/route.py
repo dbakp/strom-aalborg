@@ -1,4 +1,5 @@
-import json,math,heapq,numpy as np,cv2
+import json,math,heapq,sys,numpy as np,cv2
+sys.path.insert(0,'data')
 from scipy.ndimage import gaussian_filter1d
 d=json.load(open('data/raw.json'))
 OK={'motorway':9,'primary':1,'primary_link':1,'secondary':1,'secondary_link':1.05,'tertiary':1,'tertiary_link':1.05,'residential':1.05,'unclassified':1.1,'living_street':1.1,'busway':3,'pedestrian':1.6,'service':6,'cycleway':25,'footway':40,'path':40}
@@ -33,7 +34,7 @@ def path(a,b):
     while u!=a: o.append(u);nm.append(P[u][1]);u=P[u][0]
     return [a]+o[::-1],nm[::-1]
 def route(w,loop):
-    pts=[];names=[];ws=[near(*p[:2]) for p in w];st=[len(p)>2 for p in w]+[len(w[0])>2] # a third value: straight across to this point. Used twice: ostby crosses the island of Nyhavnsgade at Stormgade (43 m), vestby the paved forecourt between Vestre Kanalgade and Strandvejen (30 m)
+    pts=[];names=[];ws=[near(*p[:2]) for p in w];st=[len(p)>2 for p in w]+[len(w[0])>2] # a third value: straight across to this point (not used by any track now)
     if loop: ws.append(ws[0])
     for a,b,o in zip(ws,ws[1:],st[1:]): p,n=path(a,b) if not o else ([a,b],['-']);pts+=p if not pts else p[1:];names+=n
     # cut out-and-back spurs
@@ -90,19 +91,21 @@ import data_tracks as DT
 def solid():
     from shapely.geometry import LineString,Point,box
     from shapely.ops import unary_union,polygonize,linemerge
-    M=4096;PX=.75;X0,N1=-1650.,1122.;im=np.zeros((M,M),np.uint8);wa=im.copy();P=lambda q:np.round(np.c_[(q[:,0]-X0)/PX,(N1-q[:,1])/PX]*16).astype(np.int32);R=lambda p:np.array(p,float).reshape(-1,2)/10
+    M=4400;PX=.75;X0,N1=-1650.,1122.;im=np.zeros((M,M),np.uint8);wa=im.copy();P=lambda q:np.round(np.c_[(q[:,0]-X0)/PX,(N1-q[:,1])/PX]*16).astype(np.int32);R=lambda p:np.array(p,float).reshape(-1,2)/10
     for b in d['b']:
         g=b['g']
         if g.get('building') in ('roof','carport','bridge','shelter','bicycle_parking') or g.get('location')=='underground' or str(g.get('layer','0'))[0]=='-': continue
         for m in [b['p']] if 'p' in b else [m['p'] for m in b.get('m',[]) if m['r']!='inner']:
             if len(m)>=6: cv2.fillPoly(im,[P(R(m))],255,cv2.LINE_8,4)
+    from passages import passages,corridor
+    for g_ in passages(d): cv2.fillPoly(im,[P(np.array(corridor(g_).exterior.coords))],0,cv2.LINE_8,4) # a street through a house is open
     ml=linemerge(unary_union([LineString(R(n['p'])) for n in d['n'] if n['g'].get('natural')=='coastline']));fr=box(-2560,-1950,2800,2160)
     for p in polygonize(unary_union([fr.boundary]+(list(ml.geoms) if hasattr(ml,'geoms') else [ml]))):
         if p.contains(Point(60,560)): cv2.fillPoly(wa,[P(np.array(p.exterior.coords))],255,cv2.LINE_8,4);[cv2.fillPoly(wa,[P(np.array(i.coords))],0,cv2.LINE_8,4) for i in p.interiors]
     for n in d['n']:
         if n['g'].get('natural')=='water' and 'p' in n and len(n['p'])>5: cv2.fillPoly(wa,[P(R(n['p']))],255,cv2.LINE_8,4)
     wa=cv2.erode(wa,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(13,13))) # a deck may reach 5 m out over the quay
-    return lambda p,wet:(lambda u,v:im[v,u]>0 or (wet and wa[v,u]>0))(int((p[0]-X0)/PX),int((N1-p[1])/PX))
+    return lambda p,wet:(lambda u,v:im[v,u]>0 or (wet and wa[v,u]>0))(min(M-1,int((p[0]-X0)/PX)),int((N1-p[1])/PX))
 def room(q,want):
     hit=solid();n=len(q)
     for it in range(7):
@@ -114,6 +117,8 @@ def room(q,want):
         g=np.c_[minimum_filter1d(f[:,0],13,mode='wrap'),minimum_filter1d(f[:,1],13,mode='wrap')];need=np.where(g.min(1)<want,(g[:,1]-g[:,0])/2,0);need=np.sign(need)*np.minimum(np.abs(need),want-np.minimum(g.min(1),want))
         q=q+R*gaussian_filter1d(need,5,mode='wrap')[:,None];q=np.c_[gaussian_filter1d(q[:,0],2,mode='wrap'),gaussian_filter1d(q[:,1],2,mode='wrap')]
     print('tightest',f.min(0),'at',f.argmin(0)*2,'narrow part %.2f'%(f.min(1)<want-1).mean());return q
+from passages import passages,corridor
+GATES=[dict(g_,c=corridor(g_)) for g_ in passages(d) if g_['car']]
 out={};im=np.full((2100,2200,3),255,np.uint8);S=.42;x0,y1=-2300,2010
 RAWL=[]
 for h in d['h']:
@@ -123,7 +128,15 @@ for i,(id,t) in enumerate(DT.T.items()):
     # the real centre line, no smoothing but what a corner needs: the arc a car takes inside the kerbs (R metres). On streets in two halves the line runs along the middle island
     q,n=route(t['w'],t['loop']);s=smooth(q,t['loop'],1.2,R=6);c_,gap=centre(s,t['loop']);s=c_ if t.get('dual',1) else s;s=smooth(s,t['loop'],1.6,R=t.get('R',10.5))
     if 'room' in t: # between house fronts or beside a quay the race line may lie up to two metres off the middle of the street (the street itself stays where it is)
-        a_=room(s.copy(),t['room']);v_=a_[cKDTree(a_).query(s)[1]]-s;l_=np.hypot(*v_.T);s=s+v_*np.minimum(1,2.2/np.maximum(l_,1e-6))[:,None];s=smooth(s,t['loop'],2,R=t.get('R',10.5))
+        a_=room(s.copy(),t['room']);v_=a_[cKDTree(a_).query(s)[1]]-s;l_=np.hypot(*v_.T);s=s+v_*np.minimum(1,2.2/np.maximum(l_,1e-6))[:,None];s=smooth(s,t['loop'],t.get('S',2),R=t.get('R2',t.get('R',10.5)))
+    for ox_,oy_,r_ in ((-340.7,-36.2,6.),): # Cimbrertyren stands on the island of Vesterbro: the races pass beside it
+        d_=np.hypot(s[:,0]-ox_,s[:,1]-oy_);i_=int(d_.argmin())
+        if d_[i_]<r_:
+            t_=s[(i_+2)%len(s)]-s[i_-2];t_=t_/np.hypot(*t_);n_=np.array([-t_[1],t_[0]]);sg_=1. if (s[i_]-[ox_,oy_])@n_>0 else -1.;w_=np.exp(-(np.maximum(0,np.abs((s-[ox_,oy_])@t_)-3)/17)**2)*(d_<60);s=s+(w_*(r_-d_[i_])*sg_)[:,None]*n_;print('  round the bull: %.1f m'%(r_-d_[i_]))
+    for g_ in GATES: # through a house: down the middle of the gateway
+        from shapely.geometry import LineString as LS_
+        if not LS_(s).intersects(g_['c']): continue
+        a0_,a1_=g_['q'][0],g_['q'][-1];u_=(a1_-a0_)/np.hypot(*(a1_-a0_));m_=(a0_+a1_)/2;v_=np.array([-u_[1],u_[0]]);al_=(s-m_)@u_;la_=(s-m_)@v_;near_=(np.abs(al_)<60)&(np.abs(la_)<22);w_=np.exp(-(np.maximum(0,np.abs(al_)-7)/11)**2)*near_;la_=np.clip(la_,-2.6,2.6);s=s-(la_*w_)[:,None]*v_;print('  gateway: line moved %.1f m'%np.abs(la_*w_).max());s=smooth(s,t['loop'],1.5,R=9)
     off_=RAWT.query(s)[0];print(id,'off the real line: mean %.2f p95 %.2f worst %.1f over 3 m %.0f%%'%(off_.mean(),np.percentile(off_,95),off_.max(),100*(off_>3).mean()))
     L=len(s)*2;c=np.roll(s,-1,0)+np.roll(s,1,0)-2*s;k=np.hypot(*c.T)/4
     seq=[];[seq.append(a) for a in n if not seq or seq[-1]!=a];print(id,'len',L,'gap max %.0f'%gap.max(),'min R %.0f'%(1/k[3:-3].max()),'|',' > '.join(seq)[:900]);out[id]=s

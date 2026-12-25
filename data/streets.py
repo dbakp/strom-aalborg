@@ -5,27 +5,28 @@ D=json.load(open('data/raw.json'));
 W={'primary':11,'secondary':10,'tertiary':8.6,'residential':6.6,'unclassified':6.6,'living_street':5.6,'primary_link':6,'secondary_link':6,'tertiary_link':6,'service':4.4,'busway':7,'pedestrian':6}
 K={'motorway':0,'motorway_link':0,'primary':0,'secondary':0,'primary_link':0,'secondary_link':0,'tertiary':1,'tertiary_link':1,'residential':2,'unclassified':2,'living_street':2,'busway':1,'service':3,'pedestrian':4,'footway':5,'cycleway':6,'path':5,'steps':7}
 X0,X1,N0,N1=-2200,2260,-1840,1880 # all of the extract that has land under it, less a rim of 130 m that is seen but not driven (js/yards.js puts woods there)
-import sys;sys.path.insert(0,'data');from widths import width
+import sys;sys.path.insert(0,'data');from widths import width;from passages import passages,indoors
+PS=passages(D);GATE={id(p['g']) for p in PS};IN=indoors(D,PS)
 use={};ways=[]
 def num(v,d):
     try: return float(str(v).split()[0].replace(',','.'))
     except Exception: return d
 for h in D['h']:
     g=h['g'];k=g.get('highway')
-    if k not in K or 'p' not in h or g.get('area')=='yes' or num(g.get('level'),0)!=0 or k=='service' and num(g.get('layer'),0)>=1 and not g.get('bridge') or g.get('tunnel') in('yes','building_passage') or k=='steps': continue
+    if k not in K or 'p' not in h or g.get('area')=='yes' or num(g.get('level'),0)!=0 or k=='service' and num(g.get('layer'),0)>=1 and not g.get('bridge') or g.get('tunnel')=='yes' or id(g) in IN or k=='steps': continue
     if k=='service' and g.get('service') in('parking_aisle','driveway','drive-through'): continue
     p=[tuple(h['p'][i:i+2]) for i in range(0,len(h['p']),2)]
     w=width(g);ow=1 if g.get('oneway')=='yes' or g.get('junction')=='roundabout' else -1 if g.get('oneway')=='-1' else 0
     kk=K[k]
     if kk<3 and k!='busway' and any(g.get(t)=='no' for t in('motor_vehicle','vehicle','motorcar','access')): kk=4 # closed to cars in reality (Algade, Budolfi Plads): a street for walking
-    ways.append((p,kk,round(w,1),ow,1 if g.get('bridge') else 0,1 if g.get('surface') in('sett','cobblestone','paving_stones','unhewn_cobblestone') else 0,g.get('name')))
+    ways.append((p,kk,round(w,1),ow,1 if g.get('bridge') else 0,1 if g.get('surface') in('sett','cobblestone','paving_stones','unhewn_cobblestone') else 0,g.get('name'),1 if id(g) in GATE else 0))
     for i,q in enumerate(p): use[q]=use.get(q,0)+(2 if i in(0,len(p)-1) else 1)
 inn=lambda q:X0<q[0]/10<X1 and N0<q[1]/10<N1
 nid={};N=[];E=[]
 def node(q):
     if q not in nid: nid[q]=len(N);N.append([round(q[0]/10,1),round(-q[1]/10,1)])
     return nid[q]
-for p,k,w,ow,br,st,nm in ways:
+for p,k,w,ow,br,st,nm,gt in ways:
     if ow<0: p=p[::-1];ow=1
     cur=[p[0]]
     for q in p[1:]:
@@ -38,7 +39,7 @@ for p,k,w,ow,br,st,nm in ways:
             for c in runs:
                 if len(set(c))>1:
                     L=sum(math.dist(a,b)/10 for a,b in zip(c,c[1:]))
-                    if L>.2: E.append([node(c[0]),node(c[-1]),k,w,ow,br,st,[round(v/10*s,1) for a in c[1:-1] for v,s in((a[0],1),(a[1],-1))],nm])
+                    if L>.2: E.append([node(c[0]),node(c[-1]),k,w,ow,br,st,[round(v/10*s,1) for a in c[1:-1] for v,s in((a[0],1),(a[1],-1))],nm]+([1] if gt else []))
             cur=[q]
 # names: every edge carries the index of its real street name (or -1), for the signs and the map
 NM=[];ni={}
