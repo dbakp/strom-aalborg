@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 const v3 = () => ({ value: new THREE.Vector3() }), T = v => ({ value: v ?? null });
 export const sunDir = new THREE.Vector3(0, 1, 0);
 export const CONES = 6;
+export const JOBS = []; // pictures still being painted at start; compile() waits for them
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
@@ -287,7 +288,7 @@ export class Gfx {
   }
   pass(m, rt) { this.fs.material = m; this.r.setRenderTarget(rt); this.r.render(this.fsS, this.fsC); }
   // ask for every program the scene needs at once, and wait for the chip without freezing the page
-  async compile(cam) { const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); this.textures(); }
+  async compile(cam) { if (JOBS.length) { try { await Promise.all(JOBS.splice(0)); } catch (e) { console.warn('bake', e.message); } } const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); this.textures(); }
   // every picture a material uses goes to the chip now, not on the frame that first shows it
   textures() { const S = this.txs ??= new WeakMap(), r = this.r, see = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && !v.isDepthTexture && v.image && (v.image.width > 0 || v.image.data) && S.get(v) !== v.version) { S.set(v, v.version); try { r.initTexture(v); } catch { } } }; this.scene.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { for (const k in m) { const v = m[k]; if (v && typeof v === 'object') see(v); } const u = m.uniforms || r.properties.get(m).uniforms; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && typeof v === 'object') see(v); } } }); }
   // day and night need different programs. fetch the other set while nobody is waiting for it
