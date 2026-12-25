@@ -113,8 +113,8 @@ def structure(B,D):
     Y,H,out,air=B['Y'],B['H'],B['out'],B['air'];ab=air.buffer(.35);shapely.prepare(ab);W=[];S=[];PI=[]
     f=lambda v:round(float(v),2)
     for p in poly(out):
-        for r in [p.exterior,*p.interiors]:
-            L=LineString(r.coords) if r.is_ccw==(r is p.exterior) else LineString(list(r.coords)[::-1]);q=np.array(L.segmentize(4.).coords);y=Y(q[:,0],q[:,1]);h=H(q[:,0],q[:,1])
+        for ri,r in enumerate([p.exterior,*p.interiors]):
+            L=LineString(r.coords) if r.is_ccw==(ri==0) else LineString(list(r.coords)[::-1]);q=np.array(L.segmentize(4.).coords);y=Y(q[:,0],q[:,1]);h=H(q[:,0],q[:,1])
             for i in range(len(q)-1):
                 a,b=q[i],q[i+1]
                 if np.hypot(*(b-a))<.05: continue
