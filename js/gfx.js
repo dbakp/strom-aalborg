@@ -174,11 +174,11 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   ; radiance*=mix(st.y,1.,.25); 
   #ifdef LIVECUBE
   // the street around the car, from the cube that is redrawn as it drives: sharper or softer by the roughness of the surface (the cube's smaller copies)
-  { vec3 lR=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix); float lr=material.roughness; vec3 lc=min(textureLod(uCube,lR,lr*(1.7-.7*lr)*7.5).rgb,vec3(30.)); lc=mix(lc,vec3(dot(lc,vec3(.3,.5,.2))),.3*min(uFill.w*3.,1.)); radiance=mix(radiance,lc,.8); }
+  { vec3 lR=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix); float lr=material.roughness; vec3 lc=min(textureLod(uCube,lR,lr*(1.7-.7*lr)*7.5).rgb,vec3(30.)); lc=mix(lc,vec3(dot(lc,vec3(.3,.5,.2))),.3*min(uFill.w*3.,1.)); radiance=mix(radiance,lc,mix(.85,.12,smoothstep(.14,.34,lr))); }
   #endif
   #ifdef USE_CLEARCOAT
   #ifdef LIVECUBE
-  { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec3 cc=textureLod(uCube,cR,.3+material.clearcoatRoughness*14.).rgb; cc=mix(cc,vec3(dot(cc,vec3(.3,.5,.2))),.4*min(uFill.w*3.,1.)); clearcoatRadiance=mix(min(cc,vec3(30.)),clearcoatRadiance,.10)*mix(bl,1.,.5); }
+  { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec3 cc=textureLod(uCube,cR,.3+material.clearcoatRoughness*14.).rgb; cc=mix(cc,vec3(dot(cc,vec3(.3,.5,.2))),.22*min(uFill.w*3.,1.)); cc/=1.+(1.-uNight)*.30*max(max(cc.r,cc.b)-.9,0.); clearcoatRadiance=mix(min(cc,vec3(30.)),clearcoatRadiance,.10)*mix(bl,1.,.5); }
   #elif defined( CARMASK )
   // no cube on this picture: the coat mirrors a street that is worked out, not looked up. Sky, a row of houses with lit windows at night, street lamps, the ground with the lamp light on it. It slides along the car as it drives
   { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float ca=atan(cR.x,cR.z)*4.+dot(vFogW.xz,vec2(.045,.031)),cf=floor(ca),cu=ca-cf,ew=fwidth(cR.y)+.004;
