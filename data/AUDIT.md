@@ -15,13 +15,13 @@ The old audit (`data/audit.py`) only asked whether the street GRAPH lies on the 
 | Jyllandsgade | 1402 m | 1402 m | 1402 m |
 | shortest (Jyllandsgade, Ågade, Danmarksgade) | 1150 m | 1150 m | 1150 m |
 
-Østerågade was cut at Nytorv and Nytorv itself was cut in several places. `data/streets.py` threw away every stretch where a coarse picture of the houses came too close: 103 loose ends in the middle of 52 named streets. Steering help, taxi routes and traffic went round by Adelgade, C.W. Obels Plads and Bispensgade. Jyllandsgade had the right length but not the right look: one sheet of asphalt up to 21 m wide, no island, no cycle tracks.
+Østerågade was cut at Nytorv and Nytorv itself was cut in several places. `data/streets.py` threw away every stretch where a coarse picture of the houses came too close: 53 loose ends in the middle of streets that go on in life (`data/looseends.py`). Steering help, taxi routes and traffic went round by Adelgade, C.W. Obels Plads and Bispensgade. Jyllandsgade had the right length but not the right look: one sheet of asphalt up to 21 m wide, no island, no cycle tracks.
 Bends: the Nytorv way turns 1156 degrees in the game against 976 in OSM, so one short stretch there is still taken differently (3 m in all).
 
 ## Position, scale, orientation: right
 raw.json is already projected: tenths of a metre, x east, y north, origin 57.050 N 9.922 E, no rotation, no mirror. In the game z = -north. Fjord north of the centre, Nørresundby north of the fjord, station south, Vesterbro runs onto Limfjordsbroen, Jomfru Ane Gade is just south of the harbour. Metres per degree are those of a sphere (111320, times cos 57.05), so the town is 0.25 % too narrow east to west and 0.04 % short north to south: 3 m over 1.3 km. Not what he sees.
 
-## Wrong, in order of harm
+## Wrong before this round, in order of harm
 1. **The six race routes were laid over the town in free drive too, as ribbons of asphalt that are not the real streets.** 16.3 km of ribbon, 12.6 to 16.6 m wide. Of what they painted as road, 30 % (harbour) to 56 % (vestby) is not road in life: it is pavement, cycle track, island or verge (`data/crosswidth.py`). Corners were smoothed to 14 to 19 m. These are Vesterbro, Borgergade, Østerågade, Boulevarden, Jyllandsgade, Nyhavnsgade, Kastetvej: the streets everybody knows. Every junction on them lost its corners, islands, slip lanes and crossings.
    Correction: the first version of this file said "off the real line, worst 25.6 m" and compared widths of 16 m with 6 to 10 m. Both were unfair. The 25.6 m was Toldbod Plads, a walking street the script did not count, and the widths set a whole dual street against one half of it. Counted properly the race lines were off by 0.7 to 2.0 m on average, 5.8 to 10.4 m at worst, and on dual streets most of that is on purpose: the line runs along the island.
 2. **The pedestrian heart of the town is not drawn.** Only 8 % of pedestrian streets has any surface: Bispensgade, Algade, Gravensgade, Jomfru Ane Gade, Nytorv, Gammeltorv, Slotspladsen show as the gravel of a back yard. Cycle tracks 41 % (where they fall under a widened road), footways 12 %, paths 4 %. Vesterbro has no cycle tracks at all.
@@ -35,3 +35,20 @@ Heights come from a real height grid (160 x 130 points, about 36 m), smoothed: t
 
 ## Names
 3,535 named stretches: every one carries the OSM name of its place.
+
+## After this round
+`data/overlays/after_all.jpg`, `after_A0..D3.jpg` (1 km tiles, A x -1600, B -600, C 400, D 1400; 0 z -2000, 1 -1000, 2 0, 3 1000): the surfaces as the game draws them, OSM centre lines blue, race barriers red.
+
+| | before | after |
+|---|---|---|
+| car streets of the extract inside the playable box | 194 of 358 km (54 %) | 314 km (88 %) |
+| position error of public streets, median / 95 % | 0.00 / 0.48 m | 0.00 / 0.46 m |
+| points more than 3 m from a drivable line | 1.8 % | 0.7 % |
+| streets cut where they go on in life | 53 | 1 (Strøybergsvej, x -2138); 20 more stop at a tunnel or a passage in a house |
+| walking streets drawn | 8 % | 98 % |
+| cycle tracks / footways / paths drawn | 41 / 12 / 4 % | 97 / 98 / 98 % |
+| asphalt of the race ribbons that is not road | 30 to 56 % | no ribbon but on the deck of Limfjordsbroen |
+| houses drawn | about 7,400 (worked out from the old rule) | 9,447 of 9,753 over 40 m2 and sheds in the middle |
+| names of stretches against OSM | 0 of 3,535 wrong | 0 wrong |
+
+Not 1:1 yet: levels (list above; under Limfjordsbroen Strandvejen has 1.4 to 2.2 m of headroom where a car needs 2.5 and life has over 4); passages through houses are closed; the race corridor between the barriers takes in cycle track and pavement where the carriageway is narrower than 10 to 12 m; two short links of the races cross an island or a forecourt (ostby 43 m, vestby 30 m); houses in the new outer area over 100 m2 only, villas as plain rectangles, no lamps, trees or parked cars there yet; pavements are 2.2 to 2.5 m where OSM does not map them; the motorway tunnel is not built.
