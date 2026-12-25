@@ -94,9 +94,9 @@ const C = { x: 0, y: 0, z: 0, bs: 0, bt: 0, bf: 0, br: 0, B: 0, hs: 0, hr: 0, hw
 function makeField(d) {
   const L = d.l, zf = -d.wb / 2 - d.fo, zr = zf + L, za = [-d.wb / 2, d.wb / 2], R = d.R;
   const plan = spl(d.plan), sh = spl(d.sh), top = spl(d.top), nose = spl(d.nose), tail = spl(d.tail), kc = spl(d.kc), kt = spl(d.kt);
-  const crown = spl(d.crown), gw = spl(d.gw), roof = spl(d.roof), ku = spl(d.ku ?? .03), under = spl(d.under), ridge = spl(d.ridge ?? 0), sc = spl(d.scallop ?? 0);
+  const crown = spl(d.crown), gw = spl(d.gw), roof = spl(d.roof), ku = spl(d.ku ?? .03), under = spl(d.under), ridge = spl(d.ridge ?? 0), sc0 = spl(d.scallop ?? 0), scCap = Array.isArray(d.scallop) ? .78 * max(...d.scallop.map(p => p[1])) : 0, sc = scCap > 0 ? z => scCap * Math.tanh(sc0(z) / scCap) : sc0; // the hollow in the side keeps one depth along the doors, so its highlight runs straight instead of closing into rings
   const up = d.up ?? .5, lo = d.lo ?? .06, upc = d.upc ?? .6, Ra = R + d.gapA, fw = d.flareW, [fa0, fa1] = d.flare, scy = d.scy ?? .47, sch = d.sch ?? .15;
-  const [bw2, bw4] = d.bowF, [br2, br4] = d.bowR, kf = d.kf, kr = d.kr, rx = d.ridgeX ?? .6, rw = d.ridgeW ?? .13;
+  const loc = d.loc ?? .14, lo2 = lo - loc * .36; const [bw2, bw4] = d.bowF, [br2, br4] = d.bowR, kf = d.kf, kr = d.kr, rx = d.ridgeX ?? .6, rw = d.ridgeW ?? .13;
   const plane = (p, q) => { const dz = q[0] - p[0], dy = q[1] - p[1], l = hypot(dz, dy); return [p[0], p[1], -dy / l, dz / l, dz / l, dy / l, l]; };
   const W1 = plane(d.ws[0], d.ws[1]), W2 = plane(d.rw[1], d.rw[0]);
   const wsb = d.wsBow ?? .16, rwb = d.rwBow ?? .12, wsu = d.wsBulge ?? .03, rwu = d.rwBulge ?? .02;
@@ -119,7 +119,7 @@ function makeField(d) {
     let fl = 0;
     { const ay = (y - by) * (y > by ? aS : 1), al = Ra + fw; let az = z - za[0]; if (az < al && -az < al) { const r = sqrt(az * az + ay * ay); if (r < al) fl += fa0 * (1 - s5((r - Ra) / fw)); } az = z - za[1]; if (az < al && -az < al) { const r = sqrt(az * az + ay * ay); if (r < al) fl += fa1 * (1 - s5((r - Ra) / fw)); } }
     let scal = 0; if (zC !== 0) { const sy = (y - scy - z * scT) / sch; scal = zC * Math.exp(-sy * sy); }
-    const lower = x - W - fl + scal - lo * dy;
+    const lower = x - W - fl + scal - lo2 * dy + loc * dy * dy; // the side below the shoulder is crowned, never flat: reflections run along it
     const upper = x - W - fl * .75 + up * dy + upc * dy * abs(dy);
     const bs = smax(lower, upper, zK) / 1.08;
     const x2 = x * x, rq = (x - rx) / rw;
