@@ -427,7 +427,7 @@ for bi,b in enumerate(B):
                 if (i+seed)%3!=1 or (nb>3 and i in(0,nb-1)): continue
                 ce=a_+d*(i+.5)*bw_b;A_,B_=ce-d*W_,ce+d*W_;A2,B2=A_+o*D_,B_+o*D_
                 for f_i in range(1,floors):
-                    z0=y0+.4+f_i*fhb-.14;z1=z0+1.14;v3=lambda q_,z:(q_[0],z,-q_[1]);mp=(13 if gl_ else 3,seed,1 if gl_ else floors,1);NB_+=1
+                    z0=y0+.4+f_i*fhb-.14;z1=z0+1.14;v3=lambda q_,z:(q_[0],z,-q_[1]);mp=(13 if gl_ else 3,seed,1 if gl_ else 0,65);NB_+=1
                     tri(m,(v3(A2,z0),v3(B2,z0),v3(B2,z1),v3(A2,z1)),((0,0),(1,0),(1,.6),(0,.6)),np.array([o[0],0,-o[1]]),mp,bc_,(0,1,2,0,2,3))
                     tri(m,(v3(A_,z0),v3(A2,z0),v3(A2,z1),v3(A_,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([-d[0],0,d[1]]),mp,bc_,(0,1,2,0,2,3))
                     tri(m,(v3(B2,z0),v3(B_,z0),v3(B_,z1),v3(B2,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([d[0],0,-d[1]]),mp,bc_,(0,1,2,0,2,3))
@@ -536,8 +536,10 @@ for k,m in sorted(cells.items()):
     P_=np.array([v[:3] for v in m.v]);a['p'][:,0]=np.round(P_[:,0]/.08);a['p'][:,1]=np.round(P_[:,1]/.02);a['p'][:,2]=np.round(P_[:,2]/.08);uv=np.array([v[3:5] for v in m.v]);a['uv'][:,0]=np.round(np.clip(uv[:,0]%600,0,1300)/.02) if 0 else np.round(np.clip(uv[:,0],0,1310)/.02);a['uv'][:,1]=np.round(np.clip(uv[:,1]+2,0,1300)/.02)
     a['n'][:,:3]=np.round(np.array([v[5] for v in m.v])*127);a['m']=np.array([v[6] for v in m.v]);a['c']=np.array([(*v[7],140) if len(v[7])==3 else v[7] for v in m.v])
     # share equal corners
-    u,inv=np.unique(a,return_inverse=True);ix=inv[np.array(m.i)].astype(np.uint32)
-    lo=P_.min(0);hi=P_.max(0);meta.append({'v':vb,'n':len(u),'i':len(ib)//4,'c':len(ix),'b':[round(float(x),1) for x in (*lo,*hi)]});buf+=u.tobytes();ib+=ix.tobytes();vb+=len(u)
+    # the small things (chimneys, eaves, dormers, balconies, what stands on flat roofs) go last in the list, so a far cell can be drawn without them
+    ti=np.array(m.i).reshape(-1,3);mm_=a['m'][ti[:,0]];fine=((mm_[:,0]<9)&(mm_[:,2]==0))|((mm_[:,0]>=9)&(mm_[:,2]==1))|(mm_[:,0]==8)|(mm_[:,0]==13);ti=np.vstack([ti[~fine],ti[fine]]);nc0=int((~fine).sum())*3
+    u,inv=np.unique(a,return_inverse=True);ix=inv[ti.ravel()].astype(np.uint32)
+    lo=P_.min(0);hi=P_.max(0);meta.append({'v':vb,'n':len(u),'i':len(ib)//4,'c':len(ix),'f':nc0,'b':[round(float(x),1) for x in (*lo,*hi)]});buf+=u.tobytes();ib+=ix.tobytes();vb+=len(u)
 log('bytes',len(buf),len(ib),'stride',a.dtype.itemsize,'unique verts',vb);open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)
 # ---------- lamps, trees, signals ----------
 lamps=[[*(np.array(e['p'])/10)] for e in D['h'] if e['t']=='n' and e['g'].get('highway')=='street_lamp'];osm=len(lamps);lt=[tuple(l) for l in lamps]
