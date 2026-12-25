@@ -461,7 +461,8 @@ export class Town {
     for (const q of this.P) { const V = abs(q.v); if (V > .15 && q.hw > .5) { if (q.hurt && V > HURT && this.down < this.maxDown && !((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 1600 && this.minor(p))) this.risk(p, q, V, dt); else this.flee(p, q, V, dt, 1.12, 1.35); } } // the player last: nothing may push anybody back in front of him
   }
   // a child, or somebody who has a child along: never knocked over
-  minor(p) { const k = o => this.kid ? this.kid(o.seed) : o.kid; if (k(p) || p.mate >= 0 && k(this.people[p.mate])) return true; for (const o of this.people) if (o.on && o.mate === p.i && k(o)) return true; return false; }
+  minor(p) { if (this.small(p) || p.mate >= 0 && this.small(this.people[p.mate])) return true; for (const o of this.people) if (o.on && o.mate === p.i && this.small(o)) return true; return false; }
+  small(o) { return this.kid ? this.kid(o.seed) : o.kid; }
   // ---- the player's car and somebody grown up: they see it, start, and jump if there is time. If not, they are knocked over (children never are: flee takes them out of the way whatever happens)
   risk(p, q, V, dt) {
     const fx = sin(q.a), fz = -cos(q.a), dx = p.x - q.x, dz = p.z - q.z, l = dx * fx + dz * fz, s = dz * fx - dx * fz; if (l < -q.hl - 1.5 || l > q.hl + 3 + V * 2 || abs(s) > q.hw + 6) { p.rx = 0; return; }
