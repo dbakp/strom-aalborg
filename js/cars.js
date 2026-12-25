@@ -299,7 +299,7 @@ class Shell {
     const { P, T, N, f } = this, n = new Float64Array(P.length);
     for (let t = 0; t < T.length; t += 4) { const [a, b, c] = [T[t] * 3, T[t + 1] * 3, T[t + 2] * 3], ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { n[q] += x; n[q + 1] += y; n[q + 2] += z; } }
     for (let i = 0; i < n.length; i += 3) { if (P[i] === 0) n[i] = 0; const l = hypot(n[i], n[i + 1], n[i + 2]); if (l > 1e-12) { const a = N[i] + n[i] / l, b = N[i + 1] + n[i + 1] / l, c = N[i + 2] + n[i + 2] / l, m = hypot(a, b, c) || 1; N[i] = a / m; N[i + 1] = b / m; N[i + 2] = c / m; }
-      const x = P[i], y = P[i + 1], z = P[i + 2], q = z > 0 ? 1 : -1; f.ev(x, y, z); if (C.B < C.H && max(C.bf, C.br) > -.07 && x < f.d.w * .5 - .2) { const e = clamp((y - .45) * .35, -.12, .25), h = hypot(x * .45, e, 1); N[i] = x * .45 / h; N[i + 1] = e / h; N[i + 2] = q / h; } }
+      const x = P[i], y = P[i + 1], z = P[i + 2], q = z > 0 ? 1 : -1; f.ev(x, y, z); if (C.B < C.H && x < f.d.w * .5 - .2) { const k = ss(-.16, -.02, max(C.bf, C.br)); if (k > 0) { const e = clamp((y - .45) * .35, -.12, .25), h = hypot(x * .45, e, 1), a = lerp(N[i], x * .45 / h, k), b = lerp(N[i + 1], e / h, k), c = lerp(N[i + 2], q / h, k), m = hypot(a, b, c) || 1; N[i] = a / m; N[i + 1] = b / m; N[i + 2] = c / m; } } }
   }
   ao(i) {
     const { P, N, f } = this, A = this.A ??= []; if (A[i] !== undefined) return A[i];
@@ -587,7 +587,7 @@ function carve(sh, d, lod, show = false) {
   if (lod < 2) sh.cut('paint', (x, y, z) => max(C.B - e - .005 - C.k, C.H - lerp(.05, .012, ss(cw - .12, cw + .1, z)) - C.k, smin(z - cw, dlo(z, y) - .03, .10), .6 - y), 'seal');
   if (lod < 2) for (const b of d.pillars ?? []) { const p = poly(b); sh.cut('glass', (x, y, z) => p(z, y), 'pillar', (x, y, z) => C_side(f, x, y, z) > -.1); }
   sh.guides = d.cuts.filter(c => (c.t === 'drl' || c.t === 'tail') && c.g.line && M[c.m].uv).map(c => ({ t: c.t, line: c.g.line, uv: M[c.m].uv, len: c.g.line.reduce((a, p, i, L) => i ? a + hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0, 0), loop: c.g.line[0][0] === c.g.line.at(-1)[0] && c.g.line[0][1] === c.g.line.at(-1)[1] }));
-  for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod) continue; let c = c0; if (c.t === 'beam' && hi) continue; if (show && c.t === 'slat' && d.comb) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; if ((c.t === 'drl' || c.t === 'tail') && c.g.line) c = { ...c, g: stroke(c.g.line, .0105) }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
+  for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod && !(lod === 2 && c0.t === 'grille') && !(lod === 2 && c0.t === 'mask' && (c0.m === 'R' || c0.m === 'F'))) continue; let c = c0; if (c.t === 'beam' && hi) continue; if (show && c.t === 'slat' && d.comb) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; if ((c.t === 'drl' || c.t === 'tail') && c.g.line) c = { ...c, g: stroke(c.g.line, .0105) }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
   if (lod === 1) sh.refine(['paint'], 11, .08, 1, (x, y, z) => y > .45 && (z < f.zf + 1.1 || z > f.zr - .5)); if (show) details(sh, d, M); if (hi) sh.refine(['paint'], show ? 12 : 20, show ? .034 : .055, 1, (x, y) => y > .3);
   const joints = []; if (hi) { const A = .62, r = f.Ra + (d.clad ?? 0) + .004, z0 = f.za[0] - r * cos(A), z1 = f.za[1] + r * cos(A), y = f.by + r * sin(A), j = d.joint ?? [.05, .05]; // bumper to wing, front and rear: from the arch towards the lamps
     joints.push({ m: 'S', g: poly([[f.zf - .4, y + j[0] * 4, 0], [z0, y, 0], [z0 + .04, -1, 0], [f.zf - .4, -1, 0]], 0) }, { m: 'S', g: poly([[f.zr + .4, y + j[1] * 4, 0], [z1, y, 0], [z1 - .04, -1, 0], [f.zr + .4, -1, 0]], 0) }); }
@@ -632,7 +632,7 @@ function loftG(loops, styles, fil) {
 }
 function wheel(buf, d, lod, rim = 0, show = false) {
   const w = rimOf(d, rim), R = d.R, hw = w.hw ?? .118, rr = w.rr ?? R * .735, seg = show ? 64 : [34, 18, 8][lod], T = S.tyre;
-  const L2 = { c: [.16, .165, .17], r: .42, m: .6 };
+  const L2 = { c: [.27, .275, .285], r: .36, m: .6 };
   if (lod === 2) { put(buf, lathe([[-hw * .4, R, T], [hw, R, T], [hw, rr, L2], [hw * .7, .02, L2]], 9), null, T); return; }
   put(buf, lathe(tyreProf(hw, rr, R, show ? 2 : 1, show ? [-.060, -.021, .021, .060] : [], lod), seg), null, T);
   // rim: rolled lip, a machined lip face, the step down to the spokes, barrel and drop centre
@@ -1269,7 +1269,7 @@ const wheelCache = {};
 function wheelGeo(id, lod, rim, show) { const k = [id, lod, rim, show ? 1 : 0].join(); if (wheelCache[k]) return wheelCache[k]; const w = new Buf(); wheel(w, CARS[id], lod, rim, show); return wheelCache[k] = w.geometry(lod < 2); }
 
 /* ------------------------------------------------------------------ geometry assembly with caching */
-const QL = [{ nf: 7, nm: 27, nr: 8, nt: 25 }, { nf: 6, nm: 22, nr: 7, nt: 19 }, { nf: 4, nm: 8, nr: 4, nt: 9, fan: [.58, .92, 1.22, PI / 2] }, { nf: 4, nm: 16, nr: 4, nt: 14 }, { nf: 10, nm: 44, nr: 11, nt: 36 }];
+const QL = [{ nf: 7, nm: 27, nr: 8, nt: 25 }, { nf: 6, nm: 22, nr: 7, nt: 19 }, { nf: 5, nm: 10, nr: 5, nt: 11, fan: [.42, .74, 1.02, 1.28, PI / 2] }, { nf: 4, nm: 16, nr: 4, nt: 14 }, { nf: 10, nm: 44, nr: 11, nt: 36 }];
 const cache = {};
 function build(id, lod, show = false, rich = false) {
   rich = rich && lod === 1; const k = id + lod + (show ? 's' : '') + (rich ? 'r' : ''); if (cache[k]) return cache[k];
