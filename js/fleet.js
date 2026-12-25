@@ -203,7 +203,7 @@ const LAMPS = `uniform float uTime;
 vec3 lampOf(float e,vec3 c){ // what each kind of lamp gives, by day and by night
   if(e<.5)return vec3(0.); float n=uNight,on=step(3.5,mod(vB.w,8.)); float bl=vFl.x>0.?vB.z:vB.y;
   if(e<1.5)return c*(.25+on*mix(1.2,16.,n)); if(e<2.5)return bl>.5?vec3(1.,.36,.03)*(bl>1.5?mix(5.,5.,n):.05):c*on*mix(2.4,6.,n);
-  if(e<3.5){ if(bl>.5&&abs(vFl.x)>.66)return vec3(1.,.36,.03)*(bl>1.5?mix(4.,4.,n):.02); return c*(on*mix(1.2,8.5,n)+vB.x*12.); } if(e<4.5)return c*(vB.x*11.+on*n*.9); if(e<6.5)return c*(bl>1.5?mix(9.,8.,n):.0);
+  if(e<3.5){ if(bl>.5&&abs(vFl.x)>.66)return vec3(1.,.36,.03)*(bl>1.5?mix(4.,4.,n):.02); return c*(on*mix(1.6,14.,n)+vB.x*16.); } if(e<4.5)return c*(vB.x*11.+on*n*.9); if(e<6.5)return c*(bl>1.5?mix(9.,8.,n):.0);
   if(e<7.1)return c*mix(.25,3.0,n); if(e<7.3)return vec3(1.,.84,.60)*n*.62; if(e<7.7)return c*vec3(1.,.90,.74)*(n*.55+.04); if(e<8.5)return vec3(0.); if(e<9.5){ float a=uTime*7.; return vec3(1.,.40,.02)*(.3+18.*pow(max(0.,.5+.5*cos(a+atan(vFl.x,vFl.z))),8.)); } return c*(.05+on*(1.+.6*n)); }
 `;
 const FCOLOR = `
