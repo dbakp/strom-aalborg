@@ -72,7 +72,9 @@ class Roof:
             if .05 < x < top - .05: lv.append(x)
         lv = sorted(set(lv)); lv = [x for i, x in enumerate(lv) if i == 0 or x - lv[i - 1] > .05]
         if top > lv[-1] + .02: lv.append(top)
-        s.lv = lv; s.D = [D(x) for x in lv]; s.B = [d.boundary for d in s.D]; s.R = [d.intersection(C) for d in s.D]; s.capped = capped
+        s.lv = lv; s.D = [D(x) for x in lv]
+        for i in range(1, len(s.D)): s.D[i] = s.D[i].intersection(s.D[i - 1]) # a mitre may stand out beyond the ring before it: rings are kept inside one another, so no two pieces of roof overlap
+        s.B = [d.boundary for d in s.D]; s.R = [d.intersection(C) for d in s.D]; s.capped = capped
     def depth(s, P):
         P = np.asarray(P, float).reshape(-1, 2); pts = shapely.points(P); n = len(s.lv); din = np.array([shapely.distance(pts, d) for d in s.D]); db = np.array([shapely.distance(pts, b_) for b_ in s.B])
         k = np.zeros(len(P), int)

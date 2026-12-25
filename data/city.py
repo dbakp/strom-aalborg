@@ -369,9 +369,11 @@ for bi,b in enumerate(B):
         if kind=='mansard': sl_e=2.9;d1=ov+.95;f_=R_.pw([(0,0),(d1,d1*sl_e),(d1+40,d1*sl_e+40*.36)]);forced=(d1,);capd=min(d1+4.5,short/2+ov+.3)
         else: f_=R_.pw([(0,0),(200,200*sl)])
         C_,ext_=R_.plan(q,kinds,ov,push);RF=R_.Roof(C_,ext_,f_,forced,cap=capd);zb_=ys-float(f_(ov));ms_=RF.mesh()
-        for v,h_,ix in ms_: roofs.append((np.c_[v,zb_+h_],ix))
         ar_=R_.area_of(ms_)
-        if abs(ar_-C_.area)>max(.08,.006*C_.area): CHK['holes'].append([bi,round(float(c[0]),1),round(float(-c[1]),1),round(ar_,2),round(C_.area,2)])
+        if abs(ar_-C_.area)>max(.08,.006*C_.area): # a roof that does not cover exactly what it should is not built: the house gets a flat one
+            CHK['holes'].append([bi,round(float(c[0]),1),round(float(-c[1]),1),round(ar_,2),round(C_.area,2)]);RF=None;kind='flat';ov=0.;zb_=ys;v,ix=tess(q);roofs.append((np.c_[v,np.full(len(v),ys-.0)],ix))
+        else:
+            for v,h_,ix in ms_: roofs.append((np.c_[v,zb_+h_],ix))
     ybase=y0+b['min']
     shop=b['dc']<620 and b['a']>80 and st in('red','yellow','plaster','white') ;u0=0;bay=2.5+(seed%7)*.12
     fr=0;TOPS=[]
