@@ -1,6 +1,6 @@
 // Street-level detail on the real houses: cornices, karnapper, balconies, doors, shops, neon, flags and bikes. Merged per 60 m block.
 import * as THREE from '../lib/three.module.min.js';
-import { U, attach } from './gfx.js';
+import { U, attach, faded, fadeOwn, fadeR } from './gfx.js';
 import { egg } from './track.js';
 export const MATERIALS = [], uNight = U.uNight;
 const Q = 400, CELL = 60, fr = Math.fround, PI = Math.PI, { min, max, abs, floor, ceil, round, sin, cos, hypot } = Math;
@@ -371,7 +371,7 @@ export function buildDetail(J, o = {}) {
 export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) return r.value; await wait(); } }
 function* buildDetailSteps(J, o, slice) {
   const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : 36), group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
-  const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); yield;
+  const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); const solid1 = faded(solid, 'det1'); fadeOwn(solid, 'det0'); fadeOwn(air, 'det2'); yield;
   // the ground, and how far every spot is from the race lines
   const g = J.world.grid, h = (x, z) => { const u = max(0, min(g.w - 1.001, (x - g.x0) / g.s)), v = max(0, min(g.h - 1.001, (z - g.z0) / g.s)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = g.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; };
   const GC = 24, grid = new Map(), key = (i, j) => i * 100003 + j; TK.forEach((id, ti) => { const t = J.tracks?.[id]; if (t) for (let i = 0; i < t.x.length; i++) { const x = t.x[i], z = -t.n[i], k = key(floor(x / GC), floor(z / GC)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(x, z, t.hw[i], ti); } });
@@ -390,10 +390,14 @@ function* buildDetailSteps(J, o, slice) {
   yield; const list = [], bufs = [new Buf(1 << 17), new Buf(1 << 17), new Buf(1 << 14)]; let tris = 0, t0 = performance.now(); [A, S, G] = bufs;
   for (const c of cells.values()) {
     for (const b of bufs) b.nv = b.ni = 0; for (const w of c.w) { B = A; house(w, c, env); }
-    const e = { x: c.x, z: c.z, r: 0, m: [null, null, null] }; bufs.forEach((b, i) => { if (!b.ni) return; const m = mesh(b, i === 2 ? air : solid, c, i); m.castShadow = i === 0; if (i === 2) m.renderOrder = 8; e.m[i] = m; e.r = max(e.r, m.geometry.boundingSphere.radius / Q); tris += b.ni / 3; group.add(m); }); if (e.r) { const q = e.m[0] || e.m[1] || e.m[2], s = q.geometry.boundingSphere.center; e.x = c.x + s.x / Q; e.z = c.z + s.z / Q; list.push(e); }
+    const e = { x: c.x, z: c.z, r: 0, m: [null, null, null] }; bufs.forEach((b, i) => { if (!b.ni) return; const m = mesh(b, i === 2 ? air : i ? solid1 : solid, c, i); m.castShadow = i === 0; if (i === 2) m.renderOrder = 8; e.m[i] = m; e.r = max(e.r, m.geometry.boundingSphere.radius / Q); tris += b.ni / 3; group.add(m); }); if (e.r) { const q = e.m[0] || e.m[1] || e.m[2], s = q.geometry.boundingSphere.center; e.x = c.x + s.x / Q; e.z = c.z + s.z / Q; list.push(e); }
     if (performance.now() - t0 > slice) { yield; t0 = performance.now(); }
   }
-  A = S = G = B = null; const lim = [far, near, min(far, near * 1.7)];
-  const update = cams => { for (let i = 0; i < list.length; i++) { const e = list[i]; let d = 1e9; for (let k = 0; k < cams.length; k++) d = min(d, Math.sqrt(egg(e.x - cams[k].x, e.z - cams[k].z, cams[k]))); d -= e.r * .7; for (let k = 0; k < 3; k++) if (e.m[k]) e.m[k].visible = d < lim[k]; } };
+  A = S = G = B = null; const lim = [far, near, min(far, near * 1.7)]; { let rm = 0; for (const e of list) rm = max(rm, e.r); lim.forEach((l, k) => fadeR('det' + k, l - .3 * rm - 1, k === 1 ? 6 : 9)); } // each piece is whole inside its ring before the ring shows it
+  // a piece goes to the graphics chip before it is wanted: one piece a frame, drawn with nothing in it, so that no frame carries several at once
+  for (const e of list) { e.u = 0; for (const m of e.m) if (m) m.geometry.addEventListener('dispose', () => { e.u = 0; }); } let held = null;
+  const update = cams => { if (held) { for (const m of held.m) if (m) { m.frustumCulled = true; m.geometry.setDrawRange(0, Infinity); } held = null; } let pick = null, pd = 1e9;
+    for (let i = 0; i < list.length; i++) { const e = list[i]; let d = 1e9; for (let k = 0; k < cams.length; k++) d = min(d, Math.sqrt(egg(e.x - cams[k].x, e.z - cams[k].z, cams[k]))); d -= e.r * .7; for (let k = 0; k < 3; k++) if (e.m[k]) e.m[k].visible = d < lim[k]; if (!e.u && d < far + 24 && d < pd) { pd = d; pick = e; } }
+    if (pick) { pick.u = 1; held = pick; const empty = pd >= far; pick.m.forEach((m, k) => { if (!m) return; m.frustumCulled = false; if (!m.visible || empty) { m.visible = true; m.geometry.setDrawRange(0, 0); } }); } };
   return { group, update, tris, chunks: list, materials: MATERIALS };
 }

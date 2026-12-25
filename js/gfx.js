@@ -6,7 +6,16 @@ export const CONES = 6;
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) } };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) }, uEgg: { value: new THREE.Vector2() } };
+// things come and go in a dither, never at once. Each kind has a row: gone beyond x (over 1/y metres), and for the plain far model gone nearer than z (over 1/w metres).
+// The distance is the same egg the lists are kept with: long ahead of the camera, short behind it (or plain metres with radial). EGG[i] is the way view i looks.
+export const EGG = [], ROWS = {}; let fid = 1 << 24;
+const row = k => ROWS[k] ??= new THREE.Vector4(1e9, 1, -1e4, 1);
+export const fadeR = (k, out, wo = 8, inn = -1e4, wi = 1) => row(k).set(out, 1 / wo, inn, 1 / wi);
+// a material of your own gets a row
+export function fadeOwn(m, k, radial) { const own = m.onBeforeCompile, v = m._fk = row(k); if (m.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey) { const ck = own.toString(); m.customProgramCacheKey = () => ck; } m.defines = { ...(m.defines || {}), FADE: '', ...(radial ? { FADER: '' } : {}) }; m.onBeforeCompile = function (sh, r) { own.call(m, sh, r); sh.uniforms.uFadeK = { value: v }; }; return m; }
+// a shared material once more, for one kind of thing: it follows the first in everything but its row. One program serves all rows.
+export function faded(m, k, radial) { const C = m._fd ??= {}, c = k + (radial ? 'r' : ''); if (C[c]) return C[c]; const o = C[c] = Object.create(m), v = o._fk = row(k); Object.defineProperty(o, 'id', { value: fid++ }); o.uuid = THREE.MathUtils.generateUUID(); o._listeners = undefined; o._fd = {}; Object.defineProperty(o, 'defines', { get() { return o._df && o._ds === m.defines ? o._df : (o._ds = m.defines, o._df = { ...(m.defines || {}), FADE: '', ...(radial ? { FADER: '' } : {}) }); }, set() { } }); o.onBeforeCompile = function (sh, r) { m.onBeforeCompile.call(m, sh, r); sh.uniforms.uFadeK = { value: v }; }; return o; }
 export const SKY = /* glsl */`
 uniform vec3 uSun,uZen,uMidA,uMidB,uHorA,uHorB,uGlow,uClA,uClB; uniform vec4 uSkyP;
 vec3 skyBase(vec3 d){
@@ -54,6 +63,10 @@ uniform float uHaze,uNight,uWet,uShow; uniform highp sampler2DShadow uFar; unifo
 #ifdef LIVECUBE
 uniform samplerCube uCube;
 #endif
+uniform vec2 uEgg;
+#ifdef FADE
+uniform vec4 uFadeK;
+#endif
 uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS; uniform vec4 uFill;
 // clouds passing over the ground: one warped wave, about 300 m across
 float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
@@ -92,7 +105,7 @@ C.opaque_fragment = C.opaque_fragment.replace('gl_FragColor = vec4( outgoingLigh
 #ifdef CARMASK
  gl_FragColor.a*=2.;
 #endif`);
-C.fog_fragment = '#ifdef USE_FOG\n{float hz=hazeF(vFogW);gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vFogW);\n#ifdef REFLECTS\ngl_FragColor.a=mix(gl_FragColor.a,1.,hz);\n#endif\n}\n#endif';
+C.fog_fragment = '#ifdef USE_FOG\n#ifdef FADE\n{vec2 fd=vFogW.xz-cameraPosition.xz;\n#ifdef FADER\nfloat fe=length(fd);\n#else\nfloat fa=dot(fd,uEgg),fe=dot(uEgg,uEgg)>.5?length(vec2(fa>0.?fa*.4:fa*1.5,fd.x*uEgg.y-fd.y*uEgg.x)):length(fd);\n#endif\nvec4 fr=uFadeK;ivec2 fp=ivec2(gl_FragCoord.xy);int fq=fp.x^fp.y;float fh=(float(((fq&1)<<3)|((fp.y&1)<<2)|(fq&2)|((fp.y&2)>>1))+.5)/16.;if((fr.x-fe)*fr.y<fh||(fe-fr.z)*fr.w<1.-fh)discard;}\n#endif\n{float hz=hazeF(vFogW);gl_FragColor.rgb=applyHaze(gl_FragColor.rgb,vFogW);\n#ifdef REFLECTS\ngl_FragColor.a=mix(gl_FragColor.a,1.,hz);\n#endif\n}\n#endif';
 C.lights_fragment_begin = C.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, m => m + `
   #ifdef USE_FOG
   { float ff=smoothstep(uFocus.w*.72,uFocus.w,length(vFogW.xz-uFocus.xz)); if(ff>0.) directLight.color*=mix(1.,farShade(vFogW+inverseTransformDirection(geometryNormal,viewMatrix)*.55),ff); directLight.color*=cloudS(vFogW.xz); }
@@ -241,11 +254,20 @@ export class Gfx {
   bakeFar(cx, cz, rx, rz) { // depth of the still world from the sun, around one track
     const w = this.o.far, h = w, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10), c = new THREE.Vector3(cx, 20, cz); let mx = 0, my = 0, mz = 0; for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? rx : -rx, i & 2 ? 45 : -25, i & 4 ? rz : -rz); mx = Math.max(mx, Math.abs(p.dot(this.lx))); my = Math.max(my, Math.abs(p.dot(this.ly))); mz = Math.max(mz, Math.abs(p.dot(sunDir))); }
     cam.left = -mx; cam.right = mx; cam.top = my; cam.bottom = -my; cam.near = 1; cam.far = mz * 2 + 20; cam.up.copy(this.ly); cam.position.copy(c).addScaledVector(sunDir, mz + 10); cam.lookAt(c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-    this.farRT?.dispose(); const rt = this.farRT = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), s = this.scene, hid = []; { const d = rt.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; } this.sky.visible = false; this.r.shadowMap.autoUpdate = false;
-    s.traverse(o => { if (o.isMesh || o.isPoints) { if ((o.userData.noBake || !(o.castShadow || o.userData.farCast)) && o.visible) { o.visible = false; hid.push(o); } else if (o.visible) { o.userData.mm = o.material; o.material = o.userData.bake ?? (this.bm ??= new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false })); } } });
+    const mk = () => { const rt = new THREE.WebGLRenderTarget(w, h, { depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), d = rt.depthTexture; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return rt; }, s = this.scene, hid = [], bm = this.bm ??= new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide, fog: false });
+    // a short hop with the same sun (driving on in free drive): the houses are drawn into a second picture a slice a frame, and the two change places when it is whole. No frame carries the whole town.
+    const A = this.farAt, hop = !!(A && this.farRT && U.uFar.value && A[2] === rx && Math.hypot(cx - A[0], cz - A[1]) < 420 && A[3].distanceToSquared(sunDir) < 1e-8); this.farAt = [cx, cz, rx, sunDir.clone()]; this.fj = null;
+    if (hop) { const rt = this.farB ??= mk(), now = [], later = []; let tris = 0; s.traverseVisible(o => { if (!(o.isMesh || o.isPoints) || o.userData.noBake || !(o.castShadow || o.userData.farCast)) return; if (o.isInstancedMesh || o.geometry.isInstancedBufferGeometry) now.push(o); else { const g = o.geometry, n = (g.index ? g.index.count : g.attributes.position.count) / 3; later.push([o, n]); tris += n; } });
+      const per = Math.max(60000, tris / 14), groups = [now]; let cur = [], acc = 0; for (const [o, n] of later) { cur.push(o); acc += n; if (acc >= per) { groups.push(cur); cur = []; acc = 0; } } if (cur.length) groups.push(cur); cam.layers.set(5); if (!this.l5) { this.l5 = 1; s.traverse(o => { if (o.isLight) o.layers.enable(5); }); } this.fj = { rt, cam, groups, i: 0, M: new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse) }; this.bakeStep(); return; }
+    const rt = this.farRT ??= mk(); this.sky.visible = false; this.r.shadowMap.autoUpdate = false;
+    s.traverse(o => { if (o.isMesh || o.isPoints) { if ((o.userData.noBake || !(o.castShadow || o.userData.farCast)) && o.visible) { o.visible = false; hid.push(o); } else if (o.visible) { o.userData.mm = o.material; o.material = o.userData.bake ?? bm; } } });
     this.r.setRenderTarget(rt); this.r.clear(); this.r.render(s, cam); this.r.setRenderTarget(null); this.sky.visible = true; this.r.shadowMap.autoUpdate = true; hid.forEach(o => o.visible = true); s.traverse(o => { if (o.userData.mm) { o.material = o.userData.mm; o.userData.mm = null; } });
     U.uFar.value = rt.depthTexture; U.uFarM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   }
+  // one slice of the far shadows; called once a frame while a bake is under way
+  bakeStep() { const j = this.fj; if (!j) return; const r = this.r, L = j.groups[j.i], sm = r.shadowMap, au = sm.autoUpdate, nu = sm.needsUpdate, t0 = performance.now(); sm.autoUpdate = false; sm.needsUpdate = false; for (const o of L) { o.layers.enable(5); o.userData.mm = o.material; o.material = o.userData.bake ?? this.bm; }
+    r.setRenderTarget(j.rt); if (!j.i) r.clear(); r.render(this.scene, j.cam); r.setRenderTarget(null); for (const o of L) { o.layers.disable(5); o.material = o.userData.mm; o.userData.mm = null; } sm.autoUpdate = au; sm.needsUpdate = nu; this.bakeMs = Math.max(this.bakeMs || 0, performance.now() - t0);
+    if (++j.i >= j.groups.length) { this.farB = this.farRT; this.farRT = j.rt; U.uFar.value = j.rt.depthTexture; U.uFarM.value.copy(j.M); this.fj = null; } }
   size(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.r.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.sets.forEach(s => s.all.forEach(t => t.dispose())); this.sets = []; }
   set(i, w, h) {
     let s = this.sets[i]; if (s && s.w === w && s.h === h) return s; const last = s?.last; if (s) s.all.forEach(t => t.dispose()); const o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }, D = this.o.ssrDiv;
@@ -253,12 +275,16 @@ export class Gfx {
   }
   pass(m, rt) { this.fs.material = m; this.r.setRenderTarget(rt); this.r.render(this.fsS, this.fsC); }
   // ask for every program the scene needs at once, and wait for the chip without freezing the page
-  async compile(cam) { const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); }
+  async compile(cam) { const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); this.textures(); }
+  // every picture a material uses goes to the chip now, not on the frame that first shows it
+  textures() { const S = this.txs ??= new WeakMap(), r = this.r, see = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && !v.isDepthTexture && v.image && (v.image.width > 0 || v.image.data) && S.get(v) !== v.version) { S.set(v, v.version); try { r.initTexture(v); } catch { } } }; this.scene.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { for (const k in m) { const v = m[k]; if (v && typeof v === 'object') see(v); } const u = m.uniforms || r.properties.get(m).uniforms; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && typeof v === 'object') see(v); } } }); }
   // day and night need different programs. fetch the other set while nobody is waiting for it
   async other() { return this.oth ??= this.other0(); }
   async other0() { const s = this.sun, was = s.castShadow; if (this.both) return; this.both = 1; const c = new THREE.PerspectiveCamera(60, 1.6, .3, 4600); s.castShadow = !was; let p; try { this.r.setRenderTarget(null); p = this.r.compileAsync(this.scene, c); } catch { } s.castShadow = was; const t = performance.now(); try { await p; } catch { } this.slow.push('other ' + (performance.now() - t | 0)); }
   focus(x, y, z) { const R = this.shR, t = 2 * R / this.o.shadow, p = this.v.set(x, y, z), a = Math.round(p.dot(this.lx) / t) * t, b = Math.round(p.dot(this.ly) / t) * t, c = p.dot(sunDir); this.sun.target.position.set(0, 0, 0).addScaledVector(this.lx, a).addScaledVector(this.ly, b).addScaledVector(sunDir, c); this.sun.position.copy(this.sun.target.position).addScaledVector(sunDir, 210); U.uFocus.value.set(x, y, z, this.sun.castShadow ? R * .94 : .01); }
   view(i, cam, rect, fx = {}) {
+    { const e = EGG[i]; U.uEgg.value.set(e ? e[0] : 0, e ? e[1] : 0); }
+    if (!i && this.fj) this.bakeStep();
     const r = this.r, D = this.dpr * this.scale, w = Math.max(8, Math.round(rect.w * D)), h = Math.max(8, Math.round(rect.h * D)), s = this.set(i, w, h), p = this.p; U.uClS.value.y = U.uTime.value * .055; U.uClS.value.z = U.uTime.value * .021;
     { const c = cam.getWorldPosition(this.v); for (const o of this.cells) { const q = o.userData.c; o.userData.z = Math.max(0, Math.hypot(q[0] - c.x, q[2] - c.z) - o.userData.r * .8); } } r.setRenderTarget(s.main); r.clear(); r.render(this.scene, cam);
     const vpm = this.m1 ??= new THREE.Matrix4(); vpm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
