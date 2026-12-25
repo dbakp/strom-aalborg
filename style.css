@@ -161,3 +161,5 @@ body:has(#rfind.on) #rsty,body:has(#rfind.on) #rsay{visibility:hidden}#rfind{pos
 #savedT{position:fixed;left:calc(var(--sl) + 12px);bottom:calc(var(--sb) + 10px);z-index:8;display:flex;align-items:center;gap:6px;padding:6px 11px 6px 8px;border-radius:999px;background:#0b1114cc;color:var(--volt);font-size:13px;font-weight:700;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}#savedT.on{opacity:1;transform:none}#savedT svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 #sSave{margin:2px 0 0;color:var(--dim);font-size:13px;line-height:1.35}
 body:has(#end:not([hidden])) #savedT{left:auto;right:calc(var(--sr) + 12px)}
+@media(max-height:430px){#sheet #sSave{grid-area:8/2/9/3;align-self:center;margin:0;font-size:12px}.end #eTab td{padding:1px 8px;font-size:12.5px}.end #eStars .stars svg{width:22px;height:22px}.end #eStars{margin:-6px 0 2px}.end #eNote{margin:3px 0 6px;font-size:12.5px;min-height:0}}
+@media(min-height:431px){#sheet #sSave{grid-column:1/-1}}
