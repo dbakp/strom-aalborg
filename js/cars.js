@@ -1440,6 +1440,9 @@ function sharedMats() {
 // material for instanced parked cars: instanceColor tints only the paint
 export const lodMaterial = () => sharedMats().lod2;
 export const lodGeometry = id => build(id, 2).multi;
+// is the body of this car at this lod made already; and make it (a third of a second for lod 0: for quiet moments)
+export const built = (id, lod) => !!cache[id + lod];
+export const prebuild = (id, lod) => { build(id, lod); };
 
 /* ------------------------------------------------------------------ public API */
 export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1, tune = null, rich = false } = {}) {
