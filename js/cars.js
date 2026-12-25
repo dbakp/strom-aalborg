@@ -126,7 +126,7 @@ function makeField(d) {
     const bt = (y - zT + zc * x2 - (zR !== 0 ? zR * Math.exp(-rq * rq) : 0)) / 1.04;
     const bf = (zf + yN + bw2 * x2 + bw4 * x2 * x2 - z) / 1.1;
     let br = (z - zr + yT + br2 * x2 + br4 * x2 * x2) / 1.1;
-    if (pr) { const a = s5((pr[2] - x) / .05 + .5), b = s5((pr[1] - abs(y - pr[0])) / .035 + .5); br += pr[3] * a * b; }
+    if (pr) { const a = s5((pr[2] - x) / .10 + .5), b = s5((pr[1] - abs(y - pr[0])) / .075 + .5); br += pr[3] * a * b; } // long soft run-outs: the hollow for the plate must not ripple the tailgate
     let B = smax(bs, bt, zk); B = smax(B, bf, kf); B = smax(B, br, kr); B = smax(B, zU - y, .07);
     // glasshouse
     const h = smax(y - gy, .2 * (y - gy), .11), hs = (x - zG + tum * h + tc * h * abs(h)) / 1.1;
