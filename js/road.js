@@ -26,7 +26,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
       float g1=nf(q*3.1),g2=ns(q*26.),rut=exp(-pow(abs((ad-hw*.36)*1.5),2.)); sCol=mix(vec3(.20,.165,.12),vec3(.36,.31,.24),g1*.6+g2*.4)*(1.-.22*rut); sR=.95; sN.xy=vec2(ns(q*21.)-.5,ns(q*21.+7.)-.5)*.5; float gr=smoothstep(hw-1.3,hw+.1,ad+(g1-.5)*1.6); sCol=mix(sCol,vec3(.075,.125,.03)*(.7+.6*g2),gr); low+=.05*rut-.04; }
     else if(ad<hw){
       if(st>.5){ float tr=min(abs(ad-hw*.5)-1.5,0.); if(ad>hw*.5+1.6||ad<hw*.5-1.6) setts(q,xz); else slabs(q.yx,xz); float gut=bx(hw*.5+1.6,hw*.5+1.95,ad,ax)+bx(hw*.5-1.95,hw*.5-1.6,ad,ax); sCol*=1.-.45*min(gut,1.); low+=gut*.10; }
-      else { asphalt(q,xz); float whl=exp(-pow(abs((abs(ad-hw*.42)-.8)*2.2),2.)); sCol*=1.-.16*whl; sR-=.10*whl; // two worn wheel tracks per lane
+      else { asphalt(q,xz); driven(xz,hw-ad,ax+as,smoothstep(95.,32.,length(vFogW-cameraPosition))); // two worn wheel tracks per lane
         
 #ifndef LOWQ
         { float of=ad-hw*.42; sCol*=1.-.20*exp(-of*of*4.5)*(.5+.6*nf(vec2(s*.05,2.))); // oil down the middle of each lane
@@ -44,7 +44,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
       sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow(abs((abs(ad-hw*.42)-.8)*2.),2.))-.03;
     } else {
       if(sd.r>.4&&ad>hw+.4){ asphalt(q,xz); } else if(sd.g>.1||(yd>.5&&sd.r<-3.4)){ grass(q,xz); low-=.6; } else if(ad<hw+.95){ setts(q,xz); } else if(ad>hw+3.2) setts(q,xz); else slabs(q,xz);
-      float cu=smoothstep(hw+.30+ax,hw+.30-ax,ad); vec3 ks=vec3(.34,.335,.325)*tc(2,vec2(d,s)*.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
+      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*tc(2,vec2(d,s)*.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
     }
     wetten(xz,low,V);` });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4;
