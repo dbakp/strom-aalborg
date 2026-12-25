@@ -3,12 +3,12 @@ import * as THREE from '../lib/three.module.min.js';
 import { U, hook } from './gfx.js';
 const PH = .46, ROW = 46, FONT = 34, PAD = 13, AW = 2048, MAX = 192, FAR = 150, H0 = 2.62, GROW = 1.9; // GROW: plates far away are drawn bigger, so that the name can be read from a car that still has time to turn
 // all names on one grey picture; returns where each one sits [u, v, du, dv] and how wide its plate is
-function atlas(names) {
+function atlas(names, K = 1) { // K: a phone gets the sheet at half size (2.7 MB on the chip instead of 10.7, and 16 MB less on the way there)
   const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = `680 ${FONT}px Archivo, "Helvetica Neue", Arial, sans-serif`; g.font = font; const w = names.map(n => Math.ceil(g.measureText(n).width) + PAD * 2), at = []; let x = 0, y = 0;
-  for (let i = 0; i < names.length; i++) { if (x + w[i] > AW) { x = 0; y += ROW; } at.push([x, y]); x += w[i]; } let H = 64; while (H < y + ROW) H *= 2; c.width = AW; c.height = H; g.fillStyle = '#000'; g.fillRect(0, 0, AW, H); g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
+  for (let i = 0; i < names.length; i++) { if (x + w[i] > AW) { x = 0; y += ROW; } at.push([x, y]); x += w[i]; } let H = 64; while (H < y + ROW) H *= 2; c.width = AW * K; c.height = H * K; g.scale(K, K); g.fillStyle = '#000'; g.fillRect(0, 0, AW, H); g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
   for (let i = 0; i < names.length; i++) g.fillText(names[i], at[i][0] + w[i] / 2, at[i][1] + ROW * .5 + FONT * .36);
-  const d = g.getImageData(0, 0, AW, H).data, u = new Uint8Array(AW * H); for (let i = 0; i < u.length; i++) u[i] = d[i * 4];
-  const t = new THREE.DataTexture(u, AW, H, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  const d = g.getImageData(0, 0, AW * K, H * K).data, u = new Uint8Array(AW * K * H * K); for (let i = 0; i < u.length; i++) u[i] = d[i * 4]; c.width = c.height = 0;
+  const t = new THREE.DataTexture(u, AW * K, H * K, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
   return { t, r: names.map((n, i) => [at[i][0] / AW, at[i][1] / H, w[i] / AW, ROW / H, w[i] / ROW * PH]) };
 }
 // a post (part 0) and a plate that hangs from it like a flag (part 1 the faces with the name, part 2 its rim)
@@ -24,7 +24,7 @@ export function kerb(S, x, z) { let best = 99; const cx = Math.floor(x / S.G), c
 export class Signs {
   // S: Streets (js/streets.js). o: { solid(x,z) metres to a wall, ground(x,z), road(x,z) true on a race route, things(x,z) metres to the nearest parked car, tree, post or fence }
   constructor(scene, S, o = {}) {
-    this.o = o; const names = S.names, A = atlas(names), id = new Map(names.map((n, i) => [n, i])), solid = o.solid || (() => 9), road = o.road || (() => false), L = this.list = [], G = this.grid = new Map(), seen = new Map(), q = {}, key = (x, z, c) => (Math.floor(x / c) + 2048) * 4096 + Math.floor(z / c) + 2048;
+    this.o = o; const names = S.names, A = atlas(names, o.lean ? .5 : 1), id = new Map(names.map((n, i) => [n, i])), solid = o.solid || (() => 9), road = o.road || (() => false), L = this.list = [], G = this.grid = new Map(), seen = new Map(), q = {}, key = (x, z, c) => (Math.floor(x / c) + 2048) * 4096 + Math.floor(z / c) + 2048;
     const things = o.things || (() => 2), free = (x, z) => solid(x, z) >= .7 && kerb(S, x, z) >= .45 && !road(x, z) && !road(x + .6, z) && !road(x - .6, z) && !road(x, z + .6) && !road(x, z - .6) && things(x, z) >= .55;
     // which way a plate may point from its post without running into a wall: along the street away from the corner, else the other way. 0: neither
     const room = (x, z, hx, hz, len) => { for (const sg of [1, -1]) { let ok = true; for (let t = .34; t <= 1.01 && ok; t += .33) if (solid(x + hx * sg * len * t, z + hz * sg * len * t) < .3) ok = false; if (ok) return sg; } return 0; };

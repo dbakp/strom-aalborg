@@ -1,0 +1,14 @@
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright');
+const Q = process.argv[2] || 'low';
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] }), cx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await cx.newPage();
+p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 600)));
+await p.addInitScript(() => { const o = JSON.parse; window.__json = []; });
+await p.goto(`http://localhost:8163/index.html?still&lang=en&prof=1&q=${Q}`); await p.waitForFunction('window.__ready', null, { timeout: 400000 });
+const f = () => p.evaluate(() => { const P = window.__prof, mb = v => +(v / 1048576).toFixed(1); const tex = [...P.mem.values()].filter(e => e.k !== 'buf').sort((a, b) => b.by - a.by).map(e => `${mb(e.by)} ${e.l} [${e.ph}]`); const bufs = [...P.mem.values()].filter(e => e.k === 'buf').sort((a, b) => b.by - a.by); const g = STROM.g;
+  // geometry by owner
+  const G = {}; const seen = new Set(); let cpu = 0; g.scene.traverse(o => { const q = o.geometry; if (!q || seen.has(q)) return; seen.add(q); let by = 0; for (const k in q.attributes) { const a = q.attributes[k], d = a.isInterleavedBufferAttribute ? a.data : a; if (d.array && !seen.has(d)) { seen.add(d); by += d.array.byteLength; } } if (q.index) by += q.index.array.byteLength; let top = o; while (top.parent && top.parent !== g.scene) top = top.parent; const k = (top.name || top.type) + '/' + (o.name || [].concat(o.material)[0]?.name || [].concat(o.material)[0]?.type); G[k] = (G[k] || 0) + by; cpu += by; });
+  P.flags(); const progs = P.L.filter(q => !q.dead).map(q => q.nm + (q.fg ? ' [' + q.fg + ']' : '') + ' f' + q.fl); return { progs, n3: g.r.info.programs.length, tex, bufN: bufs.length, bufTop: bufs.slice(0, 12).map(e => mb(e.by)), bufSum: mb(bufs.reduce((a, e) => a + e.by, 0)), geomCpu: mb(cpu), geom: Object.entries(G).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => k + ' ' + mb(v)), heap: mb(performance.memory.usedJSHeapSize), total: mb(performance.memory.totalJSHeapSize) }; });
+{ const o = await f(); console.log('MENU programs', o.n3, o.progs.length); console.log(o.progs.sort().join('\n')); }
+await p.evaluate(() => { document.getElementById('title').hidden = true; document.getElementById('who').hidden = true; document.getElementById('menu').inert = false; STROM.S.rl = 0; STROM.S.rh = 9; STROM.free(); }); await p.waitForFunction("STROM.state==='roam'", null, { timeout: 400000 }); await p.waitForTimeout(2000);
+{ const o = await f(); console.log('ROAM programs', o.n3, o.progs.length); console.log(o.progs.sort().join('\n')); console.log(o.geom.join(' | ')); console.log(o.tex.slice(0,45).join('\n')); }
+await b.close();

@@ -25,5 +25,11 @@ export const ORDER = ['harbour', 'bridge', 'oldtown', 'hills', 'vestby', 'ostby'
 export const Q = {
   high: { dpr: 1.5, msaa: 4, shadow: 2048, shadowR: 70, far: 4096, ssr: 34, ssrDiv: 2, blur: 1, tex: 512, trees: 210, view: 4200, cube: 160, cones: 6, part: 420, grid: 1 },
   mid: { taps: 5, nearR: 46, cast: 0, dpr: 1.25, msaa: 4, shadow: 2048, shadowR: 64, far: 3072, ssr: 18, ssrDiv: 2, blur: 1, tex: 512, trees: 120, view: 3200, cube: 96, cones: 6, part: 300, grid: 1 },
-  low: { taps: 4, nearR: 34, cast: 0, dpr: 1.0, msaa: 2, shadow: 1536, shadowR: 50, far: 2048, ssr: 14, ssrDiv: 3, blur: 0, tex: 256, trees: 90, view: 2200, cube: 0, cones: 3, part: 160, grid: 1 },
+  low: { taps: 4, nearR: 34, cast: 0, dpr: 1.0, msaa: 2, shadow: 1536, shadowR: 50, far: 2048, ssr: 14, ssrDiv: 3, blur: 0, tex: 256, trees: 90, view: 2200, cube: 0, cones: 3, part: 160, grid: 1 },  // phones. One scene picture of half floats without extra samples, smoothed in the last pass; every picture made once at its full size and drawn into a part of it when frames run long (fixed, lo: the smallest part);
+  // reflections and glow from quarter size; no picture sent to the chip wider than maxTex; road mask, far shadow, sky and shop rooms small. phone: about 115 MB on the chip at 1688 x 780, phoneLow about 80 MB.
+  phone: { phone: 1, px: 1.4e6, taps: 4, nearR: 34, cast: 0, dpr: 2, msaa: 0, fxaa: 1, fixed: 1, lo: .6, shadow: 1024, shadowR: 40, far: 1536, ssr: 12, ssrDiv: 4, bloomDiv: 4, blur: 0, tex: 256, trees: 72, view: 2200, cube: 0, cones: 3, part: 160, grid: 1, sky: 320, maxTex: 1024, mask: 2048, lean: 1, town: [10, 30, 5], wall: [1000, 1350], treeF: 480 },
+  phoneLow: { phone: 2, px: .8e6, taps: 4, nearR: 30, cast: 0, dpr: 1.5, msaa: 0, fxaa: 1, fixed: 1, lo: .6, shadow: 1024, shadowR: 34, far: 1024, ssr: 8, ssrDiv: 4, bloomDiv: 4, blur: 0, tex: 256, trees: 50, view: 1800, cube: 0, cones: 3, part: 100, grid: 1, sky: 256, maxTex: 1024, groundTex: 768, mask: 2048, lean: 1, noSun: 1, town: [8, 22, 4], wall: [680, 920], treeF: 360, fanR: 70 },
 };
+for (const k in Q) Q[k].name = k;
+// the next lighter picture, for a device that lost its picture or took too long
+export const LIGHTER = { high: 'mid', mid: 'low', low: 'phoneLow', phone: 'phoneLow', phoneLow: 'phoneLow' };
