@@ -21,11 +21,16 @@ export function buildRoad(tr, T, r, land, main, roam) {
   const mat = surface({ side: THREE.DoubleSide }, { name: main ? 'roadside' : wide ? 'roadW' : 'roadN', reflects: true, uniforms: { ...T, uStart: { value: roam ? new THREE.Vector4(-1e5, 1e5, 0, tr.len) : new THREE.Vector4(tr.start, tr.finish, tr.loop ? 1 : 0, tr.len) } }, vp: 'attribute vec4 aR;attribute float aZ;varying vec4 vR;varying float vZ;', vs: 'vR=aR;vZ=aZ;', fp: 'varying vec4 vR;varying float vZ;uniform vec4 uStart;' + GROUND_FN, fs: /* glsl */`
     vec2 xz=vFogW.xz; sW=vec3(0.,1.,0.); vec2 gx=vec2(dFdx(vR.x),dFdy(vR.x)); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); { vec3 px=dFdx(vFogW),py=dFdy(vFogW); float dt=dFdx(vR.x)*dFdy(vR.y)-dFdx(vR.y)*dFdy(vR.x); if(abs(dt)>1e-9){ vec3 t=(px*dFdy(vR.y)-py*dFdx(vR.y))/dt; if(length(t)>.2){ sT=normalize(vec3(t.x,0.,t.z)); sB=cross(sW,sT); if(sT.x!=sT.x){sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);} } } }
     ${GROUND}
+    gDx=dFdx(q); gDy=dFdy(q);
+#ifndef LOWQ
+ gCf=gN(xz*.06+19.)-.5; gCw=fwidth(gCf)+1e-5;
+#endif
+    float rcf=nf(vec2(vR.y*.045,vR.x*.35)+9.)-.5,rcw=length(vec2(dFdx(rcf),dFdy(rcf)))+1e-5;
     float d=vR.x,s=vR.y,hw=vR.z,ad=abs(d),st=step(.5,vR.w)*step(vR.w,1.5),gv=step(1.5,vR.w); float ax=fwidth(d)*.6+.004, as=fwidth(s)*.6+.004; float low=0.;
     if(gv>.5&&ad<hw+.5){ // packed gravel, two ruts, grass creeping in from the edges
       float g1=nf(q*3.1),g2=ns(q*26.),rut=exp(-pow(abs((ad-hw*.36)*1.5),2.)); sCol=mix(vec3(.20,.165,.12),vec3(.36,.31,.24),g1*.6+g2*.4)*(1.-.22*rut); sR=.95; sN.xy=vec2(ns(q*21.)-.5,ns(q*21.+7.)-.5)*.5; float gr=smoothstep(hw-1.3,hw+.1,ad+(g1-.5)*1.6); sCol=mix(sCol,vec3(.075,.125,.03)*(.7+.6*g2),gr); low+=.05*rut-.04; }
     else if(ad<hw){
-      if(st>.5){ float tr=min(abs(ad-hw*.5)-1.5,0.); if(ad>hw*.5+1.6||ad<hw*.5-1.6) setts(q,xz); else slabs(q.yx,xz); float gut=bx(hw*.5+1.6,hw*.5+1.95,ad,ax)+bx(hw*.5-1.95,hw*.5-1.6,ad,ax); sCol*=1.-.45*min(gut,1.); low+=gut*.10; }
+      if(st>.5){ float tr=min(abs(ad-hw*.5)-1.5,0.); if(ad>hw*.5+1.6||ad<hw*.5-1.6) setts(q,xz); else { gDx=gDx.yx; gDy=gDy.yx; slabs(q.yx,xz); gDx=gDx.yx; gDy=gDy.yx; } float gut=bx(hw*.5+1.6,hw*.5+1.95,ad,ax)+bx(hw*.5-1.95,hw*.5-1.6,ad,ax); sCol*=1.-.45*min(gut,1.); low+=gut*.10; }
       else { asphalt(q,xz); driven(xz,hw-ad,ax+as,smoothstep(95.,32.,length(vFogW-cameraPosition))); // two worn wheel tracks per lane
         
 #ifndef LOWQ
@@ -33,7 +38,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
           vec2 pc=vec2(floor(s/19.),floor(d/(hw*.5)+4.)); float h1=n1(pc+.7); vec2 bA=uBr.zw-uBr.xy; float bT=dot(xz-uBr.xy,bA)/max(dot(bA,bA),1.); bool deck=bT>-.02&&bT<1.02&&abs(dot(xz-uBr.xy,vec2(-bA.y,bA.x)))<14.*length(bA); if(h1<.24&&!deck){ float h2=n1(pc+5.3),ps=s-pc.x*19.-1.-6.*h2,pd=fract(d/(hw*.5)+4.)*hw*.5; float e=max(max(-ps,ps-4.-9.*h2),max(.25-pd,pd-hw*.5+.2+h2)); float in_=smoothstep(as+ax,-as-ax,e); sCol*=mix(1.,h2<.6?.80:1.14,in_)*(1.-.20*smoothstep(.05+ax+as,.01,abs(e))); } } // squares cut out and filled again
 #endif
 
-        float cf=nf(vec2(s*.045,d*.35)+9.)-.5,cw=length(vec2(dFdx(cf),dFdy(cf)))+1e-5; float cr=smoothstep(1.3,.3,abs(cf)/max(cw,.0016))*smoothstep(.10,.02,ax+as); sCol*=1.-.42*cr*step(.5,ns(vec2(s*.02,3.))); // a thin seam of tar, not a broad dark band that reads as a shadow
+        float cf=rcf,cw=rcw; float cr=smoothstep(1.3,.3,abs(cf)/max(cw,.0016))*smoothstep(.10,.02,ax+as); sCol*=1.-.42*cr*step(.5,ns(vec2(s*.02,3.))); // a thin seam of tar, not a broad dark band that reads as a shadow
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
         ${wide ? `float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42));` : `pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36);`}
         float z=abs(vZ); float zb=bx(1.1,4.1,z,as)*0.; if(z<12.){ float str=smoothstep(.25-ax,.25+ax,abs(fract(d/1.0)-.5)); pa=mix(pa,0.,step(z,4.6)); pa+=(1.-smoothstep(1.7-as,1.7+as,z))*str*step(ad,hw-.5); pa+=smoothstep(.17+as,.17-as,abs(z-3.6)); }
@@ -44,7 +49,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
       sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow(abs((abs(ad-hw*.42)-.8)*2.),2.))-.03;
     } else {
       if(sd.r>.4&&ad>hw+.4){ asphalt(q,xz); } else if(sd.g>.1||(yd>.5&&sd.r<-3.4)){ grass(q,xz); low-=.6; } else if(ad<hw+.95){ setts(q,xz); } else if(ad>hw+3.2) setts(q,xz); else slabs(q,xz);
-      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*tc(2,vec2(d,s)*.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
+      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*gts(2,vec2(d,s)*.7,.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
     }
     wetten(xz,low,V);` });
   mat.polygonOffset = true; mat.polygonOffsetFactor = -1; mat.polygonOffsetUnits = -4;
