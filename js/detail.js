@@ -370,7 +370,7 @@ export function buildDetail(J, o = {}) {
 }
 export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { ph('build: house detail'); const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) { ph('build: effects, cars, menu'); return r.value; } await wait(); } }
 function* buildDetailSteps(J, o, slice) {
-  const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : LAMPS.phone ? 47 : 36) /* on a phone the ring was 26 m, and both sides of a wide street stood in the dissolve all the way along it: a cloud of dots over every shop window */, group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
+  const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : LAMPS.phone ? 43 : 36) /* on a phone the ring was 26 m, and both sides of a wide street stood in the dissolve all the way along it: a cloud of dots over every shop window */, group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
   const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); const solid1 = faded(solid, 'det1'); fadeOwn(solid, 'det0'); fadeOwn(air, 'det2'); yield;
   // the ground, and how far every spot is from the race lines
   const g = J.world.grid, h = (x, z) => { const u = max(0, min(g.w - 1.001, (x - g.x0) / g.s)), v = max(0, min(g.h - 1.001, (z - g.z0) / g.s)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = g.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; };
@@ -393,7 +393,7 @@ function* buildDetailSteps(J, o, slice) {
     const e = { x: c.x, z: c.z, r: 0, m: [null, null, null] }; bufs.forEach((b, i) => { if (!b.ni) return; const m = mesh(b, i === 2 ? air : i ? solid1 : solid, c, i); m.castShadow = i === 0; if (i === 2) m.renderOrder = 8; e.m[i] = m; e.r = max(e.r, m.geometry.boundingSphere.radius / Q); tris += b.ni / 3; group.add(m); }); if (e.r) { const q = e.m[0] || e.m[1] || e.m[2], s = q.geometry.boundingSphere.center; e.x = c.x + s.x / Q; e.z = c.z + s.z / Q; list.push(e); }
     if (performance.now() - t0 > slice) { yield; t0 = performance.now(); }
   }
-  A = S = G = B = null; const lim = [far, near, min(far, near * 1.7)]; { let rm = 0; for (const e of list) rm = max(rm, e.r); lim.forEach((l, k) => fadeR('det' + k, l - .3 * rm - 1, (k === 1 ? 6 : 9) * (LAMPS.phone ? .5 : 1))); } // each piece is whole inside its ring before the ring shows it
+  A = S = G = B = null; const lim = [far, near, min(far, LAMPS.phone ? 58 : near * 1.7)]; { let rm = 0; for (const e of list) rm = max(rm, e.r); lim.forEach((l, k) => fadeR('det' + k, l - .3 * rm - 1, (k === 1 ? 6 : 9) * (LAMPS.phone ? .5 : 1))); } // each piece is whole inside its ring before the ring shows it
   // a piece goes to the graphics chip before it is wanted: one piece a frame, drawn with nothing in it, so that no frame carries several at once
   for (const e of list) { e.u = 0; for (const m of e.m) if (m) m.geometry.addEventListener('dispose', () => { e.u = 0; }); } let held = null;
   const update = cams => { if (held) { for (const m of held.m) if (m) { m.frustumCulled = true; m.geometry.setDrawRange(0, Infinity); } held = null; } let pick = null, pd = 1e9;
