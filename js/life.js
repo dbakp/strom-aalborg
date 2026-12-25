@@ -21,6 +21,7 @@ export function spots(tr) {
     let ok = true; for (const e of [-6, -4, -2, 2, 4, 6]) if (Math.abs(tr.at(tr.l, a + e) - l) > .7 || Math.abs(tr.at(tr.r, a + e) - r) > .7) ok = false; if (!ok) continue; o.push(a); last = a;
   } return o;
 }
+export const overheadMat = q => { if (!cloth) mats(q.taps); return cloth; };
 export function overhead(tr, q) { const low = q.part < 200;
   if (!cloth) mats(q.taps); const out = [], P = [], N = [], C = [], W = [], I = [], B = [], K = []; let s = 5; const R = () => (s = s * 16807 % 2147483647) / 2147483647;
   const v = (x, y, z, n, c, w = [0, 0, 0, 0]) => { P.push(x, y, z); N.push(...n); C.push(...c); W.push(...w); return P.length / 3 - 1; };
