@@ -1,6 +1,6 @@
 // Street-level detail on the real houses: cornices, karnapper, balconies, doors, shops, neon, flags and bikes. Merged per 60 m block.
 import * as THREE from '../lib/three.module.min.js';
-import { U, attach, faded, fadeOwn, fadeR, ph } from './gfx.js';
+import { U, attach, faded, fadeOwn, fadeR, ph, LAMPS } from './gfx.js';
 import { egg } from './track.js';
 export const MATERIALS = [], uNight = U.uNight;
 const Q = 400, CELL = 60, fr = Math.fround, PI = Math.PI, { min, max, abs, floor, ceil, round, sin, cos, hypot } = Math;
@@ -127,7 +127,7 @@ const SOLID = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-
  else if(kd<7.5){ sCol*=.70+.55*dU.y; sCol+=c*vec3(.9,1.,.3)*max(-dot(W,uSun),0.)*.25; sR=.62; }
  else if(kd<8.5){ // window panes: a dim room, a curtain, the sky on the glass
    vec2 p=dU; float s=dh(vec2(lv*3.7+floor(dC.r*255.),floor(wp.y/2.9)+lv)), cur=smoothstep(.30,.24,min(p.x,1.-p.x))*step(.35,s); vec3 rm=vec3(.055,.05,.045)*(1.1-.6*p.y); vec3 cu=vec3(.42,.40,.36)*(.75+.25*sin(p.x*70.)*nr); sCol=mix(rm,cu,cur*.7)+vec3(.05,.06,.065); sR=.05; sM=.42; float on=step(3.5,lv); vec3 lc=mix(vec3(1.,.55,.22),vec3(1.,.80,.56),s); sEm=on*nt*lc*mix(.62-.35*p.y+.3*smoothstep(.35,.0,length(p-vec2(.5,.16))),.34,cur); sN=normalize(W+T*(s-.5)*.03+H*(fract(s*7.)-.5)*.03); }
- else if(kd<9.5){ float fl=lv>6.5?step(.14,dh(vec2(floor(uTime*11.),3.)))*.9+.1:1.; sCol=mix(mix(vec3(.55),c,.12),c*.5,nt); sR=.2; sEm=(c*c*.9+c*.35+.05)*nt*(2.+lv*1.05)*fl; }
+ else if(kd<9.5){ float fl=lv>6.5?step(.14,dh(vec2(floor(uTime*11.),3.)))*.10+.90:1.; sCol=mix(mix(vec3(.55),c,.12),c*.5,nt); sR=.2; sEm=(c*c*.9+c*.35+.05)*nt*(2.+lv*1.05)*fl; }
  else if(kd<10.5){ vec3 t=texture2D(uSheet,dU).rgb; t*=t; float lu=max(t.r,max(t.g,t.b)); sCol=t*c*(.9+.15*g)*(lv>3.5?.42:1.); sR=lv>3.5?.22:.5; sEm=t*smoothstep(.12,.6,lu)*nt*lv*1.35; sCol*=1.-.6*nt*step(1.5,lv); }
  else if(kd<11.5){ sCol=mix(c,vec3(.8),.5)*.8; sR=.3; sEm=c*nt*(1.+lv*1.3); }
  else if(kd<12.5){ sCol*=.86+.2*g; sR=.30; sM=.92; }
@@ -370,7 +370,7 @@ export function buildDetail(J, o = {}) {
 }
 export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { ph('build: house detail'); const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) { ph('build: effects, cars, menu'); return r.value; } await wait(); } }
 function* buildDetailSteps(J, o, slice) {
-  const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : 36), group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
+  const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : LAMPS.phone ? 43 : 36) /* on a phone the ring was 26 m, and both sides of a wide street stood in the dissolve all the way along it: a cloud of dots over every shop window */, group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
   const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); const solid1 = faded(solid, 'det1'); fadeOwn(solid, 'det0'); fadeOwn(air, 'det2'); yield;
   // the ground, and how far every spot is from the race lines
   const g = J.world.grid, h = (x, z) => { const u = max(0, min(g.w - 1.001, (x - g.x0) / g.s)), v = max(0, min(g.h - 1.001, (z - g.z0) / g.s)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = g.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; };
@@ -393,7 +393,7 @@ function* buildDetailSteps(J, o, slice) {
     const e = { x: c.x, z: c.z, r: 0, m: [null, null, null] }; bufs.forEach((b, i) => { if (!b.ni) return; const m = mesh(b, i === 2 ? air : i ? solid1 : solid, c, i); m.castShadow = i === 0; if (i === 2) m.renderOrder = 8; e.m[i] = m; e.r = max(e.r, m.geometry.boundingSphere.radius / Q); tris += b.ni / 3; group.add(m); }); if (e.r) { const q = e.m[0] || e.m[1] || e.m[2], s = q.geometry.boundingSphere.center; e.x = c.x + s.x / Q; e.z = c.z + s.z / Q; list.push(e); }
     if (performance.now() - t0 > slice) { yield; t0 = performance.now(); }
   }
-  A = S = G = B = null; const lim = [far, near, min(far, near * 1.7)]; { let rm = 0; for (const e of list) rm = max(rm, e.r); lim.forEach((l, k) => fadeR('det' + k, l - .3 * rm - 1, k === 1 ? 6 : 9)); } // each piece is whole inside its ring before the ring shows it
+  A = S = G = B = null; const lim = [far, near, min(far, LAMPS.phone ? 58 : near * 1.7)]; { let rm = 0; for (const e of list) rm = max(rm, e.r); lim.forEach((l, k) => fadeR('det' + k, l - .3 * rm - 1, (k === 1 ? 6 : 9) * (LAMPS.phone ? .5 : 1))); } // each piece is whole inside its ring before the ring shows it
   // a piece goes to the graphics chip before it is wanted: one piece a frame, drawn with nothing in it, so that no frame carries several at once
   for (const e of list) { e.u = 0; for (const m of e.m) if (m) m.geometry.addEventListener('dispose', () => { e.u = 0; }); } let held = null;
   const update = cams => { if (held) { for (const m of held.m) if (m) { m.frustumCulled = true; m.geometry.setDrawRange(0, Infinity); } held = null; } let pick = null, pd = 1e9;
