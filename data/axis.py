@@ -50,7 +50,7 @@ if __name__=='__main__':
     for b in D['b']+D['n']:
         if b['g'].get('name') in('Nordkraft','Aalborg Station'): print('  ',b['g']['name'],(np.array(b.get('p') or b['m'][0]['p'],float).reshape(-1,2).mean(0)/10).round())
     ST=(-262,740);NK=(500,335);G0,G1=osm(),game()
-    WAYS={'shortest':[], 'Jyllandsgade':[(200,833)],'Boulevarden, Nytorv, Nyhavnsgade':[(-90,300),(20,170)],'Boulevarden, Østerågade, Nyhavnsgade':[(-90,300),(35,-10),(300,190)],'Danmarksgade':[(60,530)]}
+    WAYS={'shortest':[], 'Jyllandsgade':[(200,833)],'Boulevarden, Nytorv, Nyhavnsgade':[(-90,300),(-13,122)],'Boulevarden, Østerågade, Nyhavnsgade':[(-90,300),(-13,122),(35,-10),(300,190)],'Danmarksgade':[(60,530)]}
     for n,via in WAYS.items():
         L=[];out=[]
         for g in(G0,G1):

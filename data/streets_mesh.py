@@ -61,6 +61,38 @@ for cy in range(NY):
             if len(g)>2 and len(set(g.tolist()))==len(g): RG.append(g);road+=(len(g)-2)*3 if q_<base else 0
         ii=np.concatenate(RG);_,first=np.unique(ii,return_index=True);od=ii[np.sort(first)];rk=np.zeros(len(u),int);rk[od]=np.arange(len(od));ii=rk[ii];v4=u[od];nb=len(od) # in the order they are drawn: packs better, and the chip likes it
         out.append(dict(x=ox,z=oz,nv=nb,ni=sum(len(g)-2 for g in RG)*3,road=road,nr=len(RG),nc=len(ii),px=v4[:,0].astype(np.int16),pz=v4[:,1].astype(np.int16),t=v4[:,2].astype(np.uint8),a=v4[:,3].astype(np.uint8),i=ii.astype(np.int32),n=np.array([len(g) for g in RG],np.uint8)))
-np.savez('data/streets_mesh.npz',head=np.array([[c['x'],c['z'],c['nv'],c['ni'],c['road'],c['nr'],c['nc']] for c in out]),**{k:np.concatenate([c[k] for c in out]) for k in('px','pz','t','a','i','n')})
+# the streets above the land, in tiles of their own with their own heights (sy, centimetres)
+import decks
+DB=decks.build();SHAPE={'asphalt':DB['car'],'cycle':DB['cycle'],'slab':DB['slab'],'kerb':DB['kerb']};PNT=decks.paint(DB);SY=[];n0=len(out)
+DL=[];DA=[]
+for o in DB['P']:
+    for a,b in zip(o['q'],o['q'][1:]):
+        if np.hypot(*(b-a)[:2])>.3: DL.append(shapely.LineString([a[:2],b[:2]]));DA.append(math.atan2(b[1]-a[1],b[0]-a[0])%math.pi)
+DT=STRtree(DL);DA=np.array(DA)
+for cy in range(NY):
+    for cx in range(NX):
+        b=(GX+cx*n,GN-(cy+1)*n,GX+(cx+1)*n,GN-cy*n);X=[];Z=[];TY=[];AN=[];I=[];nb=0;base=0
+        for name,t in KIND.items():
+            src=[g_ for g_ in PNT] if name=='paint' else [SHAPE[name]] if name in SHAPE else []
+            if t==9: base=len(I)
+            for g_ in src:
+                c_=clip(g_,*b)
+                if c_.is_empty: continue
+                for p in decks.cut(c_,6.):
+                    r=[np.array(p.exterior.coords)[:-1]]+[np.array(h.coords)[:-1] for h in p.interiors];v=np.vstack(r)
+                    if len(v)<3: continue
+                    ix=ec.triangulate_float64(v,np.cumsum([len(x) for x in r]).astype(np.uint32)).reshape(-1,3);e=v[ix];cr=(e[:,1,0]-e[:,0,0])*(e[:,2,1]-e[:,0,1])-(e[:,1,1]-e[:,0,1])*(e[:,2,0]-e[:,0,0]);ix=ix[np.abs(cr)>1e-4];cr=cr[np.abs(cr)>1e-4];ix[cr<0]=ix[cr<0][:,::-1]
+                    an=int(round(DA[DT.nearest(p.centroid)]/math.pi*25))*10 if t==4 else 0;X.append(v[:,0]);Z.append(-v[:,1]);TY.append(np.full(len(v),t));AN.append(np.full(len(v),an));I+=[q+nb for q in ix];nb+=len(v)
+        if not nb: continue
+        if base==0 and all(x[0]!=9 for x in TY): base=len(I)
+        ox,oz=b[0]+n/2,-(b[1]+n/2);xx,zz=np.concatenate(X),np.concatenate(Z);v4=np.c_[np.round((xx-ox)*50),np.round((zz-oz)*50),np.concatenate(TY),np.concatenate(AN)].astype(np.int32);u,inv=np.unique(v4,axis=0,return_inverse=True);inv=inv.ravel();RG=[];road=0
+        for q_,g in enumerate(I):
+            g=inv[g]
+            if len(set(g.tolist()))==3: RG.append(g);road+=3 if q_<base else 0
+        ii=np.concatenate(RG);_,first=np.unique(ii,return_index=True);od=ii[np.sort(first)];rk=np.zeros(len(u),int);rk[od]=np.arange(len(od));ii=rk[ii];v4=u[od];SY.append(np.round(DB['Y'](v4[:,0]*.02+ox,-(v4[:,1]*.02+oz))*100).astype(np.int16))
+        out.append(dict(x=ox,z=oz,nv=len(od),ni=len(ii),road=road,nr=len(RG),nc=len(ii),px=v4[:,0].astype(np.int16),pz=v4[:,1].astype(np.int16),t=v4[:,2].astype(np.uint8),a=v4[:,3].astype(np.uint8),i=ii.astype(np.int32),n=np.full(len(RG),3,np.uint8)))
+print('raised tiles',len(out)-n0,'corners',sum(len(s) for s in SY))
+for i_,c in enumerate(out): c['up']=1 if i_>=n0 else 0
+np.savez('data/streets_mesh.npz',sy=np.concatenate(SY),head=np.array([[c['x'],c['z'],c['nv'],c['ni'],c['road'],c['nr'],c['nc'],c['up']] for c in out]),**{k:np.concatenate([c[k] for c in out]) for k in('px','pz','t','a','i','n')})
 print('tiles',len(out),'corners',sum(c['nv'] for c in out),'triangles',sum(c['ni'] for c in out)//3,'most in a tile',max(c['nv'] for c in out),stat,round(time.time()-T0,1),'s')
 import zlib;print('packed',sum(len(zlib.compress(np.diff(np.concatenate([c[k] for c in out]).astype(int),prepend=0).astype('<i4').tobytes(),9)) for k in('px','pz','t','a','i','n')))

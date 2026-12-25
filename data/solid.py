@@ -39,6 +39,9 @@ k0,k1=[int(np.hypot(*(B[:,:2]-np.array(e)).T).argmin()) for e in((-269,285),(24,
 for r in(B[:k0+1],B[k1:]):
     r=np.array([p for p in r if p[2]-land(p[0],p[1])>.45])
     if len(r)>1: fill(im,LineString(r[:,:2]).buffer(14.2,cap_style='flat'),255)
+import decks
+DKB=decks.build(D);DKS=decks.structure(DKB,D)
+for g in decks.solid(DKB,DKS): fill(im,g,255)
 blk=((im>0)|(wa>0)).astype(np.uint8)*255
 sd=(cv2.distanceTransform(255-blk,cv2.DIST_L2,5)-cv2.distanceTransform(blk,cv2.DIST_L2,5))*PX
 o=cv2.resize(sd.astype(np.float32),(W//4,H//4),interpolation=cv2.INTER_AREA)
@@ -56,7 +59,8 @@ print('dots that gave way, rounds',it,'left',int(m.sum()),'worst %.2f m'%(tg-r).
 cv2.imwrite('assets/solid.png',np.clip(128+o*10,98,216).round().astype(np.uint8),[cv2.IMWRITE_PNG_COMPRESSION,9]);print('solid',o.shape)
 # the floor of the bridge for the drive, the traffic and the tests (js/streets.js, Decks): x, z, height, between the railings
 rows=lambda R:[round(float(v),2) for p in R for v in(p[0],-p[1],p[2],p[2]-land(p[0],p[1]))]
-S['dk']=[{'k':'limfjord','w':10.3,'a':1,'b':1,'p':rows(B[k0:])},{'k':'limfjord','w':13.4,'a':1,'b':1,'p':rows(B[:k0+1])}]
+S['dk']=[{'k':'limfjord','w':11.2,'a':1,'b':1,'p':rows(B[k0:])},{'k':'limfjord','w':13.4,'a':1,'b':1,'p':rows(B[:k0+1])}]
+S['dk']+=decks.patches(DKB,'assets/decks.png')
 # gateways: the way through, its width and the height of the ceiling, for the camera
 S['gt']=[[round(float(v),1) for v in(g['q'][0][0],-g['q'][0][1],g['q'][-1][0],-g['q'][-1][1],g['w'])]+[round(land(*g['q'].mean(0))+g['top'],2)] for g in NET['pass']]
 json.dump(S,open('assets/streets.json','w'),separators=(',',':'))

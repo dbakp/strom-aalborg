@@ -29,6 +29,9 @@ for t in TR['tracks'].values():
 SM=np.load('data/streets_mesh.npz') # the streets: corners in 2 cm steps from the middle of their tile, what they are, which way the paving runs (data/streets_mesh.py)
 for k in('px','pz'): back('s'+k,SM[k],4)
 for k in('t','a','n'): add('s'+k,SM[k],'u8')
+add('sy',pl(np.diff(SM['sy'].astype(np.int64),prepend=0).astype('<i2')),'d16')
+import sys;sys.path.insert(0,'data');import decks
+_D=json.load(open('data/raw.json'));_B=decks.build(_D);W['decks']=decks.structure(_B,_D)
 high('si',SM['i'].astype(np.int64),[int(r[6]) for r in SM['head']]);W['streets']=[[float(v) for v in r] for r in SM['head']]
 WL=W.pop('walls');J=json.dumps({'walls':WL,'arrays':head,'nv':n,'ni':len(i),'world':W,'things':TH,'tracks':TR['tracks'],'bridge':TR['bridge'],'landmarks':LM},separators=(',',':')).encode();J+=b' '*(-len(J)%4)
 os.makedirs('assets',exist_ok=True);raw=struct.pack('<I',len(J))+J+b''.join(parts);z=gzip.compress(raw,9);open('assets/city.bin','wb').write(z) # the bytes as they are: a third smaller on the wire than base64 in JSON

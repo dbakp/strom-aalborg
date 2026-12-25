@@ -11,17 +11,20 @@ STREET=set(MAIN)|{'motorway_link','residential','unclassified','living_street','
 FILL=4.5 # kerb radius at a corner
 from passages import passages,corridor,indoors
 PS=passages(D);IN=indoors(D,PS)
+import decks
+DK=decks.build(D);REST=DK['rest'] # streets above the land have their own mesh
 W=[];LIMF=LineString([(-275,275),(30,802)]).buffer(17)
 for h in D['h']:
     g=h['g'];k=g.get('highway')
     if h['t']!='w' or 'p' not in h or k in(None,'elevator','corridor','platform','bus_stop','construction','raceway','proposed'): continue
-    if g.get('tunnel') in('yes',) or (num(g.get('layer'))<0 and g.get('tunnel')) or g.get('indoor')=='yes' or num(g.get('level'))!=0 and k!='steps': continue
+    if g.get('name')!='Kærlundsvej' and (g.get('tunnel') in('yes',) or (num(g.get('layer'))<0 and g.get('tunnel'))) or g.get('indoor')=='yes' or num(g.get('level'))!=0 and k!='steps': continue
     if num(g.get('layer'))>=1 and k=='service' and not g.get('bridge'): continue # decks of car parks
     if id(g) in IN: continue
     if h['g'].get('bridge') in('yes','movable') and num(g.get('layer'))>=1 and LIMF.contains(LineString(R(h['p'])) if len(h['p'])>3 else Point(0,0)): continue # on Limfjordsbroen
     q=R(h['p'])
-    if len(q)<2 or np.hypot(*np.diff(q,axis=0).T).sum()<.3: continue
-    W.append((k,q,width(g),g))
+    for q in REST.get(id(g),[q]):
+        if len(q)<2 or np.hypot(*np.diff(q,axis=0).T).sum()<.3: continue
+        W.append((k,q,width(g),g))
 log('ways',len(W))
 deck=None
 try:
@@ -87,7 +90,7 @@ for e in D['h']+D['n']:
             sq.append(a)
 E0=U([buf(q,max(w,6.)) for k,q,w,g in ped]+sq);EN=U([buf(q,17.) for k,q,w,g in ped if g.get('name')]);V0=U([buf(q,w) for k,q,w,g in srv]).difference(HS.buffer(.2,join_style='mitre'));V0=U([V0]+[buf(q,min(w,3.3)) for k,q,w,g in srv]+[corridor(p) for p in PS if p['car']])
 F0=U([buf(q,w) for q,w,g in FW if not paved(g) and g.get('surface')!='asphalt']);A0=U([buf(q,w) for q,w,g in FW if not paved(g) and g.get('surface')=='asphalt']);stone=U([buf(q,w,'flat') for k,q,w,g in car if g.get('surface') in STONE])
-I0=U([i if i.is_valid else i.buffer(0) for i in isl]);cut=FJ.buffer(-.3) if deck is None else unary_union([FJ.buffer(-.3),deck]);log('raw shapes')
+I0=U([i if i.is_valid else i.buffer(0) for i in isl]);cut=unary_union([FJ.buffer(-.3),DK['bank'].buffer(-.05)]+([deck] if deck is not None else []));log('raw shapes')
 def clip(g,*b):
     try: return shapely.clip_by_rect(g,*b)
     except Exception: return g.buffer(0).intersection(box(*b))
@@ -181,6 +184,6 @@ for k,q,w,g in W:
 log('zebras',nz)
 AP=AS;keep=[p for p in paint if AP.contains(p)];cutp=[p.intersection(AP) for p in paint if not AP.contains(p) and AP.intersects(p)];O['paint']=[x for p in keep+cutp for x in poly(p) if x.area>.02]
 log('paint',len(O['paint']))
-O['clear']=U([C,CORE]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
+O['clear']=U([C,CORE,DK['out'].buffer(.4)]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
 O['way']=[(k,q,w,{t:g.get(t) for t in('name','oneway','surface','bridge')}) for k,q,w,g in car+srv+ped]
 pickle.dump(O,open('data/net.bin','wb'));print({k:round(sum(x.area for x in O[k])) for k in NAMES})

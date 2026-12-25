@@ -18,6 +18,8 @@ for e in S['e']: line(st if e[2]<4 else foot,path(e),e[3]+2.4 if e[2]<4 else e[3
 for t in TR.values():
     q=np.c_[t['x'],-np.array(t['n'])]
     for i in range(len(q)-1): line(race,q[i:i+2],2*max(t['l'][i],t['r'][i],t['hw'][i])+3)
+import sys;sys.path.insert(0,'data');import decks,shapely
+for g_ in decks.poly(decks.build(D)['out'].buffer(3)): poly(race,np.array(g_.exterior.coords)*[1,-1]) # nothing stands on or in the raised streets
 sq=st.copy()
 for p in S['places']: poly(sq,np.array(p[1]).reshape(-1,2))
 grass=(sd[:,:,1]>-.3)|(yd>.45)

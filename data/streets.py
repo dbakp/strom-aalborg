@@ -13,7 +13,7 @@ def num(v,d):
     except Exception: return d
 for h in D['h']:
     g=h['g'];k=g.get('highway')
-    if k not in K or 'p' not in h or g.get('area')=='yes' or num(g.get('level'),0)!=0 or k=='service' and num(g.get('layer'),0)>=1 and not g.get('bridge') or g.get('tunnel')=='yes' or id(g) in IN or k=='steps': continue
+    if k not in K or 'p' not in h or g.get('area')=='yes' or num(g.get('level'),0)!=0 or k=='service' and num(g.get('layer'),0)>=1 and not g.get('bridge') or g.get('tunnel')=='yes' and g.get('name')!='Kærlundsvej' or id(g) in IN or k=='steps': continue
     if k=='service' and g.get('service') in('parking_aisle','driveway','drive-through'): continue
     p=[tuple(h['p'][i:i+2]) for i in range(0,len(h['p']),2)]
     w=width(g);ow=1 if g.get('oneway')=='yes' or g.get('junction')=='roundabout' else -1 if g.get('oneway')=='-1' else 0
@@ -22,6 +22,17 @@ for h in D['h']:
     ways.append((p,kk,round(w,1),ow,1 if g.get('bridge') else 0,1 if g.get('surface') in('sett','cobblestone','paving_stones','unhewn_cobblestone') else 0,g.get('name'),1 if id(g) in GATE else 0))
     for i,q in enumerate(p): use[q]=use.get(q,0)+(2 if i in(0,len(p)-1) else 1)
 inn=lambda q:X0<q[0]/10<X1 and N0<q[1]/10<N1
+import decks
+from shapely.geometry import LineString
+from shapely.ops import unary_union
+DK=decks.build(D);UPW={}
+for o in DK['P']:
+    up=o['q'][:,2]-DK['H'](o['q'][:,0],o['q'][:,1])>1.2
+    for a,b,u in zip(o['q'],o['q'][1:],up[:-1]&up[1:]):
+        if u: UPW.setdefault(o['w'] and o['k'],[]).append(LineString([a[:2],b[:2]]).buffer(.4))
+UPW={k:unary_union(v) for k,v in UPW.items()};KN={'motorway_link':0,'tertiary':1,'residential':2,'service':3,'cycleway':6,'busway':1}
+def raised(c,k): # does this piece of street lie on a viaduct or a high ramp?
+    l=LineString([(q[0]/10,q[1]/10) for q in c]);return any(KN.get(n,-1)==k and l.intersection(g).length>min(3,l.length*.5) for n,g in UPW.items())
 nid={};N=[];E=[]
 def node(q):
     if q not in nid: nid[q]=len(N);N.append([round(q[0]/10,1),round(-q[1]/10,1)])
@@ -39,7 +50,7 @@ for p,k,w,ow,br,st,nm,gt in ways:
             for c in runs:
                 if len(set(c))>1:
                     L=sum(math.dist(a,b)/10 for a,b in zip(c,c[1:]))
-                    if L>.2: E.append([node(c[0]),node(c[-1]),k,w,ow,br,st,[round(v/10*s,1) for a in c[1:-1] for v,s in((a[0],1),(a[1],-1))],nm]+([1] if gt else []))
+                    if L>.2: E.append([node(c[0]),node(c[-1]),k,w,ow,1 if br or raised(c,k) else 0,st,[round(v/10*s,1) for a in c[1:-1] for v,s in((a[0],1),(a[1],-1))],nm]+([1] if gt else []))
             cur=[q]
 # names: every edge carries the index of its real street name (or -1), for the signs and the map
 NM=[];ni={}

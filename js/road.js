@@ -70,11 +70,11 @@ const deck = (tr, land, i) => { if (tr.id !== 'bridge' || !land.br) return false
 let SG = null; const LIFT = .04;
 // where each tile begins in the lists; its geometry is made when somebody comes near (make)
 function streetTiles(land) {
-  if (SG) return SG; const S = land.streets, L = SG = []; if (!S) return L; for (const k of ['t', 'a', 'n']) S[k] = S[k].slice(); land.streets = null; let v = 0, rn = 0, ci = 0; // slice: these three were windows on the whole unpacked file
-  for (const [x, z, nv, ni, road, nr, nc] of S.head) { L.push({ S, land, x, z, nv, ni, road, nr, v, rn, ci, r: 281, g: null, p: null }); v += nv; rn += nr; ci += nc; } return L;
+  if (SG) return SG; const S = land.streets, L = SG = []; if (!S) return L; for (const k of ['t', 'a', 'n']) S[k] = S[k].slice(); land.streets = null; let v = 0, rn = 0, ci = 0, yo = 0; // slice: these three were windows on the whole unpacked file
+  for (const [x, z, nv, ni, road, nr, nc, up] of S.head) { L.push({ S, land, x, z, nv, ni, road, nr, v, rn, ci, r: 281, g: null, p: null, yo: up ? yo : -1 }); v += nv; rn += nr; ci += nc; if (up) yo += nv; } /* up: a street above the land, with heights of its own (data/decks.py) */ return L;
 }
 function make(t) {
-  if (t.g) return; const { S, land, nv, ni, road, nr, v } = t; let rn = t.rn, ci = t.ci, y0 = 1e9, y1 = -1e9; const h = new Float32Array(nv); for (let k = 0; k < nv; k++) { const y = h[k] = land.h(t.x + S.x[v + k] * .02, t.z + S.z[v + k] * .02); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (t.g) return; const { S, land, nv, ni, road, nr, v } = t; let rn = t.rn, ci = t.ci, y0 = 1e9, y1 = -1e9; const h = new Float32Array(nv); for (let k = 0; k < nv; k++) { const y = h[k] = t.yo >= 0 ? S.y[t.yo + k] * .01 - .01 : land.h(t.x + S.x[v + k] * .02, t.z + S.z[v + k] * .02); if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const P = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); for (let k = 0, o = 0; k < nv; k++, o += 4) { P[o] = S.x[v + k]; P[o + 1] = Math.round((h[k] - y0) * 100); P[o + 2] = S.z[v + k]; A[o] = S.t[v + k]; A[o + 1] = S.a[v + k]; A[o + 3] = 9; }
   let o = 0; for (let k = 0; k < nr; k++) { const n = S.n[rn++], a = S.i[ci]; for (let j = 1; j < n - 1; j++) { I[o++] = a; I[o++] = S.i[ci + j]; I[o++] = S.i[ci + j + 1]; } ci += n; }
   const pb = new THREE.InterleavedBuffer(P, 4), pa = new THREE.InterleavedBufferAttribute(pb, 3, 0, false), aa = new THREE.BufferAttribute(A, 4), ix = new THREE.BufferAttribute(I, 1), sp = new THREE.Sphere(new THREE.Vector3(0, (y1 - y0) * 50, 0), 285 / .01);

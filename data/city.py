@@ -246,6 +246,12 @@ gX,gN=np.meshgrid(gx,gn);dd,ii=kt.query(np.c_[gX.ravel(),gN.ravel()],k=4);ww=1/(
 # the height data sees the bridge as a hill: the quays below it lie two metres and a half over the fjord
 for (p0_,s_),h_ in(((br[0],1),2.3),((br[1]-12,-1),2.5)): # (in Nørresundby the land comes down 24 m behind the end of the bridge)
     q_=RT['bridge'];o_=q_[p0_];d_=q_[p0_+20*s_]-o_;d_/=np.hypot(*d_);al=(gX-o_[0])*d_[0]+(gN-o_[1])*d_[1];la=np.abs((gX-o_[0])*d_[1]-(gN-o_[1])*d_[0]);w_=np.clip((al+6)/6,0,1)*np.clip((170-al)/40,0,1)*np.clip((95-la)/60,0,1);w_=w_*w_*(3-2*w_);HG=HG*(1-w_)+np.minimum(HG,h_)*w_
+# Kærlundsvej goes down to pass below Østre Allé
+import decks
+kv_=[LineString(pts(e['p'])) for e in D['h'] if 'p' in e and e['g'].get('name')=='Kærlundsvej']
+for _,_,_,dig_,at_ in decks.SITES:
+    if dig_:
+        kv_l=unary_union(kv_);P_=shapely.points(gX,gN);la=shapely.distance(kv_l,P_);al=np.hypot(gX-at_[0],gN-at_[1]);w_=np.clip((58-al)/34,0,1)*np.clip((22-la)/11,0,1);w_=w_*w_*(3-2*w_);HG=HG-dig_*w_
 for id,t in TR.items():
     z=np.array(t['y']);z2=H(t['x'],t['n']);t['y']=(z2 if id!='bridge' else np.where((np.arange(len(z))>=br[0]-9)&(np.arange(len(z))<br[1]+3),z,z2)).round(3).tolist();log(id,'track above land',(z-z2).min().round(2),(z-z2).max().round(2))
 road[wat>0]=0;green[(road>0)|(fpm>0)]=0
@@ -753,6 +759,12 @@ lout=[]
 for p in lam:
     a,_=face(p);x,y=p;kind=1 if (-330<x<130 and -620<y<230 and trT.query(p)[0]>9) else 2 if (150<x<1000 and -330<y<170) else 0;lout.append([round(float(x),1),round(float(-y),1),round(float(H(x,y)),1),round(a,2),kind])
 sig=[[*q_,round(face((q_[0],-q_[1]))[1]+math.pi/2*0,2)] for q_ in sig]
+DKB=decks.build(D) # on the raised streets a lamp stands on the bridge, and nothing stands where their banks are
+if DKB:
+    o_=DKB['out'];shapely.prepare(o_);on_=lambda x,z,m=0: o_.contains(Point(x,-z)) if not m else o_.distance(Point(x,-z))<m
+    for l_ in lout:
+        if on_(l_[0],l_[1]): l_[2]=round(float(DKB['Y'](l_[0],-l_[1])[0]),1)
+    out=[r for r in out if not on_(r[0],r[1],2.5)];park=[r for r in park if not on_(r[0],r[1],2.5)];sig=[r for r in sig if not on_(r[0],r[1])]
 json.dump({'park':park,'dash':dash,'lamps':lout,'trees':out,'signals':sig},open('data/things.json','w'),separators=(',',':'))
 # ---------- pictures: distances, light, openness ----------
 n2=M//2;hr=np.ascontiguousarray(hr);ao=np.zeros_like(hr);C.ao(fp(hr),n2,ctypes.c_float(PX*2),fp(ao),20,17);log('ao')

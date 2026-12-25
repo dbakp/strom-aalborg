@@ -10,12 +10,12 @@ export async function loadCity(url, onP) {
   const n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const A = {};
   // undone here: what data/pack.py did to make the file small. bk: a number as one of the last few, or as a step; rw: rows that are the same as the row before; hi: corners counted down from the highest so far, afresh in every part
   const runs = { i: J.world.cells.map(c => c.c), si: J.world.streets.map(r => r[6]) }; for (const a of J.arrays) {
-    const u = new Uint8Array(buf, o, a.n), m = a.c; o += a.n; if (a.t === 'u8') A[a.k] = u;
+    const u = new Uint8Array(buf, o, a.n), m = a.c; o += a.n; if (a.t === 'u8') A[a.k] = u; else if (a.t === 'd16') { const n = a.n / 2, r = new Int16Array(n); let s = 0; for (let i = 0; i < n; i++) r[i] = s = s + (u[i] | u[n + i] << 8) << 16 >> 16; A[a.k] = r; }
     else if (a.t === 'bk') { const r = new Int16Array(m), K = a.K, n = (a.n - m) / 2, h = m + n; let q = m; for (let i = 0; i < m; i++) { const c = u[i]; if (c < K) r[i] = r[i - c - 1]; else { r[i] = (i ? r[i - 1] : 0) + (u[q] | u[q + n] << 8); q++; } } if (q !== h) throw Error('city.bin: ' + a.k); A[a.k] = r; }
     else if (a.t === 'rw') { const w = a.w, f = m + 7 >> 3, n = (a.n - f) / w, r = new Uint8Array(m * 4), l = new Uint32Array(r.buffer); let q = f - 1; for (let i = 0; i < m; i++) if (u[i >> 3] >> (i & 7) & 1) { q++; for (let k = 0; k < w; k++) r[i * 4 + k] = u[q + n * k]; } else l[i] = l[i - 1]; A[a.k] = r; }
     else { const r = new Uint32Array(m), R = runs[a.k], n = (a.n - m) / 4; let i = 0, q = m; for (const l of R) { let hi = 0; for (const e = i + l; i < e; i++) { let d = u[i]; if (d === 255) { d = u[q] | u[q + n] << 8 | u[q + 2 * n] << 16 | u[q + 3 * n] << 24; q++; } const v = r[i] = hi - d; if (v === hi) hi++; } } A[a.k] = r; }
   }
-  J.streets = { head: J.world.streets, x: A.spx, z: A.spz, t: A.st, a: A.sa, n: A.sn, i: A.si }; for (const k of ['spx', 'spz', 'st', 'sa', 'sn', 'si']) delete A[k]; // for js/road.js
+  J.streets = { head: J.world.streets, x: A.spx, z: A.spz, t: A.st, a: A.sa, n: A.sn, i: A.si, y: A.sy }; for (const k of ['sy', 'spx', 'spz', 'st', 'sa', 'sn', 'si']) delete A[k]; // for js/road.js
   J.A = A; if (PARTS.on) PARTS.L.push(['town: down the line', t0, t1 - t0, 1], ['town: unpacking', t1, t2 - t1, 1], ['town: reading', t2, performance.now() - t2, 1]); return J;
 }
 export function image(url) { const t0 = performance.now(); return fetch(url).then(r => r.blob()).then(b => createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })).then(b => { const t = new THREE.Texture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; if (PARTS.on) PARTS.L.push([url.replace(/^.*\/|\.png$/g, ''), t0, performance.now() - t0, 1]); return t; }); }
