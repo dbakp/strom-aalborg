@@ -1,31 +1,37 @@
 // Driving wherever you like. Hold a side to turn, let go and the car follows the street in its own lane.
-import { FEEL } from './tilt.js';
+import { FEEL, brakeForce } from './tilt.js';
 import { touch, knock, body } from './crash.js';
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, abs = Math.abs, sgn = Math.sign, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const STEP = 1 / 120;
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // ease: how hard the car comes down by itself when a street is slower than the one before (share of the motor); turn, over: what a bend costs within the grip and beyond it
 // free drive is not a race: the tyres give less sideways than on the track unless you slide on purpose, and a tap on a key at speed is a small correction
-export const ROAM = { grip: .68, hot: .9, rise: 8, riseA: 5.5, riseV: 22, hands: [.06, .3], scrub: 9.5, spin: [2.0, 1.5], align: 9, esc: .6, ease: -.3, turn: .012, over: .035 };
+// brake: m/s2 at speed with the button on a phone (keys, pedals and the town braking for you are as they were); bite, rise, fall as in races; wait: how long the car holds still before it backs up with the button held
+export const ROAM = { brake: 9, bite: .62, rise_b: 3, fall: .09, wait: .6, trail: .08, grip: .68, hot: .9, rise: 8, riseA: 5.5, riseV: 22, hands: [.06, .3], scrub: 9.5, spin: [2.0, 1.5], align: 9, esc: .6, ease: -.3, turn: .012, over: .035 };
 export class Drive {
   constructor(p, streets, solid, ground, box) { this.p = p; this.S = streets; this.W = solid; this.G = ground; this.box = box; this.posts = new Map(); this.dyn = []; this.q = {}; this.g2 = [0, 0]; this.ev = () => { }; this.assist = 1; this.bod = null; this.me = body('car', p.hl, p.hw); this.c = { kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, hitT: 0, x: 0, y: 0, z: 0, a: 0, hd: 0, hr: 0, v: 0, st: 0, phi: 0, phv: 0, D: 0, dt: 0, k: 0, brake: 0, boost: 0, batt: 1, empty: false, spin: 0, roll: 0, pitch: 0, heave: 0, hv: 0, slip: 0, load: 0, surf: 0, s: 0, d: 0, sl: 0, off: 0, h: 0, vh: 0, human: true, i: 0, pl: 0, p, km: 0, free: 0, hw: p.hw, hl: p.hl, turnT: 0, green: 0 }; }
   // round things that stand still: trunks, posts, parked cars
   post(x, z, r, kind) { const k = (Math.floor(x / 8) + 512) * 1024 + Math.floor(z / 8) + 512; let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); a.push(x, z, r, kind); }
-  put(x, z, a) { const c = this.c; this.tn = null; this.tl0 = -1; Object.assign(c, { kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, gy: undefined, gv: 0, x, z, a, hd: a, hr: a, v: 0, st: 0, phi: 0, phv: 0, D: 0, k: 0, h: 0, vh: 0 }); c.y = this.G(x, z); }
+  put(x, z, a) { const c = this.c; this.tn = null; this.tl0 = -1; Object.assign(c, { kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, gy: undefined, gv: 0, x, z, a, hd: a, hr: a, v: 0, st: 0, phi: 0, phv: 0, D: 0, k: 0, h: 0, vh: 0, pd: 0, stopT: 0 }); c.y = this.G(x, z); }
+  // the phone's one button (I from input.js) as pedals: a slide with the wheel turned, else the brake. A slide that is on stays on while the button is down
+  held(I, u) { const c = this.c; u.hold = !!I.hb; u.slide = !!I.drift && c.v > (c.D ? 6 : 9.5) && (c.D !== 0 || abs(I.steer) > (I.ana ? .12 : .2)); u.brake = I.brake || (I.drift && !u.slide) ? 1 : 0; return u; }
   // u: steer -1..1, gas 0..1, brake 0..1, slide, boost, top (m/s the gas goes to), auto (cruising on a phone), side (steered by holding a side of the screen)
   step(u, dt = STEP) {
     const c = this.c, P = c.p, fly = c.h > .02, v0 = c.v; c.off = Math.max(0, c.off - dt); const av = abs(c.v), dig = abs(u.steer) === 1; c.st += (u.steer - c.st) * Math.min(1, dt * (abs(u.steer) > abs(c.st) ? dig ? (u.auto ? ROAM.riseA : ROAM.rise) / (1 + av / ROAM.riseV) : 10 : 12)); const st = c.st, G = P.grip * (this.wet || 1) * (c.green > .5 ? .62 : 1);
     // speed
     if (u.boost && c.batt > .02 && !c.empty) { if (!c.boost) this.ev('boostOn'); c.boost = 1; c.batt = Math.max(0, c.batt - dt * .16); if (c.batt <= .02) { c.empty = true; this.ev('boostEmpty'); } } else c.boost = 0; if (!c.boost) { c.batt = Math.min(1, c.batt + dt * .07 * P.ch + (c.D ? dt * .10 : 0)); if (c.batt > .3) c.empty = false; }
     const top = (c.boost ? P.top * 1.1 : Math.min(P.top, u.top || 38)) * (c.green > .5 ? .55 : 1); let ac = 0; c.rev = c.v < -.2;
-    if (u.gas && !u.brake) ac = c.v < 0 ? 16 : P.acc * .92 * u.gas * (c.boost ? 1.5 : 1) * cl(1 - Math.pow(Math.max(0, c.v) / top, 2.4), u.auto ? ROAM.ease : -.8, 1); else if (u.brake) ac = c.v > .25 ? -16.5 * u.brake : c.v > -7 ? -6 * u.brake : 0; else ac = -sgn(c.v) * Math.min(3.4 + av * .06, av / dt);
+    if (u.gas && !u.brake) ac = c.v < 0 ? 16 : P.acc * .92 * u.gas * (c.boost ? 1.5 : 1) * cl(1 - Math.pow(Math.max(0, c.v) / top, 2.4), u.auto ? ROAM.ease : -.8, 1); else if (u.brake) ac = c.v > .25 || u.hold && c.v > 0 ? -16.5 * u.brake : c.v > -7 ? -6 * u.brake : 0; else ac = -sgn(c.v) * Math.min(3.4 + av * .06, av / dt);
+    // the button on a phone: the brake comes on fast but not at once, and lets go at once. Keys, pedals and the town's own braking stay as they were
+    c.pd = u.hold && u.brake ? Math.min(1, Math.max(c.pd || 0, ROAM.bite) + dt * ROAM.rise_b) : Math.max(0, (c.pd || 0) - dt / ROAM.fall); if (c.pd > 0 && c.v > (u.brake ? 0 : .5) && (u.hold || !u.brake)) { const dec = brakeForce(c.v, ROAM.brake) * c.pd; ac = u.brake ? -dec : ac * (1 - c.pd) - dec; }
     if (u.slide && c.v > 4) ac = Math.min(ac, c.D ? -2 : -4.5); if (fly) ac = Math.min(1, Math.max(-1, ac)); const sl = c.sl; ac -= sl * 5 * sgn(Math.cos(0));
-    if (!u.gas && !u.brake && av < .6 && abs(ac) < 6) { c.v *= Math.max(0, 1 - dt * 8); if (av < .04) c.v = 0; } else { const v = c.v + ac * dt; c.v = u.brake && c.v > 0 && v < 0 ? 0 : v; }
-    if (u.brake && c.v === 0) { c.stopT = (c.stopT || 0) + dt; if (c.stopT < .28) c.v = 0; else c.v = -.05; } else if (c.v >= 0 && !u.brake) c.stopT = 0; if (c.v < 0 && u.brake) c.v = Math.max(-7, c.v - 5 * dt);
+    if (!u.gas && !u.brake && av < .6 && abs(ac) < 6) { c.v *= Math.max(0, 1 - dt * 8); if (av < .04) c.v = 0; } else { let v = c.v + ac * dt; if (u.brake && c.v > 0 && v < 0) v = 0; if (u.hold && u.brake && c.v === 0) { c.stopT = (c.stopT || 0) + dt; if (c.stopT < ROAM.wait) v = 0; } c.v = v; }
+    if (u.brake && c.v === 0 && !u.hold) { c.stopT = (c.stopT || 0) + dt; if (c.stopT < .28) c.v = 0; else c.v = -.05; } else if (c.v >= 0 && !u.brake) c.stopT = 0; if (c.v < 0 && u.brake) c.v = Math.max(-7, c.v - 5 * dt);
     c.brake = (u.brake && c.v > .1) || (!u.gas && !u.brake && c.v < .05 && c.v > -.05) ? 1 : 0; c.load += (((u.gas ? cl(ac / 12 + .25, .1, 1) : u.brake ? -1 : -.25)) - c.load) * Math.min(1, dt * 8);
     // slide: hold it and steer
-    if (!c.D && u.slide && abs(u.steer) > .16 && c.v > 9) { c.D = sgn(u.steer); c.dt = 0; this.ev('drift'); } if (c.D) { c.dt += dt; if ((!u.slide && (abs(u.steer) < .2 || u.steer * c.D < 0)) || c.v < 6 || fly) c.D = 0; }
+    if (!c.D && u.slide && abs(u.steer) > (u.hold ? .12 : .16) && c.v > 9) { c.D = sgn(u.steer); c.dt = 0; this.ev('drift'); } if (c.D) { c.dt += dt; if ((!u.slide && (abs(u.steer) < .2 || u.steer * c.D < 0)) || c.v < 6 || fly) c.D = 0; }
     const v2 = Math.max(7, c.v * c.v), km = Math.min(1 / 5.0, G * (c.guard ? 1 : u.hot ? ROAM.hot : ROAM.grip) / v2); let kt = c.D ? c.D * Math.min(1 / 5.6, G * P.drift / v2) * cl(.62 + .5 * st * c.D, .1, 1.15) : st * km * (1 - .25 * cl(av / 60, 0, 1));
+    if (u.hold && u.brake && !c.D && c.v > 4 && kt * st > 0) kt *= 1 + ROAM.trail * c.pd;
     // nobody turning the wheel: follow the street
     const hw = 1 - ss(ROAM.hands[0], ROAM.hands[1], abs(u.steer)); c.free = hw > 0 && !c.D ? c.free + dt : 0; c.help = 0; if (this.assist && c.free > .12 && c.v > 1.5 && !fly) { const hx = Math.sin(c.a), hz = -Math.cos(c.a), r = this.S.near(c.x, c.z, hx, hz, 15); if (r) { const al = r.hx * hx + r.hz * hz; if (al > .35 && abs(r.d) < r.e.w * .5 + 4) { let look = 6.5 + c.v * .5, o = this.S.ahead(r, look, this.q, this.lane ?? 1); const tn = r.hx * o.hx + r.hz * o.hz; if (tn < .86) { look = Math.max(5.2, look * (.42 + .4 * Math.max(0, tn))); o = this.S.ahead(r, look, this.q, this.lane ?? 1); } const e = wrapA(Math.atan2(o.x - c.x, -(o.z - c.z)) - c.a); if (abs(e) < 2.5) { const w = Math.min(1, (c.free - .12) * 2.2) * hw, kw = 2 * Math.sin(cl(e, -1.35, 1.35)) / look; kt += (cl(kw, -km, km) - kt) * w; c.help = w;
             // slow down by itself for the bend that is coming, and stop where the street ends
