@@ -47,7 +47,24 @@ for i,(k,q,w,g) in enumerate(car):
     for j,p in enumerate(map(tuple,q)):
         a=arm.setdefault(p,[0,0.,0,9]);a[0]+=1 if j in(0,len(q)-1) else 2;a[1]=max(a[1],w);a[2]+=1
 J={p:a for p,a in arm.items() if a[0]>=3}
-C0=U([buf(q,w) for k,q,w,g in car if g.get('bridge')!='yes' or not (g.get('name')=='Limfjordsbroen')]);log('carriageways',round(C0.area))
+# where a street goes on wider or narrower the kerb runs over in a slant, not in a step
+def slants():
+    E={};o=[]
+    for k,q,w,g in car:
+        if g.get('bridge')=='yes': continue
+        E.setdefault(tuple(q[0]),[]).append((np.array(q,float),w,g));E.setdefault(tuple(q[-1]),[]).append((np.array(q,float)[::-1],w,g))
+    for A in E.values():
+        for q,w,g in A:
+            d=q[1]-q[0];d=d/(np.hypot(*d) or 1);b=w
+            for q2,w2,g2 in A:
+                e=q2[1]-q2[0];e=e/(np.hypot(*e) or 1)
+                if q2 is not q and g2.get('name')==g.get('name') and g.get('name') and d@e<-.8: b=max(b,w2)
+            if b<w+.5: continue
+            L=LineString(q);l=min((b-w)*4,L.length*.9);t=np.linspace(0,l,max(2,int(l/1.5)+1));P=[L.interpolate(v) for v in t];R_=[(b+(w-b)*v/l)/2 for v in t]
+            o+=[unary_union([p.buffer(r,quad_segs=4),p2.buffer(r2,quad_segs=4)]).convex_hull for p,r,p2,r2 in zip(P,R_,P[1:],R_[1:])]
+    return o
+SL=slants();log('slants',len(SL))
+C0=U([buf(q,w) for k,q,w,g in car if g.get('bridge')!='yes' or not (g.get('name')=='Limfjordsbroen')]+SL);log('carriageways',round(C0.area))
 # houses. A carriageway gives way to a house front, but keeps the room a car needs (CORE); data/city.py then cuts the few houses that stand in CORE, and opens the gateways
 HS=[]
 for b in D['b']:
