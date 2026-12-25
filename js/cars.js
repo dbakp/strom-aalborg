@@ -84,7 +84,7 @@ function stroke(pts, w) {
     const k = (p[2] ?? w) / max(.5, mx * n1[0] + my * n1[1]);
     L.push([p[0] + mx * k, p[1] + my * k, 0]); R.unshift([p[0] - mx * k, p[1] - my * k, 0]);
   }
-  return poly(L.concat(R), 0);
+  const fn = poly(L.concat(R), 0); fn.line = pts; return fn;
 }
 
 /* ------------------------------------------------------------------ the body field */
@@ -435,15 +435,15 @@ const S = {
   glass: { c: [.004, .0045, .005], r: .03, t: .80 },
   lens: { c: [.01, .01, .011], r: .03, t: .10 },
   rlens: { c: [.05, .002, .002], r: .03, t: .30 },
-  seat: { c: [.042, .043, .047], r: .72, e: 10 },
-  seat2: { c: [.135, .128, .118], r: .62, e: 10 },
-  skin: { c: [.10, .062, .045], r: .7, e: 10 },
-  cloth: { c: [.025, .032, .042], r: .9, e: 10 },
+  seat: { c: [.042, .043, .047], r: .72, e: 12 },
+  seat2: { c: [.135, .128, .118], r: .62, e: 12 },
+  skin: { c: [.10, .062, .045], r: .7, e: 12 },
+  cloth: { c: [.025, .032, .042], r: .9, e: 12 },
   tyre: { c: [.021, .021, .0215], r: .80 },
   disc: { c: [.40, .395, .39], r: .34, m: .82 },
   hub: { c: [.05, .05, .053], r: .45, m: .8 },
   plate: { c: [.78, .78, .76], r: .4 },
-  proj: { c: [.05, .055, .065], r: .02 }, projHot: { c: [.75, .80, .90], r: .05, e: 1 }, refl: { c: [.30, .006, .004], r: .12 }, amber: { c: [.55, .20, .01], r: .15 }, belt: { c: [.05, .052, .058], r: .75, e: 10 }, seam: { c: [.20, .10, .045], r: .6, e: 10 }, amb: { c: [.09, .10, .11], r: .4, e: 7 }, ring: { c: [.08, .16, .18], r: .3, e: 7 }, scr: { c: [1, 1, 1], r: .12, e: 7 }, mirror: { c: [.30, .36, .45], r: .015, m: 1 }, rubber: { c: [.052, .052, .054], r: .6 }, frit: { c: [.004, .004, .0045], r: .06 }, badge: { c: [.80, .81, .83], r: .30, m: .25 }, rib: { c: [.10, .102, .11], r: .2, m: .9 }, trib: { c: [.10, .004, .004], r: .12 }, holes: { c: [.012, .012, .013], r: .9 }, fog: { c: [.16, .004, .003], r: .10 },
+  proj: { c: [.05, .055, .065], r: .02 }, projHot: { c: [.75, .80, .90], r: .05, e: 1 }, refl: { c: [.30, .006, .004], r: .12 }, amber: { c: [.55, .20, .01], r: .15, e: 10 }, mod: { c: [.11, .005, .004], r: .10, e: 3 }, modS: { c: [.13, .014, .012], r: .2, m: .85 }, bezel: { c: [.34, .345, .36], r: .2, m: 1 }, belt: { c: [.05, .052, .058], r: .75, e: 12 }, seam: { c: [.20, .10, .045], r: .6, e: 12 }, amb: { c: [.09, .10, .11], r: .4, e: 7 }, ring: { c: [.08, .16, .18], r: .3, e: 7 }, scr: { c: [1, 1, 1], r: .12, e: 7 }, mirror: { c: [.30, .36, .45], r: .015, m: 1 }, rubber: { c: [.052, .052, .054], r: .6 }, frit: { c: [.004, .004, .0045], r: .06 }, badge: { c: [.80, .81, .83], r: .30, m: .25 }, rib: { c: [.10, .102, .11], r: .2, m: .9 }, trib: { c: [.10, .004, .004], r: .12 }, holes: { c: [.012, .012, .013], r: .9 }, fog: { c: [.16, .004, .003], r: .10 },
 };
 const gm = c => ({ ...c });
 // tag -> [buffer, offset, style, wall style]
@@ -469,8 +469,11 @@ function bake(sh, bufs, { offsets = true, lens = true, xin = .5, walls = true } 
         const E = 5e-4, g0 = sh.gapDist(x + E, y, z), g1 = sh.gapDist(x - E, y, z), g2 = sh.gapDist(x, y + E, z), g3 = sh.gapDist(x, y - E, z), g4 = sh.gapDist(x, y, z + E), g5 = sh.gapDist(x, y, z - E);
         if (max(g0, g1, g2, g3, g4, g5) < .02) { let tx = g0 - g1, ty = g2 - g3, tz = g4 - g5; const dn = tx * a + ty * b + tz * c; tx -= dn * a; ty -= dn * b; tz -= dn * c; const l = hypot(tx, ty, tz); if (l > 1e-7) { const k = -.95 / l; let u = a + tx * k, v = b + ty * k, w = c + tz * k; if (x === 0) u = 0; const m = hypot(u, v, w); x += a * off; y += b * off; z += c * off; off = 0; a = u / m; b = v / m; c = w / m; } } } } }
     else if (key === 'gap' && offsets && sh.G) { const gd = sh.gapDist(x, y, z); off = gd < sh.gw * .5 ? -.008 : sh.fine ? -EDGE : 0; } // a V channel: no walls needed
+    let iw = 0; if ((key === 'drl' || key === 'tail') && sh.guides) { // light guides fade towards their open ends; the outer end of the tail guide is also the indicator
+      const X = abs(x); let best = 1e9, e0 = 1, e1 = 1; for (const G of sh.guides) { if (G.t !== key) continue; const u = G.uv(X, y, z), L = G.line; let acc = 0; for (let k = 1; k < L.length; k++) { const A = L[k - 1], B = L[k], ex = B[0] - A[0], ey = B[1] - A[1], l2 = ex * ex + ey * ey, t = clamp(((u - A[0]) * ex + (y - A[1]) * ey) / l2, 0, 1), dd = hypot(u - A[0] - ex * t, y - A[1] - ey * t), l = sqrt(l2); if (dd < best) { best = dd; e0 = L[0][0] < 0 || G.loop ? 9 : acc + t * l; e1 = L[L.length - 1][0] < 0 ? 9 : G.loop ? (u > 1.0 ? 0 : 9) : G.len - acc - t * l; if (G.loop) e0 = 9; } acc += l; } }
+      const fd = .22 + .78 * ss(.0, .075, min(e0, e1 === 0 ? 9 : e1)); if (fd < .995) st = { ...st, c: [st.c[0] * fd, st.c[1] * fd, st.c[2] * fd] }; if (key === 'tail') iw = 1 - ss(.16, .24, e1); }
     const q = sh.ao(i) * ao, xx = x === 0 ? 0 : max(0, x + a * off);
-    r = [buf.v(xx, y + b * off, z + c * off, a, b, c, st, q), buf.v(-xx, y + b * off, z + c * off, -a, b, c, st, q)]; m.set(i, r); return r;
+    r = [buf.v(xx, y + b * off, z + c * off, a, b, c, st, q, 0, iw), buf.v(-xx, y + b * off, z + c * off, -a, b, c, st, q, 0, iw)]; m.set(i, r); return r;
   };
   const tri = (buf, a, b, c) => { buf.i.push(a[0], b[0], c[0], a[1], c[1], b[1]); };
   const edges = new Map(), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a;
@@ -506,7 +509,7 @@ function bake(sh, bufs, { offsets = true, lens = true, xin = .5, walls = true } 
       quad(bf, A, B, offsets ? sx(A, .018) : [xin, A[1], A[2]], offsets ? sx(B, .018) : [xin, B[1], B[2]], offsets ? st : S.liner, .6, .3);
       if (offsets) quad(bufs.multi, sx(A, .018), sx(B, .018), [xin, A[1], A[2]], [xin, B[1], B[2]], S.liner, .5, .3);
     } else {
-      const st = LOOK[hi][3], bf = st.p ? bufs.paint : bufs.multi, dp = o1 - o2;
+      const st = offsets && lo === 'lamp' ? S.bezel : LOOK[hi][3], bf = st.p ? bufs.paint : bufs.multi, dp = o1 - o2;
       quad(bf, at(pa, na, o1), at(pb, nb, o1), at(pa, na, o2), at(pb, nb, o2), st, dp > .02 ? .8 : .5, dp > .02 ? .35 : .3);
     }
   }
@@ -521,8 +524,8 @@ const V0 = new THREE.Vector3(), VX = new THREE.Vector3(1, 0, 0), along = (p, o =
 function modes(f) {
   const { zf, zr, nose, tail } = f;
   return {
-    F: { g: s => (x, y, z) => max(s(x + .9 * (z - zf - nose(y)), y), C.bt + .012), w: (x, y, z) => z < zf + .95 },
-    R: { g: s => noC((x, y, z) => s(x + .9 * (zr - tail(y) - z), y)), w: (x, y, z) => z > zr - .95 },
+    F: { g: s => (x, y, z) => max(s(x + .9 * (z - zf - nose(y)), y), C.bt + .012), w: (x, y, z) => z < zf + .95, uv: (x, y, z) => x + .9 * (z - zf - nose(y)) },
+    R: { g: s => noC((x, y, z) => s(x + .9 * (zr - tail(y) - z), y)), w: (x, y, z) => z > zr - .95, uv: (x, y, z) => x + .9 * (zr - tail(y) - z) },
     H: { g: s => (x, y, z) => s(x + .9 * (zr - tail(y) - z), y), w: (x, y, z) => z > zr - 1.1 && C_side(f, x, y, z) < -.03 && !(C.H < C.B && C.hr > -.04) }, // hatch outline over body and glasshouse
     S: { g: s => noC((x, y, z) => s(z, y)), w: (x, y, z) => C_side(f, x, y, z) > -.07 && !(C.H < C.B && C.hr > -.03) },
     Q: { g: s => noC((x, y, z) => s(z, y)), w: (x, y, z) => C_side(f, x, y, z) > -.24 && x > .4 && y < 1.1 },
@@ -574,7 +577,8 @@ function carve(sh, d, lod, show = false) {
   const cw = d.cowlZ ?? (d.ws[0][0] + .25);
   if (lod < 2) sh.cut('paint', (x, y, z) => max(C.B - e - .005 - C.k, C.H - lerp(.05, .012, ss(cw - .12, cw + .1, z)) - C.k, smin(z - cw, dlo(z, y) - .03, .10), .6 - y), 'seal');
   if (lod < 2) for (const b of d.pillars ?? []) { const p = poly(b); sh.cut('glass', (x, y, z) => p(z, y), 'pillar', (x, y, z) => C_side(f, x, y, z) > -.1); }
-  for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod) continue; let c = c0; if (show && (c.t === 'beam' || (c.t === 'slat' && d.comb))) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
+  sh.guides = d.cuts.filter(c => (c.t === 'drl' || c.t === 'tail') && c.g.line && M[c.m].uv).map(c => ({ t: c.t, line: c.g.line, uv: M[c.m].uv, len: c.g.line.reduce((a, p, i, L) => i ? a + hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0, 0), loop: c.g.line[0][0] === c.g.line.at(-1)[0] && c.g.line[0][1] === c.g.line.at(-1)[1] }));
+  for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod) continue; let c = c0; if (c.t === 'beam' && hi) continue; if (show && c.t === 'slat' && d.comb) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
   if (show) details(sh, d, M); if (hi) sh.refine(['paint'], show ? 12 : 20, show ? .034 : .055, 1, (x, y) => y > .3);
   const joints = []; if (hi) { const A = .62, r = f.Ra + (d.clad ?? 0) + .004, z0 = f.za[0] - r * cos(A), z1 = f.za[1] + r * cos(A), y = f.by + r * sin(A), j = d.joint ?? [.05, .05]; // bumper to wing, front and rear: from the arch towards the lamps
     joints.push({ m: 'S', g: poly([[f.zf - .4, y + j[0] * 4, 0], [z0, y, 0], [z0 + .04, -1, 0], [f.zf - .4, -1, 0]], 0) }, { m: 'S', g: poly([[f.zr + .4, y + j[1] * 4, 0], [z1, y, 0], [z1 - .04, -1, 0], [f.zr + .4, -1, 0]], 0) }); }
@@ -755,6 +759,17 @@ function wipersShow(buf, f, d, n = 16) {
   for (const [xa, xb, xp] of [[-.62, -.04, -.10], [.0, .54, .47]]) { const B = []; for (let i = 0; i <= n; i++) B.push(on(lerp(xa, xb, i / n), .045, .0065)); bar(B, .0022, .005, S.gap); bar(B.map(p => [p[0], p[1] + .008, p[2]]), .0065, .0035, S.trim); const s = xp > xa + .3 ? 1 : -1, A = []; for (let i = 0; i <= 8; i++) { const t = i / 8; A.push(on(lerp(xp, (xa + xb) / 2, t), lerp(-.012, .045, t * t), .019 + .006 * sin(t * PI))); } bar(A, t => lerp(.011, .005, t), .004, S.trim); put(buf, lathe([[-.02, .015, S.trim], [.010, .014, S.trim], [.013, .010, S.trim], [.013, 0, S.trim]], n > 8 ? 18 : 8), M4(A[0][0], A[0][1] - .004, A[0][2], 0, 0, PI / 2), S.trim); }
   for (const x of [-.30, .30]) { const z = z0 - .13 + .16 * x * x, y = f.up(abs(x), z); put(buf, prism([[-.011, -.002], [.011, -.002], [.009, .0055], [-.006, .0065]], .026), M4(x, y, z), S.black); } // washer jets
 }
+// what stands inside the lamps: projector units with bright bezels behind the clear covers, and a row of LED modules under the tail guide
+function lampParts(M, f, d, seg, dn) {
+  const V = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
+  for (const c of d.cuts) if (c.t === 'beam') { const p = c.g.pts, u0 = min(...p.map(q => q[0])), u1 = max(...p.map(q => q[0])), y0 = min(...p.map(q => q[1])), y1 = max(...p.map(q => q[1])), u = (u0 + u1) / 2, y = (y0 + y1) / 2, r = clamp(min(u1 - u0, y1 - y0) * .56, .013, .030);
+    let a = .2, b = .98; for (let i = 0; i < 22; i++) { const x = (a + b) / 2, z = f.front(x, y); x + .9 * (z - f.zf - f.nose(y)) < u ? a = x : b = x; } const x = (a + b) / 2, z = f.front(x, y); f.grad(x, y, z); const n = [...f.g]; V.set(n[0] * .35, n[1] * .2, n[2] * .6 - .5).normalize();
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(x - n[0] * .038, y - n[1] * .038, z - n[2] * .038), new THREE.Quaternion().setFromUnitVectors(X, V), new THREE.Vector3(1, 1, 1));
+    put(M, lathe([[-.020, r * 1.30, S.rib], [.004, r * 1.30, S.rib], [.008, r * 1.24, S.chrome], [.009, r * 1.14, S.chrome], [.002, r * 1.04, S.black], [-.002, r * 1.0, S.black]], seg), m, S.rib, true); const D = []; for (let i = 0; i <= dn; i++) { const t = i / dn * PI / 2; D.push([-.004 + r * .62 * sin(t), max(0, r * cos(t)), i < dn * .45 ? S.proj : S.projHot]); } put(M, lathe(D, seg), m, S.proj, true); }
+  for (const c of d.cuts) if (c.t === 'tail' && c.g.line) { const L = c.g.line, house = d.cuts.find(q => q.t === 'tlamp' && q.m === c.m)?.g, sq = dn > 5 ? 8 : 4;
+    for (let i = 1; i < L.length; i++) { const A = L[i - 1], B = L[i], a0 = max(A[0], .0), len = hypot(B[0] - A[0], B[1] - A[1]), ex = (B[0] - A[0]) / len, ey = (B[1] - A[1]) / len, t0 = A[0] < 0 ? -A[0] / (B[0] - A[0]) : 0, n = max(1, Math.round(len * (1 - t0) / .052));
+      for (let k = 0; k < n; k++) for (const o of [-.0135, .0135]) { const t = t0 + (1 - t0) * (k + .5) / n, u = lerp(A[0], B[0], t) - ey * o, y = lerp(A[1], B[1], t) + ex * o; if (u < .035 || (house && house(u, y) > -.009)) continue; put(M, lathe([[-.042, .0098, S.modS], [-.025, .0086, S.modS], [-.0245, .0062, S.mod], [-.0245, 0, S.mod]], sq), along(onEnd(f, 1, u, y)).multiply(M4(0, 0, 0, PI / 4 + atan2(ey, ex))), S.mod, true); void a0; } } }
+}
 function fin(B, f, d, m, n) { // shark fin on the roof
   const zt = (d.glass.rz ?? d.rw[1][0]) - .20, L = [], ft = d.floatRoof ? S.black : S.paintA; for (let i = 0; i <= m; i++) { const t = i / m, h = .046 * t, len = lerp(.092, .020, t ** .8), w = lerp(.019, .0045, t ** .7), c = zt + .062 * t, lp = []; for (let k = 0; k < n; k++) { const a = k / n * 2 * PI; const z = c + len * cos(a); lp.push([w * sin(a) * (1 - .25 * cos(a)), (i ? f.roof(c) + h - .003 : f.roof(z) - .006), z]); } L.push(lp); }
   put(d.floatRoof ? B.multi : B.paint, loft(L, { caps: true }), null, ft);
@@ -766,12 +781,7 @@ function sensors(M, f, d, n, show) {
 }
 function exterior(B, f, d) {
   const M = B.multi; wipersShow(M, f, d);
-  // projector units behind the clear covers
-  const V = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0);
-  for (const c of d.cuts) if (c.t === 'beam') { const p = c.g.pts, u0 = min(...p.map(q => q[0])), u1 = max(...p.map(q => q[0])), y0 = min(...p.map(q => q[1])), y1 = max(...p.map(q => q[1])), u = (u0 + u1) / 2, y = (y0 + y1) / 2, r = clamp(min(u1 - u0, y1 - y0) * .56, .013, .030);
-    let a = .2, b = .98; for (let i = 0; i < 22; i++) { const x = (a + b) / 2, z = f.front(x, y); x + .9 * (z - f.zf - f.nose(y)) < u ? a = x : b = x; } const x = (a + b) / 2, z = f.front(x, y); f.grad(x, y, z); const n = [...f.g]; V.set(n[0] * .35, n[1] * .2, n[2] * .6 - .5).normalize();
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x - n[0] * .038, y - n[1] * .038, z - n[2] * .038), new THREE.Quaternion().setFromUnitVectors(X, V), new THREE.Vector3(1, 1, 1));
-    put(M, lathe([[-.020, r * 1.30, S.rib], [.004, r * 1.30, S.rib], [.008, r * 1.24, S.chrome], [.009, r * 1.14, S.chrome], [.002, r * 1.04, S.black], [-.002, r * 1.0, S.black]], 40), m, S.rib, true); const D = []; for (let i = 0; i <= 9; i++) { const t = i / 9 * PI / 2; D.push([-.004 + r * .62 * sin(t), max(0, r * cos(t)), i < 4 ? S.proj : S.projHot]); } put(M, lathe(D, 40), m, S.proj, true); }
+  lampParts(M, f, d, 40, 9);
   fin(B, f, d, 8, 20); sensors(M, f, d, 20, true);
   // radar panel in the intake, front camera, rear camera
   const gr = d.cuts.find(c => c.t === 'grille').g.pts, gy = (min(...gr.map(p => p[1])) + max(...gr.map(p => p[1]))) / 2; put(M, rbox(.150, .072, .016, .010, 4), M4(0, gy, f.front(.07, gy) + .040), S.black);
@@ -792,7 +802,7 @@ function limb(pts, sub, n, ref = [1, 0, 0]) {
     const e = i === 0 || i === m - 1 ? .35 : 1, ring = []; for (let k = 0; k < n; k++) { const t = k / n * 2 * PI, c = cos(t) * p[3] * e, s = sin(t) * (p[4] ?? p[3]) * e; ring.push([p[0] + ux * c + vx * s, p[1] + uy * c + vy * s, p[2] + uz * c + vz * s]); } L.push(ring); }
   return loft(L, { caps: true });
 }
-const PERSON = { skin: { c: [.34, .20, .14], r: .62, e: 10 }, hair: { c: [.022, .016, .012], r: .5, e: 10 }, coat: { c: [.060, .075, .095], r: .82, e: 10 }, shirt: { c: [.42, .42, .40], r: .8, e: 10 }, legs: { c: [.022, .026, .034], r: .85, e: 10 }, shade: { c: [.008, .008, .010], r: .08, e: 10 }, shoe: { c: [.012, .012, .013], r: .5, e: 10 } };
+const PERSON = { skin: { c: [.34, .20, .14], r: .62, e: 12 }, hair: { c: [.022, .016, .012], r: .5, e: 12 }, coat: { c: [.060, .075, .095], r: .82, e: 12 }, shirt: { c: [.42, .42, .40], r: .8, e: 12 }, legs: { c: [.022, .026, .034], r: .85, e: 12 }, shade: { c: [.008, .008, .010], r: .08, e: 12 }, shoe: { c: [.012, .012, .013], r: .5, e: 12 } };
 function driver(buf, d, q, wm, wr) {
   const [sz, sy] = d.seat, bx = -.36, f = d.f0 ?? null, roofY = d.roofAt, hd = min(roofY - .135, sy + .72), n = [14, 9, 5][q], sub = [3, 2, 1][q], Z = PERSON;
   const shY = hd - .195, shZ = sz + .235, hipY = sy + .135, hipZ = sz + .10, P = (g, st, m = null) => put(buf, g, m, st);
@@ -955,15 +965,15 @@ CARS.klit = {
   cuts: [
     { t: 'mask', m: 'F', g: poly([[.50, .715, .03], [1.13, .735, .04], [1.20, .89, .04], [.56, .895, .03]]) },
     { t: 'lamp', in: ['mask'], m: 'F', g: poly([[.52, .73, .015], [1.115, .75, .02], [1.175, .877, .02], [.575, .882, .015]]) },
-    { t: 'drl', in: ['lamp'], m: 'F', g: stroke([[1.13, .862], [.80, .862], [.86, .752], [.56, .745]], .0105) },
+    { t: 'drl', in: ['lamp'], m: 'F', g: stroke([[.552, .754], [1.092, .772], [1.142, .856], [.598, .860], [.552, .754]], .0085) }, // a box frame, front and rear: nobody else has it
     { t: 'beam', in: ['lamp'], m: 'F', l: 0, g: poly([[.62, .79, .01], [.74, .792, .01], [.735, .845, .01], [.63, .845, .01]]) },
     { t: 'beam', in: ['lamp'], m: 'F', l: 0, g: poly([[.92, .775, .01], [1.05, .782, .01], [1.055, .835, .01], [.93, .832, .01]]) },
     { t: 'grille', in: ['paint', 'trim'], m: 'F', g: poly([[-1, .42, .02], [.62, .42, .03], [.70, .545, .03], [-1, .545, .02]]) },
     { t: 'slat', in: ['grille'], bands: [.45, .54, .032, .005], l: 0 },
     { t: 'mask', m: 'R', g: poly([[.50, .74, .03], [1.10, .75, .04], [1.14, 1.0, .04], [.58, 1.0, .03]]) },
     { t: 'tlamp', in: ['mask'], m: 'R', g: poly([[.52, .757, .02], [1.085, .766, .03], [1.12, .985, .03], [.60, .985, .02]]) },
-    { t: 'tail', in: ['tlamp'], m: 'R', g: stroke([[.64, .962], [1.02, .962], [.86, .790], [.56, .785]], .0105) },
-    { t: 'brake', in: ['tlamp'], m: 'R', g: poly([[.965, .80, .006], [1.06, .80, .006], [1.07, .875, .006], [1.03, .875, .006]]) },
+    { t: 'tail', in: ['tlamp'], m: 'R', g: stroke([[.565, .792], [1.052, .802], [1.086, .952], [.632, .952], [.565, .792]], .0095) },
+    { t: 'brake', in: ['tlamp'], m: 'R', g: poly([[.69, .838, .006], [.96, .844, .006], [.975, .912, .006], [.715, .912, .006]]) },
     { t: 'diff', in: ['paint', 'trim'], m: 'R', g: poly([[-1, .1, .01], [.52, .1, .02], [.58, .36, .03], [-1, .36, .02]]) },
     { t: 'glow', in: ['trim'], m: 'S', g: poly([[-.84, .262, .004], [.84, .262, .004], [.84, .275, .004], [-.84, .275, .004]]) },
   ],
@@ -1247,7 +1257,7 @@ function build(id, lod, show = false, rich = false) {
     mirrors(B, f, d, show, lod);
   }
   if (!lod) {
-    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabin(multi, f, d); } shelf(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
+    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { lampParts(multi, f, d, 14, 4); wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabin(multi, f, d); } shelf(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
     for (const x of d.fins ?? []) put(multi, rbox(.009, .085, .18, .004, 1), M4(x, f.under(f.zr - .12) + .072, f.rear(x, f.under(f.zr - .12) + .075) - .105, .06), S.trim, true);
   } else if (rich) { cabin(multi, f, d, true); headliner(multi, f, d, QL[3]); // windows you can see through, seats and a driver, also for rivals, the police and the phone's own car
   } else if (lod === 2) for (const [q, st] of [[0, { c: [.42, .44, .47], r: .15 }], [1, { c: [.20, .008, .007], r: .2 }]]) {
@@ -1376,11 +1386,11 @@ function patch(mat, kind, U) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM; vPt = aPaint; vFl = position; vPl = uv;');
     if (kind === 'multi' || kind === 'uber') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uDash; varying vec3 vCab;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCab = (modelViewMatrix * vec4(uDash, 1.)).xyz;');
     if (kind === 'lod2') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPc;').replace('#include <color_vertex>', 'vColor = color; vPc = vec2(0.);\n#ifdef USE_INSTANCING\n{ ivec2 pq = ivec2(floor(instanceMatrix[3].xz * 2.)); int ph = (pq.x * 73856093) ^ (pq.y * 19349663); ph = (ph >> 5) & 7; vPc = vec2(float(ph & 1) * .5, float(ph >> 1) * .25); } // each parked car takes one of the eight plates, by where it stands\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.), instanceColor.rgb, aPaint);\n#endif');
-    let F = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying float vPt; varying vec3 vFl; varying vec2 vPl; ' + (kind === 'lod2' ? 'varying vec2 vPc; ' : '') + 'uniform vec3 uPaint; uniform float uFlake; uniform vec3 uE[10]; uniform sampler2D tPlate; uniform vec4 uPlate; uniform float uTint; uniform vec4 uRim; uniform sampler2D tScr; uniform vec2 uAx; uniform vec4 uBody; uniform float uRoll;' + (kind === 'multi' || kind === 'uber' ? ' varying vec3 vCab;' : '') + (kind === 'glass' ? ' uniform vec3 uDash;' : '') + (paint ? LIVERY : ''));
+    let F = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying float vPt; varying vec3 vFl; varying vec2 vPl; ' + (kind === 'lod2' ? 'varying vec2 vPc; ' : '') + 'uniform vec3 uPaint; uniform float uFlake; uniform vec3 uE[10]; uniform sampler2D tPlate; uniform vec4 uPlate; uniform float uTint; uniform vec4 uRim; uniform sampler2D tScr; uniform vec2 uAx; uniform vec4 uBody; uniform float uRoll; uniform vec4 uInd;' + (kind === 'multi' || kind === 'uber' ? ' varying vec3 vCab;' : '') + (kind === 'glass' ? ' uniform vec3 uDash;' : '') + (paint ? LIVERY : ''));
     if (kind === 'glass') F = F.replace('#include <color_fragment>', '#include <color_fragment>\nfloat gSky = 0., gT = vPt > .5 ? mix(.36, .97, uTint * uTint) : vPt; if (vPt > .5) { vec3 gq = normalize(cross(dFdx(vFl), dFdy(vFl))); float gFr = 1. - smoothstep(uDash.z + .50, uDash.z + .72, vFl.z), gRs = smoothstep(.35, .6, abs(gq.z)) * step(uBody.y * .5, vFl.z); gT *= mix(mix(1., .66, gRs), .64, gFr); gSky = gRs; } { float gf = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); gf *= gf; if (vPt > .5) { diffuseColor.rgb += vec3(.004, .020, .013) * gf; gT = mix(gT, 1., gf * gf * .55); vec3 gn = normalize(cross(dFdx(vFl), dFdy(vFl))); if (abs(gn.z) > .40 && abs(gn.x) < .5 && vFl.z > uBody.y * .5 && abs(vFl.x) < .56) { float hq = vFl.y / .034, hw = fwidth(hq), hl = (1. - smoothstep(.012, .012 + hw, abs(fract(hq) - .5))) * (1. - smoothstep(.05, .16, hw)) * .55; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .045, .022), hl); gT = mix(gT, 1., hl * .8); } } } if (vPt <= .5) { float lf = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); gT = mix(gT, .62, lf * lf); } diffuseColor.a = gT;').replace('#include <opaque_fragment>', 'if (vPt <= .5) outgoingLight += vec3(.030, .034, .040) * (1. - clamp((uE[7].x - 1.) * .2, 0., 1.)) * (1. - abs(dot(normalize(vNormal), normalize(vViewPosition)))); outgoingLight += vec3(.115, .150, .200) * gSky * (1. - clamp((uE[7].x - 1.) * .2, 0., 1.)) * mix(.25, 1., smoothstep(uDash.y - .05, uDash.y + .42, vFl.y)); diffuseColor.a = clamp(max(gT, dot(outgoingLight, vec3(.4))), 0., 1.); outgoingLight /= max(diffuseColor.a, .02);\n#include <opaque_fragment>');
     else {
       F = F.replace('#include <color_fragment>', '#include <color_fragment>\n' + (paint ? 'if (vPt > .5) diffuseColor.rgb = livery(uPaint);\n' : '') + (kind === 'paint' ? GAPS : '') + (kind === 'wheel' ? 'if (vPt > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uRim.rgb * (vColor.r > .3 ? 1. : .62), uRim.a);\n#ifdef USE_NORMALMAP\n{ float tyH = texture2D(normalMap, vNormalMapUv).a; diffuseColor.rgb *= .50 + min(tyH, .5) + max(tyH - .5, 0.) * .30; }\n#endif\n' : '') + (kind === 'lod2' ? 'if (vPl.x > .001) diffuseColor.rgb *= texture2D(tPlate, vPl + vPc).rgb;\n' : '') + (kind === 'multi' || kind === 'uber' ? 'vec3 plT = texture2D(tPlate, vPl * uPlate.zw + uPlate.xy).rgb; if (vPl.x > .001) diffuseColor.rgb *= plT; vec3 emC = vColor.rgb; if (vPl.x < -.001) { emC = texture2D(tScr, vec2(-vPl.x, vPl.y)).rgb; diffuseColor.rgb = vec3(.006); }\n' : ''))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (kind === 'multi' || kind === 'uber' ? '{ int ei = int(vM.z + .5); float eg = 1.; if (ei == 2 || ei == 3) { float q = (vFl.x - vFl.z * sign(vFl.x) * (ei == 2 ? 1. : -1.)) / .0135, w = fwidth(q); eg = mix(1., .62 + .62 * smoothstep(.02, .30, abs(fract(q) - .5)), 1. - smoothstep(.18, .5, w)); float gv = abs(dot(normal, normalize(vViewPosition))); eg *= .50 + .80 * gv * gv; } if (ei > 9) { totalEmissiveRadiance += diffuseColor.rgb * vec3(.90, .95, 1.) * (1. - clamp((uE[7].x - 1.) * .2, 0., 1.)) * .75; vec3 cl = vCab + vViewPosition; float cd = dot(cl, cl); totalEmissiveRadiance += diffuseColor.rgb * vec3(.62, .82, 1.) * (uE[7].x - 1.) * (.35 + .65 * max(dot(normal, cl * inversesqrt(cd + 1e-4)), 0.)) * .085 / (.30 + cd); } else totalEmissiveRadiance += emC * uE[ei] * eg; if (vPl.x > .001 && vFl.z > 0.) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .97, .90) * clamp((uE[7].x - 1.) * .2, 0., 1.) * .85; }' : ''));
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (kind === 'multi' || kind === 'uber' ? '{ int ei = int(vM.z + .5); float eg = 1.; if (ei == 2 || ei == 3) { float q = (vFl.x - vFl.z * sign(vFl.x) * (ei == 2 ? 1. : -1.)) / .0135, w = fwidth(q); eg = mix(1., .62 + .62 * smoothstep(.02, .30, abs(fract(q) - .5)), 1. - smoothstep(.18, .5, w)); float gv = abs(dot(normal, normalize(vViewPosition))); eg *= .50 + .80 * gv * gv; } if (ei > 11) { totalEmissiveRadiance += diffuseColor.rgb * vec3(.90, .95, 1.) * (1. - clamp((uE[7].x - 1.) * .2, 0., 1.)) * .75; vec3 cl = vCab + vViewPosition; float cd = dot(cl, cl); totalEmissiveRadiance += diffuseColor.rgb * vec3(.62, .82, 1.) * (uE[7].x - 1.) * (.35 + .65 * max(dot(normal, cl * inversesqrt(cd + 1e-4)), 0.)) * .085 / (.30 + cd); } else if (ei == 10) totalEmissiveRadiance += vec3(1., .40, .015) * (vFl.x < 0. ? uInd.x : uInd.y); else { vec3 em = emC * uE[ei] * eg; if (ei == 2 || ei == 3) { float ia = (vFl.x < 0. ? uInd.z : uInd.w) * (ei == 2 ? 1. : clamp(vPl.y, 0., 1.) * step(abs(vPl.x), .0005)); em = mix(em, vec3(1., .40, .015) * (vFl.x < 0. ? uInd.x : uInd.y) * eg * 1.2, ia); } totalEmissiveRadiance += em; } if (vPl.x > .001 && vFl.z > 0.) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .97, .90) * clamp((uE[7].x - 1.) * .2, 0., 1.) * .85; }' : ''));
     }
     F = F.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${kind === 'paint' ? 'roughness' : kind === 'uber' ? 'mix(vM.x, roughness, vPt)' : kind === 'lod2' ? 'mix(vM.x, .3, vPt)' : 'vM.x'};`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = ${kind === 'paint' ? 'metalness' : kind === 'uber' ? 'mix(vM.y, metalness, vPt)' : kind === 'glass' ? '0.' : kind === 'lod2' ? 'vM.y * (1. - vPt)' : 'vM.y'};`)
@@ -1435,7 +1445,7 @@ export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1,
   const st0 = { steer: 0, spin: 0, brake: 0, boost: 0, roll: 0, pitch: 0, heave: 0, night: 0, reverse: 0 };
   let T = null, drop = 0, tick = 0, tex = [], pol = false; const glow = { color: new THREE.Color(0), on: false, level: 0 };
   function update(st = st0) {
-    const { steer = 0, spin = 0, brake = 0, boost = 0, roll = 0, pitch = 0, heave = 0, night = 0, reverse = 0 } = st;
+    const { steer = 0, spin = 0, brake = 0, boost = 0, roll = 0, pitch = 0, heave = 0, night = 0, reverse = 0, ind = 0 } = st;
     body.position.y = heave - drop; body.rotation.set(pitch, 0, roll);
     if (lod === 2) return; U.uAx.value.set(-sin(root.rotation.y), -cos(root.rotation.y));
     for (let i = 0; i < 4; i++) {
@@ -1447,7 +1457,7 @@ export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1,
     const bo = clamp(boost, 0, 1), n = clamp(night, 0, 1), k = lerp(2.6, show ? 2.7 : 11, n) + bo * 8;
     E[1].set(1, .97, .92).multiplyScalar(lerp(.6, show ? 1.15 : 17, n)); E[2].set(lerp(1, .35, bo) * k, lerp(1, 1.0, bo) * k, lerp(1.03, 1.15, bo) * k);
     E[3].set(1, 1, 1).multiplyScalar(lerp(3, 7, n) + brake * 12); E[4].set(1, 1, 1).multiplyScalar(n * 1 + brake * 28);
-    E[5].setScalar(reverse ? 16 : 0); tick = st.time ?? tick + 1 / 60; glow.level = glow.on ? (T.glowPulse ? .28 + .72 * (.5 + .5 * sin(tick * 3.1)) ** 1.6 : 1) : 0; E[6].set(.55, 1, 1.1).multiplyScalar(bo * (glow.on ? 60 : 160)); if (glow.on) { E[6].x += glow.color.r * 190 * glow.level; E[6].y += glow.color.g * 190 * glow.level; E[6].z += glow.color.b * 190 * glow.level; } E[7].set(1, 1.5, 2).multiplyScalar(lerp(1, 6, n));
+    E[5].setScalar(reverse ? 16 : 0); tick = st.time ?? tick + 1 / 60; { const on = (tick * 1.45) % 1 < .55 ? lerp(5, 8.5, n) : 0, l = ind === -1 || ind === 2 ? 1 : 0, r = ind === 1 || ind === 2 ? 1 : 0; U.uInd.value.set(on * l, on * r, l, r); } // indicators: -1 left, 1 right, 2 both glow.level = glow.on ? (T.glowPulse ? .28 + .72 * (.5 + .5 * sin(tick * 3.1)) ** 1.6 : 1) : 0; E[6].set(.55, 1, 1.1).multiplyScalar(bo * (glow.on ? 60 : 160)); if (glow.on) { E[6].x += glow.color.r * 190 * glow.level; E[6].y += glow.color.g * 190 * glow.level; E[6].z += glow.color.b * 190 * glow.level; } E[7].set(1, 1.5, 2).multiplyScalar(lerp(1, 6, n));
     if (pol) { const u = (tick * 1.9) % 1, off = lerp(.02, .002, n), fl = x => x < .09 || (x > .16 && x < .25) ? 1 : off, k = lerp(30, 46, n); E[8].setScalar(fl(u) * k); E[9].setScalar(fl((u + .5) % 1) * k); } // two quick flashes left, two right
     pool.visible = bo > .01; pool.material.color.setRGB(.02 * bo, .06 * bo, .07 * bo);
   }
