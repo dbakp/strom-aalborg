@@ -24,13 +24,13 @@ let gm; export function ghostly(root) {
 // other cars between the camera and yours stay in the picture: the camera goes up over their roofs instead. How high it has to be (0: nothing in the way), eased in as a car comes near the line of sight. skip: the car that is looked at
 export function overCars(x, z, px, pz, list, skip, end = 2.6) {
   const dx = px - x, dz = pz - z, L = Math.hypot(dx, dz) || 1; let up = -1e9;
-  for (const o of list) { if (o === skip || o.on === false || o.out) continue; const l = o.len || o.hl || 2.2, w = o.hw || 1, h = o.hgt || 1.62, ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (l + 11) ** 2) continue; const a = o.hd ?? o.a, f = Math.sin(a), g = -Math.cos(a); let m = 9;
+  for (const o of list) { if (o === skip || o.on === false || o.out === true) continue; const l = o.len || o.hl || 2.2, w = o.hw || 1, h = o.hgt || 1.62, ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (l + 11) ** 2) continue; const a = o.hd ?? o.a, f = Math.sin(a), g = -Math.cos(a); let m = 9;
     for (let q = 0, e = Math.min(9, Math.max(0, L - end)); q <= e; q += .7) { const X = ex - dx / L * q, Z = ez - dz / L * q; m = Math.min(m, Math.max(Math.abs(X * f + Z * g) - l, Math.abs(Z * f - X * g) - w) + q * .12); }
     if (m < 1.5) { const t = Math.min(1, (1.5 - m) / 1.1); up = Math.max(up, (o.gy ?? o.y ?? 0) + (h + .85) * t * t * (3 - 2 * t)); } }
   return up;
 }
 // and never inside one, however it got there: the least height over a car that the camera stands in or touches
-export function clearCars(x, y, z, list, skip) { for (const o of list) { if (o === skip || o.on === false || o.out) continue; const l = o.len || o.hl || 2.2, ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (l + 2) ** 2) continue; const a = o.hd ?? o.a, f = Math.sin(a), g = -Math.cos(a), m = Math.max(Math.abs(ex * f + ez * g) - l, Math.abs(ez * f - ex * g) - (o.hw || 1)); if (m < .45) y = Math.max(y, (o.y ?? 0) + (o.hgt || 1.62) + .45 - Math.max(0, m) * .8); } return y; }
+export function clearCars(x, y, z, list, skip) { for (const o of list) { if (o === skip || o.on === false || o.out === true) continue; const l = o.len || o.hl || 2.2, ex = o.x - x, ez = o.z - z; if (ex * ex + ez * ez > (l + 2) ** 2) continue; const a = o.hd ?? o.a, f = Math.sin(a), g = -Math.cos(a), m = Math.max(Math.abs(ex * f + ez * g) - l, Math.abs(ez * f - ex * g) - (o.hw || 1)); if (m < .45) y = Math.max(y, (o.y ?? 0) + (o.hgt || 1.62) + .45 - Math.max(0, m) * .8); } return y; }
 export class Cam {
   constructor() { this.c = new THREE.PerspectiveCamera(60, 1, .3, 4600); this.mode = 0; this.rear = false; this.reset(); this.sh = 0; }
   reset(c) { this.yaw = c ? c.hd : 0; this.fov = 60; this.dist = 6; this.has = false; this.lean = 0; this.t = 0; this.tvs = null; this.kx = this.kv = this.kr = this.krv = this.cy = this.cyv = this.ax = this.bk = this.side = this.swT = this.swD = this.la = 0; this.pv = c ? c.v : 0; this.rear = false; this.ov = 0; }
