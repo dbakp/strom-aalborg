@@ -5,6 +5,7 @@ from shapely.strtree import STRtree
 from shapely import affinity,make_valid
 from scipy.ndimage import gaussian_filter,median_filter,gaussian_filter1d,distance_transform_edt
 from scipy.spatial import cKDTree
+import sys;sys.path.insert(0,'data');import roofs as R_
 T0=time.time();log=lambda *a:print('%5.1f'%(time.time()-T0),*a,flush=True)
 D=json.load(open('data/raw.json'));RT={k:np.array(v) for k,v in json.load(open('data/route.json')).items()}
 class Two: # the first four tracks keep their own dice, so a new track does not repaint the old town
@@ -231,7 +232,7 @@ for id,t in TR.items():
 json.dump({'tracks':TR,'bridge':BR},open('data/tracks.json','w'),separators=(',',':'))
 # ---------- walls and roofs ----------
 STY={'red':0,'yellow':1,'plaster':2,'concrete':3,'glass':4,'dark':5,'wood':6,'metal':7,'white':8}
-V=[];I=[];CH={};WALLS=[];SHOPS=[]
+V=[];I=[];CH={};WALLS=[];SHOPS=[];CHK={'holes':[],'chim':[],'tall':[]}
 RED=[(150,72,52),(136,62,46),(160,84,60),(122,58,46),(146,80,62)];YEL=[(196,164,112),(184,150,104),(204,176,128)];PLA=[(226,214,190),(214,196,160),(200,170,120),(196,190,180),(222,206,196),(178,186,184),(206,150,110)];TILE=[(150,68,46),(136,60,44),(162,80,54),(120,62,50)];SLATE=[(62,64,70),(74,74,78),(54,56,62)]
 def col(s,d):
     N={'red':(150,70,52),'white':(232,230,224),'yellow':(204,176,120),'black':(44,44,48),'grey':(140,140,142),'gray':(140,140,142),'brown':(110,78,60),'green':(96,120,100),'blue':(90,110,140),'beige':(214,200,170),'maroon':(110,46,42),'silver':(170,174,178)}
@@ -315,55 +316,79 @@ for bi,b in enumerate(B):
             cov=min(hs_)
         else: cov=None
         wall.append((a_,b_,L,d,o,hit,cov))
-    floors=b['fl'];sl=math.tan(math.radians(43 if st in('red','yellow','white','plaster') and b['dc']<1400 else 30));topf=None;roofs=[]
-    if not flat:
-        obb=p.minimum_rotated_rectangle;oq=np.array(obb.exterior.coords)[:4];e0=oq[1]-oq[0];e1=oq[2]-oq[1];l0,l1=np.hypot(*e0),np.hypot(*e1)
-        if p.area/obb.area>.80 and n<=9 and min(l0,l1)<17:
-            ax=(e0/l0,l1) if l0>=l1 else (e1/l1,l0)
-            pw=[w for w in wall if w[5] is not None and w[2]>3]
-            if pw:
-                w=max(pw,key=lambda w:w[2]);dv=w[3]
-                # ridge runs across the party wall
-                cand=[(e0/l0,l1),(e1/l1,l0)];ax=min(cand,key=lambda c_:abs(c_[0]@dv))
-                if ax[1]>17: ax=(e0/l0,l1) if l0>=l1 else (e1/l1,l0)
-            a_=ax[0];N_=np.array([-a_[1],a_[0]]);cc=np.array(obb.centroid.coords[0]);hwd=ax[1]/2;rise=min(hwd*sl,6.5);hov=hwd+(0 if pw else .32);topf=lambda P_:max(0.,rise*(1-abs((np.asarray(P_)-cc)@N_)/hov)) # the plane starts at the edge of the overhang, so the walls reach up to it
-            line=LineString([cc-a_*200,cc+a_*200]);ro=p.buffer(.32,join_style=2) if not pw else p
-            for part in split(ro,line).geoms:
-                pq=ring(part);v,ix=tess(pq);roofs.append((np.c_[v,[ys+topf(P_)-(0 if 1 else 0) for P_ in v]],ix))
-        else:
-            lo,hi=0,12.
-            for _ in range(12):
-                md=(lo+hi)/2;lo,hi=(md,hi) if not p.buffer(-md,join_style=2).is_empty else (lo,md)
-            r_=lo*.97 if lo<8.5 else 4.6;
-            steps=[r_] if n<=8 or r_<2 else [r_*.5,r_];prev=p;hp=0
-            for si,s_ in enumerate(steps):
-                gs=[]
-                for f_ in(1,.96,.9,.8,.65,.45): # a roof whose top would be too small to draw ends a little lower
-                    inn=p.buffer(-s_*f_,join_style=2);gs=[x for x in (inn.geoms if hasattr(inn,'geoms') else [inn]) if x.area>.02]
-                    if gs: s_*=f_;break
-                r_=s_;h1=min(s_,9)*sl*(1 if lo<8.5 else 1)
-                for pp in (prev if isinstance(prev,list) else [prev]):
-                    hs=[x for x in gs if pp.buffer(.01).contains(x.representative_point())];ex=ring(pp);v,ix=tess(ex,[ring(x)[::-1] for x in hs]) if hs else tess(ex);z=np.r_[np.full(len(ex),ys+hp),np.full(len(v)-len(ex),ys+h1)];roofs.append((np.c_[v,z],ix))
-                prev=gs;hp=h1
-            for pp in prev: v,ix=tess(ring(pp));roofs.append((np.c_[v,np.full(len(v),ys+hp)],ix))
-    else:
-        v,ix=tess(q);roofs.append((np.c_[v,np.full(len(v),ys-.0)],ix))
-    ybase=y0+b['min']
+    floors=b['fl'];tiley=st in('red','yellow','white','plaster');sl=math.tan(math.radians(43 if tiley and b['dc']<1400 else 30));roofs=[];RF=None;rq=random.Random(seed*11+bi*3+1);risers=[]
+    obb=p.minimum_rotated_rectangle;oq=np.array(obb.exterior.coords)[:4];e0=oq[1]-oq[0];e1=oq[2]-oq[1];l0,l1=np.hypot(*e0),np.hypot(*e1);fillr=p.area/max(obb.area,1e-6);old_topf=(not flat) and fillr>.80 and n<=9 and min(l0,l1)<17
+    axl=(e0/l0 if l0>=l1 else e1/l1) if min(l0,l1)>1e-6 else np.array([1.,0.]);short=min(l0,l1);occ=np.array(obb.centroid.coords[0]);party=[w for w in wall if w[5] is not None and w[2]>3]
     # blocks of flats and offices from the fifties on: which of the window rhythms in js/city.js they have (0: the old kind)
     era=0;yr=str(g.get('start_date','0'))[:4];yr=int(yr) if yr.isdigit() else 0
     if name is None and k not in('detached','house','semidetached_house','terrace','church','chapel','cathedral') and b['a']>150 and st in('red','yellow','plaster','concrete','white') and (floors>=2 and (b['dc']>780 or yr>1945) or floors>=6): era=1+(bi*7+seed)%7 if st!='concrete' else (2,3,6,5)[(bi+seed)%4]
+    # ---- which roof: what the map says, or what such a house would have
+    kind='flat' if flat else {'gabled':'gabled','hipped':'hipped','half-hipped':'half','mansard':'mansard','gambrel':'mansard','skillion':'shed','pyramidal':'hipped','quadruple_saltbox':'hipped','saltbox':'gabled'}.get(rs)
+    u_=rq.random()
+    if flat and rs is None and k in('industrial','warehouse') and b['a']>450 and fillr>.7 and 14<short<80: kind='saw' if u_<.3 else 'low' if u_<.78 else 'flat'
+    if kind is None:
+        if k in('detached','house','semidetached_house'): kind='gabled' if u_<.5 else 'half' if u_<.72 else 'hipped' if u_<.95 else 'mansard'
+        elif b['a']<45 or k in('shed','garage','garages','allotment_house','service'): kind='gabled' if u_<.6 else 'shed'
+        elif party: kind='mansard' if floors>=3 and b['dc']<950 and u_<.18 else 'gabled'
+        else: kind='gabled' if u_<.6 else 'half' if u_<.72 else 'hipped' if u_<.93 or floors<2 or b['dc']>1300 else 'mansard'
+    if era and kind in('gabled','half','hipped') and not rs: sl=math.tan(math.radians(27)) # the low roofs of the fifties
+    if k in('detached','house') and kind!='mansard' and not rs: sl=math.tan(math.radians(45 if u_*7%1<.6 else 35))
+    ov=0.;zb_=ys;kinds=[];sl_e=sl
+    near_=(b['d'] if b['new'] else b['d0'])
+    if kind not in('flat','saw'):
+        if kind=='low': sl=math.tan(math.radians(11))
+        if kind=='shed': sl=math.tan(math.radians(13 if b['a']>45 else 20))
+        ov=.35 if b['a']>55 and kind not in('low','shed') else .12
+        if kind=='mansard': ov=.18
+        ax_=axl
+        if party: dv=max(party,key=lambda w:w[2])[3];ax_=np.array([dv[1],-dv[0]]) # the ridge runs across the party wall
+        hx_=abs((q-occ)@ax_).max();push=[];lowi=max(range(len(wall)),key=lambda i:(wall[i][5] is None)*1000+wall[i][2]) if kind=='shed' else -1
+        for i,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
+            if L<.05: kinds.append('e');push.append(0.);continue
+            g_=hit is not None;e_=R_.BIG
+            if kind=='shed': g_=i!=lowi
+            elif not g_ and kind in('gabled','half','low') and fillr>.5 and abs(d@ax_)<.5 and abs(((a_+b_)/2-occ)@ax_)>.55*hx_ and L<19:
+                g_=True;e_=R_.BIG if kind!='half' else .5*min(short/2,6.5/sl)
+            kinds.append('g' if g_ else 'e');push.append(e_ if g_ else 0.)
+        if 'e' not in kinds: kind='flat';ov=0.
+    if kind in('flat',): v,ix=tess(q);roofs.append((np.c_[v,np.full(len(v),ys-.0)],ix))
+    elif kind=='saw': # north lights over a hall: teeth across the long side, glass in the upright faces
+        N_=np.array([-axl[1],axl[0]]);s_all=(q-occ)@axl;s0_,s1_=s_all.min(),s_all.max();nt=max(2,int(round((s1_-s0_)/7.)));wT=(s1_-s0_)/nt;hT=min(2.6,wT*.42)
+        sawh=lambda P_:hT*(np.clip(((np.asarray(P_)-occ)@axl-s0_)/wT,1e-6,nt-1e-6)%1.)
+        for i in range(nt):
+            c0=occ+axl*(s0_+i*wT);c1=occ+axl*(s0_+(i+1)*wT)
+            for g_ in R_.polys_of(p.intersection(Polygon([c0-N_*900,c1-N_*900,c1+N_*900,c0+N_*900]))): v,ix=R_.tess(g_);roofs.append((np.c_[v,ys+hT*np.clip(((v-occ)@axl-(s0_+i*wT))/wT,0,1)],ix))
+            if i<nt-1:
+                I=p.intersection(LineString([c1-N_*900,c1+N_*900]))
+                for g_ in (I.geoms if hasattr(I,'geoms') else [I]):
+                    if g_.geom_type=='LineString' and g_.length>.3: cc_=sorted(np.asarray(g_.coords),key=lambda c_:c_@N_);risers.append((cc_[0],cc_[-1]))
+    else:
+        capd=min(6.5/sl,short/2+ov+.3) if kind!='shed' else R_.BIG;forced=()
+        if kind=='mansard': sl_e=2.9;d1=ov+.95;f_=R_.pw([(0,0),(d1,d1*sl_e),(d1+40,d1*sl_e+40*.36)]);forced=(d1,);capd=min(d1+4.5,short/2+ov+.3)
+        else: f_=R_.pw([(0,0),(200,200*sl)])
+        C_,ext_=R_.plan(q,kinds,ov,push);RF=R_.Roof(C_,ext_,f_,forced,cap=capd);zb_=ys-float(f_(ov));ms_=RF.mesh()
+        for v,h_,ix in ms_: roofs.append((np.c_[v,zb_+h_],ix))
+        ar_=R_.area_of(ms_)
+        if abs(ar_-C_.area)>max(.08,.006*C_.area): CHK['holes'].append([bi,round(float(c[0]),1),round(float(-c[1]),1),round(ar_,2),round(C_.area,2)])
+    ybase=y0+b['min']
     shop=b['dc']<620 and b['a']>80 and st in('red','yellow','plaster','white') ;u0=0;bay=2.5+(seed%7)*.12
-    fr=0
-    for (a_,b_,L,d,o,hit,cov) in wall:
-        if L<.05: continue
+    fr=0;TOPS=[]
+    for wi_,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
+        if L<.05: TOPS.append(None);continue
         hw_=0
-        if cov is not None and cov>=eave-.3 and topf is None: u0+=L;continue
+        if RF is not None: ps=[(a_+(b_-a_)*t_,L*t_,zb_+float(h_)) for t_,h_ in RF.profile(a_,b_)]
+        elif kind=='saw':
+            sa_,sb_=(a_-occ)@axl,(b_-occ)@axl;ts_=[0.,1.]
+            if abs(sb_-sa_)>1e-6:
+                for j_ in range(1,nt):
+                    t_=(s0_+j_*wT-sa_)/(sb_-sa_)
+                    if .002<t_<.998: ts_+=[t_-.0015/L,t_+.0015/L]
+            ps=[(a_+(b_-a_)*t_,L*t_,ys+float(sawh(a_+(b_-a_)*t_))) for t_ in sorted(ts_)]
+        else: ps=[(a_,0.,ys),(b_,L,ys)]
+        TOPS.append(ps);hmax=max(z_ for _,_,z_ in ps)-ys
+        if cov is not None and cov>=eave+hmax-.3: u0+=L;continue
         blank=1 if hit is not None or L<1.7 or name in('mariae','markus') else 0
-        ps=[(a_,0.)];
-        if topf is not None:
-            sa,sb=(a_-cc)@N_,(b_-cc)@N_
-            if sa*sb<0 and abs(sa-sb)>.5: t=sa/(sa-sb);ps.append((a_+(b_-a_)*t,L*t))
-        ps.append((b_,L));sh=0
+        sh=0
         if shop and not blank and L>4:
             mm=(a_+b_)/2+o*7;uu,vv=int((mm[0]-X0)/PX),int((N1-mm[1])/PX)
             if 0<=uu<M and 0<=vv<M and (road[vv,uu]>0 or pave[vv,uu]>0) and seed%5<4: sh=1
@@ -382,49 +407,122 @@ for bi,b in enumerate(B):
             mm=(a_+b_)/2;td,ti=trO.query(mm);vv=allO[ti]-mm;t2,i2=trT.query(mm);v2=allp[i2]-mm
             if (t2<td or td>=62 or (vv@o)<=0) and t2<62 and (v2@o)>0: td,vv=t2,v2
             if td<62 and (vv@o)>0: WALLS.append([round(float(a_[0]),2),round(float(-a_[1]),2),round(float(b_[0]),2),round(float(-b_[1]),2),round(y0+.4,2),round(eave,2),floors,{3.2:0,2.9:1,4.2:2}[b['fh']],STY[st],seed,*[int(v) for v in cl],max(1,round(L/bay)),1+tb if sh else 0,round(float(td),1),0 if sh else tb])
-        for (p0,t0),(p1,t1) in zip(ps,ps[1:]):
-            h0=ys+(topf(p0) if topf else 0);h1=ys+(topf(p1) if topf else 0)
+        for (p0,t0,h0),(p1,t1,h1) in zip(ps,ps[1:]):
+            if t1-t0<1e-4: continue
             P3=((p0[0],lowy,-p0[1]),(p1[0],lowy,-p1[1]),(p1[0],h1,-p1[1]),(p0[0],h0,-p0[1]));w0=lowy-y0-.4
             nb=max(1,round(L/bay));q0,q1=t0/L*nb,t1/L*nb;tri(m,P3,((q0,w0),(q1,w0),(q1,h1-y0-.4),(q0,h0-y0-.4)),nr,(STY[st],seed,min(30,floors),(1 if blank else 0)|(sh<<1)|((tb&7)<<2)|({3.2:0,2.9:1,4.2:2}[b['fh']]<<5)|((tb>>3)<<7)),(*cl,min(255,int(round(L/nb/.02)))),(0,1,2,0,2,3))
         u0+=L
-    if flat and b['a']>60: # parapet
+    for a_,b_ in risers: tri(m,((a_[0],ys,-a_[1]),(b_[0],ys,-b_[1]),(b_[0],ys+hT,-b_[1]),(a_[0],ys+hT,-a_[1])),((0,0),)*4,np.array([axl[0],0,-axl[1]]),(13,seed,1,0),(120,136,150),(0,1,2,0,2,3))
+    # balconies on the sunny sides of the blocks of flats: a slab, a front and two cheeks each, standing out from the wall
+    if (era or (harb and b['a']>250 and st in('dark','concrete','red','glass'))) and floors>=3 and name is None and near_<430 and k not in('office','commercial','retail','school','hospital','industrial','parking','hotel','civic','public','university'):
+        gl_=(harb and seed%3>0) or seed%5==0;bc_=(118,140,150) if gl_ else ((214,212,204),(196,194,188),cl,(150,152,154),(206,200,186))[seed%5];fhb=b['fh'];NB_=0
+        for wi_,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
+            if L<8.5 or hit is not None or o@np.array([-.45,-.9])<.15: continue
+            nb=max(1,round(L/bay));bw_b=L/nb;W_=min(bw_b*.92,3.3)/2;D_=1.25
+            for i in range(nb):
+                if (i+seed)%3!=1 or (nb>3 and i in(0,nb-1)): continue
+                ce=a_+d*(i+.5)*bw_b;A_,B_=ce-d*W_,ce+d*W_;A2,B2=A_+o*D_,B_+o*D_
+                for f_i in range(1,floors):
+                    z0=y0+.4+f_i*fhb-.14;z1=z0+1.14;v3=lambda q_,z:(q_[0],z,-q_[1]);mp=(13 if gl_ else 3,seed,1 if gl_ else floors,1);NB_+=1
+                    tri(m,(v3(A2,z0),v3(B2,z0),v3(B2,z1),v3(A2,z1)),((0,0),(1,0),(1,.6),(0,.6)),np.array([o[0],0,-o[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(A_,z0),v3(A2,z0),v3(A2,z1),v3(A_,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([-d[0],0,d[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(B2,z0),v3(B_,z0),v3(B_,z1),v3(B2,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([d[0],0,-d[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(A_,z0),v3(B_,z0),v3(B2,z0),v3(A2,z0)),((0,0),)*4,np.array([0,-1.,0]),(11,seed,1,0),(150,148,142),(0,1,2,0,2,3))
+        CHK['balc']=CHK.get('balc',0)+NB_
+    if RF is not None and ov>=.3 and near_<330: # boxed eaves with a gutter: the roof stands out over the wall
+        nW=len(wall);trim_=(214,208,196) if st!='red' or seed%3 else (188,180,166);zn_=(92,96,100)
+        for i in range(nW):
+            a_,b_,L,d,o,hit,cov=wall[i]
+            if L<2.4 or kinds[i]!='e': continue
+            ends=[]
+            for j_,pt_ in((i-1,a_),((i+1)%nW,b_)):
+                o2=wall[j_][4]
+                if kinds[j_]=='e' and wall[j_][2]>=.05 and 1+o@o2>.3: ends.append(pt_+(o+o2)*ov/(1+o@o2))
+                else: ends.append(pt_+o*ov)
+            A2,B2=ends;zs_=zb_-.11
+            tri(m,((a_[0],zs_,-a_[1]),(b_[0],zs_,-b_[1]),(B2[0],zs_,-B2[1]),(A2[0],zs_,-A2[1])),((0,0),)*4,np.array([0,-1.,0]),(11,seed,1,0),trim_,(0,1,2,0,2,3))
+            if near_<130 and L>3: tri(m,((A2[0],zs_,-A2[1]),(B2[0],zs_,-B2[1]),(B2[0],zb_+.03,-B2[1]),(A2[0],zb_+.03,-A2[1])),((0,0),)*4,np.array([o[0],0,-o[1]]),(11,seed,1,0),zn_,(0,1,2,0,2,3))
+    if kind=='flat' and b['a']>60: # parapet
         inn=p.buffer(-.35,join_style=2)
         if inn.geom_type=='Polygon' and len(inn.exterior.coords)>3:
             for (a_,b_,L,d,o,hit,cov) in wall:
                 if L<.3 or (hit is not None and hit>=eave-.3): continue
                 P3=((a_[0],ys,-a_[1]),(b_[0],ys,-b_[1]),(b_[0],ys+.55,-b_[1]),(a_[0],ys+.55,-a_[1]));tri(m,P3,((0,ys-y0-.4),(L,ys-y0-.4),(L,ys-y0+.2),(0,ys-y0+.2)),np.array([o[0],0,-o[1]]),(STY[st],seed,floors,1|(era<<2)|({3.2:0,2.9:1,4.2:2}[b['fh']]<<5)),cl,(0,1,2,0,2,3));a2=a_-o*.3;b2=b_-o*.3;P3=((a_[0],ys+.55,-a_[1]),(b_[0],ys+.55,-b_[1]),(b2[0],ys+.55,-b2[1]),(a2[0],ys+.55,-a2[1]));tri(m,P3,((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),tuple(int(v*.8) for v in cl),(0,1,2,0,2,3));P3=((b2[0],ys,-b2[1]),(a2[0],ys,-a2[1]),(a2[0],ys+.55,-a2[1]),(b2[0],ys+.55,-b2[1]));tri(m,P3,((0,0),)*4,np.array([-o[0],0,o[1]]),(11,seed,0,0),cl,(0,1,2,0,2,3))
     rc=(jit((92,90,88),8) if not g.get('roof:colour') else tile) if flat else tile;rm=11 if flat else (9 if sum(tile)>210 else 10)
+    if kind in('saw','low'): rm=12;rc=((168,172,174),(150,156,160),(128,134,140),(176,170,160))[seed%4]
+    elif kind!='flat' and not tiley and sum(tile)<=210 and seed%3==0: rm=12 # zinc and sheet metal on the newer pitched roofs
     for v3,ix in roofs: addtris(m,v3,ix,(rm,seed,0,0),rc)
-    # dormers and chimneys along the street
-    if not flat and b['d']<170 and st in('red','yellow','white','plaster') and floors>=2 and b['a']>80 and name not in('mariae','markus'):
-        dep=(ax[1]/2 if topf else r_);rr=random.Random(seed*7+bi);want=rr.random()<.62;zinc=(70,74,78);dc_=rr.choice([(226,222,212),(214,208,194),cl,(150,152,150)])
-        for (a_,b_,L,d,o,hit,cov) in wall:
-            if L<5.5 or hit is not None or (topf and (topf(a_)>.4 or topf(b_)>.4)): continue
-            if want and dep>3.3:
-                k=int((L-2.4)//rr.choice([3.0,3.6,4.4]));
-                for i in range(max(0,k)):
-                    mid=a_+d*(L*(i+.5)/k);W_=.66;di=.95;fh_=1.62;z0=ys+di*sl;zt=z0+fh_-.28;back=di+(fh_-.28)/sl+.1
+    box_=lambda ce,ax1,hw1,hw2,z0_,z1_,ms_,cs_,mt_,ct_:[tri(m,[((ce+u1*sa*hw1+u2*sb*hw2)[0],zz,-(ce+u1*sa*hw1+u2*sb*hw2)[1]) for (sa,sb,zz) in((-1,-1,z0_),(1,-1,z0_),(1,-1,z1_),(-1,-1,z1_))],((0,0),(hw1/1.3,0),(hw1/1.3,(z1_-z0_)/1.5),(0,(z1_-z0_)/1.5)),np.array([-u2[0],0,u2[1]]),ms_,cs_,(0,1,2,0,2,3)) for u1,u2,hw1,hw2 in((ax1,np.array([-ax1[1],ax1[0]]),hw1,hw2),(np.array([-ax1[1],ax1[0]]),-ax1,hw2,hw1),(-ax1,-np.array([-ax1[1],ax1[0]]),hw1,hw2),(-np.array([-ax1[1],ax1[0]]),ax1,hw2,hw1))]+[tri(m,[((ce+ax1*sa*hw1+np.array([-ax1[1],ax1[0]])*sb*hw2)[0],z1_,-(ce+ax1*sa*hw1+np.array([-ax1[1],ax1[0]])*sb*hw2)[1]) for sa,sb in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),mt_,ct_,(0,1,2,0,2,3))]
+    near_=(b['d'] if b['new'] else b['d0'])
+    # dormers along the street
+    if RF is not None and kind in('gabled','half','hipped','mansard') and b['d']<170 and tiley and floors>=2 and b['a']>80 and name not in('mariae','markus'):
+        dep=RF.m-ov;rr=random.Random(seed*7+bi);want=rr.random()<.62 or kind=='mansard';zinc=(70,74,78);dc_=rr.choice([(226,222,212),(214,208,194),cl,(150,152,150)]);di=.95 if kind!='mansard' else .28;fh_=1.62
+        for wi_,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
+            if L<5.5 or hit is not None or kinds[wi_]!='e': continue
+            back=di+(fh_-.28)/sl_e+.1
+            if want and dep>back+.5 and (kind=='mansard' or dep*sl>di*sl+fh_+.1):
+                k_=int((L-2.4)//rr.choice([3.0,3.6,4.4]));
+                for i in range(max(0,k_)):
+                    mid=a_+d*(L*(i+.5)/k_);W_=.66;z0=ys+di*sl_e;zt=z0+fh_-.28
                     f0=mid-o*di
-                    if not topf and min(p.exterior.distance(Point(*(mid-o*back+d*W_*s_))) for s_ in(-1,1))<min(back,r_)-.25: continue # no dormer where the roof turns the corner
+                    if min(p.exterior.distance(Point(*(mid-o*back+d*W_*s_))) for s_ in(-1,1))<back-.25: continue # no dormer where the roof turns the corner
                     A=f0-d*W_;Bb=f0+d*W_;A2=mid-o*back-d*W_;B2=mid-o*back+d*W_;v3=lambda q_,z:(q_[0],z,-q_[1]);nr=np.array([o[0],0,-o[1]])
                     tri(m,(v3(A,z0-.25),v3(Bb,z0-.25),v3(Bb,zt),v3(A,zt)),((0,.62),(1,.62),(1,.62+zt-z0+.25),(0,.62+zt-z0+.25)),nr,(8,(seed+i*37)%251,1,0),(*dc_,66),(0,1,2,0,2,3))
                     for sg_,P_,Q_ in((-1,A,A2),(1,Bb,B2)):
-                        idx=(0,1,2) if sg_>0 else (0,2,1);tri(m,(v3(P_,z0-.1),v3(Q_,zt),v3(P_,zt)),((0,0),)*3,np.array([d[0]*sg_,0,-d[1]*sg_]),(11,seed,0,0),zinc,idx)
-                    e_=.14;C0=A-d*e_+o*e_;C1=Bb+d*e_+o*e_;C2=B2+d*e_;C3=A2-d*e_;tri(m,(v3(C0,zt+.02),v3(C1,zt+.02),v3(C2,zt+.10),v3(C3,zt+.10)),((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),zinc,(0,1,2,0,2,3));tri(m,(v3(C0,zt-.10),v3(C1,zt-.10),v3(C1,zt+.02),v3(C0,zt+.02)),((0,0),)*4,nr,(11,seed,0,0),(200,198,190),(0,1,2,0,2,3))
-            if not topf and L>9 and rr.random()<.8:
-                ch=a_+d*L*rr.uniform(.2,.8)-o*dep*.9;w=.46;e_=min(r_,p.exterior.distance(Point(*ch)))
-                if not p.contains(Point(*ch)) or e_<.8: continue
-                zb=ys+(e_-.7)*sl-.3;zt=ys+e_*sl+1.2
-                for o2,t2 in((o,d),(d,-o),(-o,-d),(-d,o)): A=ch+o2*w-t2*w;Bb=ch+o2*w+t2*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([o2[0],0,-o2[1]]),(0,seed,0,1),(124,66,52),(0,1,2,0,2,3))
-                tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
-    # chimneys on the older houses
-    if not flat and topf and b['a']>70 and (b['d'] if b['new'] else b['d0'])<420 and st in('red','yellow','white','plaster') and rnd.random()<.8:
-        ch=cc+a_*0+np.array([0,0]) if 0 else cc+ax[0]*rnd.uniform(-.3,.3)*(l0 if abs(ax[0]@e0)>l0*.7 else l1);w=.42;zt=ys+rise+1.1;zb=ys+rise-1.4
-        if not p.contains(Point(*ch)): ch=np.array(p.representative_point().coords[0]);zt=ys+topf(ch)+1.3;zb=ys+topf(ch)-1
-        for dx,dy in((1,0),(0,1),(-1,0),(0,-1)):
-            o=np.array([dx,dy]);t=np.array([-dy,dx]);A=ch+o*w-t*w;Bb=ch+o*w+t*w;tri(m,((A[0],zb,-A[1]),(Bb[0],zb,-Bb[1]),(Bb[0],zt,-Bb[1]),(A[0],zt,-A[1])),((0,0),(.8,0),(.8,2),(0,2)),np.array([dx,0,-dy]),(0,seed,0,1),(128,64,50),(0,1,2,0,2,3))
-        tri(m,[(ch[0]+sx*w,zt,-(ch[1]+sy*w)) for sx,sy in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),(50,46,44),(0,1,2,0,2,3))
+                        idx=(0,1,2) if sg_>0 else (0,2,1);tri(m,(v3(P_,z0-.1),v3(Q_,zt),v3(P_,zt)),((0,0),)*3,np.array([d[0]*sg_,0,-d[1]*sg_]),(11,seed,1,0),zinc,idx)
+                    e_=.14;C0=A-d*e_+o*e_;C1=Bb+d*e_+o*e_;C2=B2+d*e_;C3=A2-d*e_;tri(m,(v3(C0,zt+.02),v3(C1,zt+.02),v3(C2,zt+.10),v3(C3,zt+.10)),((0,0),)*4,np.array([0,1.,0]),(11,seed,1,0),zinc,(0,1,2,0,2,3));tri(m,(v3(C0,zt-.10),v3(C1,zt-.10),v3(C1,zt+.02),v3(C0,zt+.02)),((0,0),)*4,nr,(11,seed,1,0),(200,198,190),(0,1,2,0,2,3))
+    if not flat and old_topf and b['a']>70 and near_<420 and tiley and rnd.random()<.8: rnd.uniform(-.3,.3) # the dice as they always fell
+    # chimneys: on the ridge, where a flue comes up, standing in the roof
+    if RF is not None and kind in('gabled','half','hipped','mansard') and b['a']>60 and tiley and (near_<520 or rq.random()<.2) and rq.random()<.8:
+        tops=RF.top();ztop=zb_+float(f_(RF.lv[-1]))
+        if tops:
+            tp=max(tops,key=lambda g_:g_.area);rb=np.array(tp.minimum_rotated_rectangle.exterior.coords)[:4];ea,eb=rb[1]-rb[0],rb[2]-rb[1];la,lb=np.hypot(*ea),np.hypot(*eb);ta=(ea/la if la>=lb else eb/lb) if max(la,lb)>1e-6 else axl;hl=max(la,lb)/2;ce=rb.mean(0);tn_=np.array([-ta[1],ta[0]])
+            for s_ in([1,-1] if hl>6.5 and rq.random()<.6 else [1]):
+                ch=ce+ta*hl*s_*rq.uniform(.25,.8);w1,w2=(.34,.25) if b['a']>120 else (.27,.22)
+                if RF.capped: ch=ch+tn_*(min(la,lb)/2-.45)*rq.choice([-1,1])
+                cs_=[ch+ta*sa*w1+tn_*sb*w2 for sa,sb in((-1,-1),(1,-1),(1,1),(-1,1))]
+                if not all(p.contains(Point(*c_)) for c_ in cs_): continue
+                zr=zb_+RF.f(RF.depth(np.array(cs_)));zb=float(zr.min())-.35;zt=ztop+(1.0 if b['a']>120 else .75);brick_=(128,64,50) if st!='yellow' or seed%2 else (176,146,100)
+                box_(ch,ta,w1,w2,zb,zt,(0,seed,0,1),brick_,(11,seed,1,0),(50,46,44));CHK['chim'].append([round(float(ch[0]),2),round(float(-ch[1]),2),round(zb,2),round(float(zr.min()),2),bi])
+                if near_<140: box_(ch+ta*w1*.4,ta,.11,.11,zt,zt+.32,(0,seed,0,1),(150,84,58),(11,seed,1,0),(30,28,27))
+    # what stands on a flat roof: lift and stair heads, vents, plant behind louvres, roof lights, solar panels, a mast
+    if kind=='flat' and b['a']>140 and b['eave']>5 and name is None:
+        inn=p.buffer(-2.3,join_style=2);inn=max(R_.polys_of(inn),key=lambda g_:g_.area,default=None)
+        if inn is not None:
+            x0_,y0__,x1_,y1_=inn.bounds;used_=[];an_=np.array([-axl[1],axl[0]]);lt_=(176,174,168);dk_=(84,88,92)
+            def spot(hw1,hw2,tries=14):
+                for _ in range(tries):
+                    ce=np.array([rq.uniform(x0_,x1_),rq.uniform(y0__,y1_)]);r_=max(hw1,hw2)
+                    if all(inn.contains(Point(*(ce+axl*sa*hw1+an_*sb*hw2))) for sa,sb in((-1,-1),(1,-1),(1,1),(-1,1))) and all(np.hypot(*(ce-c_))>r_+r2+.6 for c_,r2 in used_): used_.append((ce,r_));return ce
+            big=b['a']>500;off=k in('office','commercial','retail','hospital','school','university','hotel','supermarket','civic','public') or floors>=5
+            if floors>=4:
+                for _ in range(1+(b['a']>1100)):
+                    ce=spot(1.6,2.0)
+                    if ce is not None: box_(ce,axl,1.6,2.0,ys,ys+2.5,(STY[st],seed,0,1),cl,(11,seed,1,0),rc)
+            if off and big:
+                ce=spot(2.6,4.2)
+                if ce is not None: box_(ce,axl,2.6,4.2,ys,ys+1.9,(7,seed,0,1),dk_,(11,seed,1,0),(70,72,74))
+            if (k in('industrial','warehouse','retail','supermarket','school','sports_hall') or rq.random()<.25) and b['a']>300: # a row of roof lights
+                ce=spot(.9,min(9.,short*.3))
+                if ce is not None:
+                    for j_ in range(-3,4):
+                        c2=ce+an_*j_*2.4
+                        if abs(j_)*2.4<min(9.,short*.3) and inn.contains(Point(*c2)): box_(c2,axl,.8,.8,ys,ys+.42,(3,seed,0,1),lt_,(13,seed,1,0),(130,150,165))
+            if rq.random()<(.42 if floors<=6 else .1) and b['a']>220: # solar panels in rows, tilted to the south
+                ce=spot(min(6.,short*.22),3.4)
+                if ce is not None:
+                    hw=min(6.,short*.22);E_=np.array([1.,0.]);
+                    for j_ in(-1,0,1):
+                        c2=ce+np.array([0.,1.])*j_*2.3;A_,B_=c2-E_*hw,c2+E_*hw;dn=np.array([0.,.85])
+                        tri(m,((A_[0],ys+.22,-(A_[1]-dn[1])),(B_[0],ys+.22,-(B_[1]-dn[1])),(B_[0],ys+.85,-B_[1]),(A_[0],ys+.85,-A_[1])),((0,0),)*4,np.array([0,.8,.6]),(13,seed,1,0),(40,52,84),(0,1,2,0,2,3));tri(m,((B_[0],ys+.05,-B_[1]),(A_[0],ys+.05,-A_[1]),(A_[0],ys+.85,-A_[1]),(B_[0],ys+.85,-B_[1])),((0,0),)*4,np.array([0,0,-1.]),(11,seed,1,0),(96,100,104),(0,1,2,0,2,3))
+            for _ in range(min(5,int(b['a']/260)+1)):
+                ce=spot(.4,.4,6)
+                if ce is not None: h_=rq.choice([.5,.7,1.1]);box_(ce,axl,.38,.38,ys,ys+h_,(7,seed,0,1),(150,154,156),(11,seed,1,0),(60,62,64))
+            if floors>=7 or (floors>=5 and rq.random()<.3):
+                ce=spot(.3,.3)
+                if ce is not None: box_(ce,axl,.09,.09,ys,ys+rq.uniform(6,9.5),(7,seed,0,1),(170,172,174),(11,seed,1,0),(170,172,174));box_(ce+axl*.25,axl,.16,.07,ys+4.6,ys+5.9,(7,seed,0,1),(212,212,208),(11,seed,1,0),(212,212,208))
     stat[st]=stat.get(st,0)+1
+json.dump(CHK,open('data/roofcheck.json','w'));log('roof check: holes',len(CHK['holes']),'chimneys',len(CHK['chim']),'balconies',CHK.get('balc'))
 log('styles',stat,'cells',len(cells),'verts',sum(len(m.v) for m in cells.values()),'tris',sum(len(m.i) for m in cells.values())//3)
 for k_,p_,l_ in(('spritten',[(-712,470),(-690,470),(-690,500),(-712,500)],12),('basin',[(1090,-255),(1200,-262),(1225,-185),(1060,-170)],3),('anlaeg',[(1100,-690),(1190,-700),(1210,-610),(1160,-600)],3)): lmout[k_]=[{'poly':[list(map(float,q_)) for q_ in p_],'levels':l_,'ground':round(float(H(*p_[0])),2),'tags':{}}] # places to look at on the new tracks
 json.dump(lmout,open('data/landmarks.json','w'),indent=0);log('landmarks',{k:len(v) for k,v in lmout.items()})

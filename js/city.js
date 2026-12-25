@@ -3,8 +3,8 @@ import * as THREE from '../lib/three.module.min.js';
 import { U, attach, ph } from './gfx.js';
 import { makeTextures, METRES, L, SHOPW, SHOPF } from './tex.js';
 export async function loadCity(url, onP) {
-  const res = await fetch(url), total = +res.headers.get('content-length') || 7.6e6, rd = res.body.getReader(), ch = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); got += value.length; onP?.(Math.min(1, got / total)); }
-  const { gz } = JSON.parse(await new Blob(ch).text()), raw = Uint8Array.fromBase64 ? Uint8Array.fromBase64(gz) : Uint8Array.from(atob(gz), c => c.charCodeAt(0)); const blob = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  const res = await fetch(url.replace(/\.json$/, '.bin')), total = +res.headers.get('content-length') || 7.6e6, rd = res.body.getReader(), ch = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); got += value.length; onP?.(Math.min(1, got / total)); }
+  const blob = await new Response(new Blob(ch).stream().pipeThrough(new DecompressionStream('gzip'))).blob(); // assets/city.bin: gzip bytes as they are
   const buf = await blob.arrayBuffer(), n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const A = {};
   for (const a of J.arrays) { const u = new Uint8Array(buf, o, a.n); o += a.n; if (a.t === 'u8') A[a.k] = u; else if (a.t === 'd16') { const m = a.n / 2, r = new Int16Array(m); let s = 0; for (let i = 0; i < m; i++) { s = (s + (u[i] | u[m + i] << 8)) & 65535; r[i] = s; } A[a.k] = r; } else { const m = a.n / 4, r = new Uint32Array(m); let s = 0; for (let i = 0; i < m; i++) { s = (s + (u[i] | u[m + i] << 8 | u[2 * m + i] << 16 | u[3 * m + i] << 24)) | 0; r[i] = s; } A[a.k] = r; } }
   J.A = A; return J;

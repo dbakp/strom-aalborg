@@ -6,7 +6,7 @@ import json, zlib, base64, struct, math, numpy as np
 from PIL import Image
 Image.MAX_IMAGE_PIXELS = None
 S = json.load(open('assets/streets.json')); N = S['n']; E = S['e']
-raw = zlib.decompress(base64.b64decode(json.load(open('assets/city.json'))['gz']), 31); n = struct.unpack('<I', raw[:4])[0]; pic = json.loads(raw[4:4 + n])['world']['pic']
+raw = zlib.decompress(open('assets/city.bin','rb').read(), 31); n = struct.unpack('<I', raw[:4])[0]; pic = json.loads(raw[4:4 + n])['world']['pic']
 A = np.array(Image.open('assets/ground_a.png').convert('RGB')); B = np.array(Image.open('assets/ground_b.png').convert('RGB')); H, W = A.shape[:2]; X0, Z0, SZ = pic['x0'], pic['z0'], pic['size']; px = SZ / W
 wx = lambda i: X0 + (i + .5) * px; wz = lambda j: Z0 + (j + .5) * px
 car = [e for e in E if e[2] <= 3]; deg = {}
