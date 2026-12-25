@@ -212,7 +212,7 @@ let shapes; const build = () => shapes ??= [0, 1, 2].map(d => person(d));
 // ---- everybody on foot in free roam ----
 export class Folk {
   constructor(scene, q, max = 90) {
-    const low = !!q.taps, G = build(); this.max = max; this.rn = q.nearR ? (q.taps < 5 ? 9 : 11) : 14; this.nn = q.nearR ? (q.taps < 5 ? 4 : 8) : 10; this.rm = q.cube === 0 ? 22.5 : q.taps ? 38 : 45; this.D = new Float32Array(max);
+    const low = !!q.taps, G = build(); this.max = max; this.rn = q.nearR ? (q.taps < 5 ? 9 : 11) : 14; this.nn = q.nearR ? (q.taps < 5 ? 4 : 8) : 10; this.rm = q.cube === 0 ? 20 : q.taps ? 38 : 45; this.D = new Float32Array(max);
     this.g = [new Gang(G[0].geometry(), cloth(1, 0, low), this.nn, scene, 0), new Gang(G[1].geometry(), cloth(0, 0, low), max, scene, 1), new Gang(G[2].geometry(), cloth(0, 0, low), max, scene, 0)]; this.pets = friends(scene, low, 24); this.ct = new Patch(max + 40, scene);
     this.v = new Float32Array(max * F); this.V = Array.from({ length: max }, (_, i) => this.v.subarray(i * F, i * F + F)); this.J = Array.from({ length: max }, (_, i) => this.v.subarray(i * F + 8, i * F + 8 + N)); this.from = Array.from({ length: max }, () => new Float32Array(N)); this.w = Array.from({ length: max }, () => ({ seed: null, pose: '', since: 0, u: 0, x: 0, z: 0, V: 0, look: 0, blend: 1, age: 0, al: 0, d: 1e9 })); this.gh = new Ghosts();
     this.m = [...this.g.map(g => g.m), this.pets.m, this.ct.m]; }
