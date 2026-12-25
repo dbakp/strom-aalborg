@@ -3,7 +3,7 @@
 import json,pickle,numpy as np,cv2
 from shapely.geometry import LineString,Point,Polygon,box
 from shapely.ops import unary_union,polygonize,linemerge
-D=json.load(open('data/raw.json'));X0,Z0,PX=-2400.,-2048.,1.;W,H=4800,4096;R=lambda p:np.array(p,float).reshape(-1,2)/10
+D=json.load(open('data/raw.json'));X0,Z0,PX=-2400.,-2048.,.5;W,H=9600,8192;R=lambda p:np.array(p,float).reshape(-1,2)/10
 P=lambda q:np.round(np.c_[(q[:,0]-X0)/PX-.5,(-q[:,1]-Z0)/PX-.5]*16).astype(np.int32)
 im=np.zeros((H,W),np.uint8);wa=im.copy();op=im.copy()
 for b in D['b']:
@@ -26,5 +26,5 @@ for u,v in zip(T,T[1:]): cv2.line(op,Q(u[0],-u[1]),Q(v[0],-v[1]),255,int(15/PX),
 print('street opened through a house picture: %d m2'%(((im>0)&(op>0)).sum()*PX*PX))
 blk=((((im>0)|(wa>0))&(op==0))).astype(np.uint8)*255
 sd=(cv2.distanceTransform(255-blk,cv2.DIST_L2,5)-cv2.distanceTransform(blk,cv2.DIST_L2,5))*PX
-o=cv2.resize(sd.astype(np.float32),(W//2,H//2),interpolation=cv2.INTER_AREA)
+o=cv2.resize(sd.astype(np.float32),(W//4,H//4),interpolation=cv2.INTER_AREA)
 cv2.imwrite('assets/solid.png',np.clip(128+o*10,98,216).round().astype(np.uint8),[cv2.IMWRITE_PNG_COMPRESSION,9]);print('solid',o.shape)

@@ -134,6 +134,7 @@ allp=np.vstack([r[::4] for r in RT.values()]);trT=cKDTree(allp);allO=np.vstack([
 keep=[]
 for b in B:
     b['d']=trT.query(b['c'])[0];d=b['d0']=trO.query(b['c'])[0];b['new']=d>950 or (d>420 and b['a']<60) or (d>600 and b['a']<150);d=b['d']
+    if np.hypot(b['c'][0]+210,b['c'][1]+1165)<12: continue # stands under the bridge of Østre Allé; the land has one level, so it would wall the street off
     if b['new'] and (d>540 or (d>170 and b['a']<60) or (d>290 and b['a']<150)): # far from every race: the drive still passes it. Sheds are left out, outlines are plainer
         if b['a']<100 or not(-2325<b['c'][0]<2385 and -1965<b['c'][1]<2000): continue
         q_=b['p'].simplify(1.4);b['p']=q_ if q_.is_valid and q_.geom_type=='Polygon' and q_.area>40 else b['p'];b['far']=1;o_=b['p'].minimum_rotated_rectangle
