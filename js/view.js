@@ -21,7 +21,7 @@ let gm; export function ghostly(root) {
 }
 export class Cam {
   constructor() { this.c = new THREE.PerspectiveCamera(60, 1, .3, 4600); this.mode = 0; this.rear = false; this.reset(); this.sh = 0; }
-  reset(c) { this.yaw = c ? c.hd : 0; this.fov = 60; this.dist = 6; this.has = false; this.lean = 0; this.t = 0; this.tvs = null; this.kx = this.kv = this.kr = this.krv = this.cy = this.cyv = this.ax = this.bk = this.side = this.swT = this.swD = this.la = 0; this.pv = c ? c.v : 0; this.rear = false; }
+  reset(c) { this.yaw = c ? c.hd : 0; this.fov = 60; this.dist = 6; this.has = false; this.lean = 0; this.t = 0; this.tvs = null; this.kx = this.kv = this.kr = this.krv = this.cy = this.cyv = this.ax = this.bk = this.side = this.swT = this.swD = this.la = this.tw = this.yr = 0; this.pv = this.sv = c ? c.v : 0; this.rear = false; }
   // a knock on one side: the camera carries on that way for a moment and swings back
   hit(side, hard) { const k = Math.min(1, hard / 14); this.kv += side * (1.2 + 3.4 * k); this.krv -= side * (.25 + .5 * k); this.sh = Math.min(.2, this.sh + hard * .010); }
   // wheels back on the road: the camera sinks into its springs
@@ -29,10 +29,14 @@ export class Cam {
   // swing round the car: there and back (a crash), or there to stay (the line)
   swing(side, amp, dur, hold) { this.swS = side; this.swA = amp; this.swD = dur; this.swT = 0; this.swH = !!hold; }
   chase(c, tr, dt, asp, race) {
-    if (!this.has) { this.yaw = c.a; this.has = true; this.px = c.x; this.pz = c.z; this.py = c.y; this.pv = c.v; } const port = asp < .9, sp = Math.min(1, c.v / 60), air = c.h > .1 && !c.rp, rdt = this.rdt ?? dt;
+    if (!this.has) { this.yaw = c.a; this.has = true; this.px = c.x; this.pz = c.z; this.py = c.y; this.pv = this.sv = c.v; } const port = asp < .9, air = c.h > .1 && !c.rp, rdt = this.rdt ?? dt;
     // what the car does to its driver: pull, brake, boost
-    this.ax = ease(this.ax, dt > 1e-4 ? Math.max(-24, Math.min(14, (c.v - this.pv) / dt)) : this.ax, 5, dt); this.pv = c.v; this.bk = ease(this.bk, c.boost ? 1 : 0, c.boost ? 7 : 3, dt); const bk = this.bk, pull = Math.max(0, this.ax), stop = Math.min(0, this.ax);
-    this.la = ease(this.la, Math.max(-.2, Math.min(.2, tr.at(tr.k, c.s + 10 + c.v * .5) * 3.6)), 6, dt); const want = c.a + c.phi * .30 + this.la; this.yaw += wrapA(want - this.yaw) * (1 - Math.exp(-dt * (c.D ? 4.4 : 7.0))); this.lean = ease(this.lean, -c.roll * .32 + c.phi * .075, 4, dt); this.side = ease(this.side, -c.phi * 1.5, 3, dt);
+    this.ax = ease(this.ax, dt > 1e-4 ? Math.max(-24, Math.min(14, (c.v - this.pv) / dt)) : this.ax, 5, dt); this.pv = c.v; this.bk = ease(this.bk, c.boost ? 1 : 0, c.boost ? 7 : 3, dt); 
+    // a bend must not look like braking: while the car turns (tw 0..1) the camera keeps the width and the distance of the speed it came in with, unless the brakes are really on
+    const lat = Math.abs(c.k * c.v * c.v) || 0, real = c.off > 0 || c.kx || c.kz; this.tw = ease(this.tw, c.D ? 1 : Math.min(1, lat / 9), c.D || lat > 5 ? 9 : 2.5, dt); this.sv = c.v > this.sv ? c.v : ease(this.sv, c.v, real ? 6 : 6 - 5.3 * this.tw, dt); this.yr = ease(this.yr, Math.max(-1.3, Math.min(1.3, c.k * c.v || 0)), 7, dt);
+    const sp = Math.min(1, this.sv / 60), bk = this.bk, pull = Math.max(0, this.ax), stop = Math.min(0, this.ax) * (1 - .85 * this.tw);
+    this.la = ease(this.la, Math.max(-.2, Math.min(.2, tr.at(tr.k, c.s + 10 + c.v * .5) * 3.6)), 6, dt); const want = c.a + c.phi * .30 + this.la + this.yr * (c.D ? .05 : .12) + Math.sign(this.yr) * Math.min(.03, Math.abs(this.yr) * .12) * (c.D ? 0 : 1); // the second part makes up for the camera's own lag, the third looks a little into the bend
+    this.yaw += wrapA(want - this.yaw) * (1 - Math.exp(-dt * (c.D ? 4.4 : 7.0))); this.lean = ease(this.lean, -c.roll * .62 + c.phi * .055, 4, dt); this.side = ease(this.side, -c.phi * 1.5, 3, dt);
     const fovT = (port ? 74 : asp < 1.2 ? 68 : 58) + sp * 11 + bk * 9 + pull * .42 + stop * .16; this.dist = ease(this.dist, (port ? 6.9 : 5.7) + sp * .8 + (race?.mode === 'chase' ? 1.9 : 0) + bk * 1.0 + pull * .05 + stop * .045, stop < -3 ? 6 : 3.8, dt); this.fov = ease(this.fov, fovT, fovT < this.fov ? 6.5 : 4.5, dt); this.py = ease(this.py, c.y, air ? 7 : 14, dt);
     // springs: sideways and roll after a knock, down and up after a landing
     { const h = Math.min(dt, .033); this.kv += (-170 * this.kx - 15 * this.kv) * h; this.kx += this.kv * h; this.krv += (-150 * this.kr - 13 * this.krv) * h; this.kr += this.krv * h; this.cyv += (-120 * this.cy - 12 * this.cyv) * h; this.cy = Math.max(-.6, this.cy + this.cyv * h); }
