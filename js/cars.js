@@ -416,15 +416,15 @@ const S = {
   glass: { c: [.004, .0045, .005], r: .03, t: .80 },
   lens: { c: [.01, .01, .011], r: .03, t: .10 },
   rlens: { c: [.05, .002, .002], r: .03, t: .30 },
-  seat: { c: [.042, .043, .047], r: .72 },
-  seat2: { c: [.135, .128, .118], r: .62 },
-  skin: { c: [.10, .062, .045], r: .7 },
-  cloth: { c: [.025, .032, .042], r: .9 },
+  seat: { c: [.042, .043, .047], r: .72, e: 10 },
+  seat2: { c: [.135, .128, .118], r: .62, e: 10 },
+  skin: { c: [.10, .062, .045], r: .7, e: 10 },
+  cloth: { c: [.025, .032, .042], r: .9, e: 10 },
   tyre: { c: [.021, .021, .0215], r: .80 },
   disc: { c: [.40, .395, .39], r: .34, m: .82 },
   hub: { c: [.05, .05, .053], r: .45, m: .8 },
   plate: { c: [.78, .78, .76], r: .4 },
-  proj: { c: [.05, .055, .065], r: .02 }, projHot: { c: [.75, .80, .90], r: .05, e: 1 }, refl: { c: [.30, .006, .004], r: .12 }, amber: { c: [.55, .20, .01], r: .15 }, belt: { c: [.05, .052, .058], r: .75 }, seam: { c: [.20, .10, .045], r: .6 }, amb: { c: [.09, .10, .11], r: .4, e: 7 }, ring: { c: [.08, .16, .18], r: .3, e: 7 }, scr: { c: [1, 1, 1], r: .12, e: 7 }, mirror: { c: [.30, .36, .45], r: .015, m: 1 }, rubber: { c: [.052, .052, .054], r: .6 }, frit: { c: [.004, .004, .0045], r: .06 }, badge: { c: [.80, .81, .83], r: .30, m: .25 }, rib: { c: [.10, .102, .11], r: .2, m: .9 }, trib: { c: [.10, .004, .004], r: .12 }, holes: { c: [.012, .012, .013], r: .9 },
+  proj: { c: [.05, .055, .065], r: .02 }, projHot: { c: [.75, .80, .90], r: .05, e: 1 }, refl: { c: [.30, .006, .004], r: .12 }, amber: { c: [.55, .20, .01], r: .15 }, belt: { c: [.05, .052, .058], r: .75, e: 10 }, seam: { c: [.20, .10, .045], r: .6, e: 10 }, amb: { c: [.09, .10, .11], r: .4, e: 7 }, ring: { c: [.08, .16, .18], r: .3, e: 7 }, scr: { c: [1, 1, 1], r: .12, e: 7 }, mirror: { c: [.30, .36, .45], r: .015, m: 1 }, rubber: { c: [.052, .052, .054], r: .6 }, frit: { c: [.004, .004, .0045], r: .06 }, badge: { c: [.80, .81, .83], r: .30, m: .25 }, rib: { c: [.10, .102, .11], r: .2, m: .9 }, trib: { c: [.10, .004, .004], r: .12 }, holes: { c: [.012, .012, .013], r: .9 },
 };
 const gm = c => ({ ...c });
 // tag -> [buffer, offset, style, wall style]
@@ -589,7 +589,7 @@ function wheel(buf, d, lod, rim = 0, show = false) {
   if (lod === 2) { put(buf, lathe([[-hw * .4, R, T], [hw, R, T], [hw, rr, L2], [hw * .7, .02, L2]], 9), null, T); return; }
   put(buf, lathe(tyreProf(hw, rr, R, show ? 2 : 1, show ? [-.060, -.021, .021, .060] : [], lod), seg), null, T);
   // rim: rolled lip, a machined lip face, the step down to the spokes, barrel and drop centre
-  const lip = w.lip ?? w.face, x0 = hw - .016, dk = w.barrel ?? S.hub, wl = w.wideLip ?? .014, inL = w.wideLip ? lip : dk;
+  const lip = w.lip ?? w.face, x0 = hw - .016, dk = w.barrel ?? S.hub, wl = w.wideLip ?? .014, inL = w.wideLip ? lip : lod ? dk : w.face;
   put(buf, lathe(!show ? [[x0 - .012, rr + .001, lip], [x0 + .002, rr, lip], [x0 + .004, rr - .005, lip], [x0 - .002, rr - .013, inL], [x0 - wl - .006, rr - .02, inL], [x0 - wl - .007, rr - .021, dk], [-.02, rr - .03, dk], [-hw + .02, rr - .028, dk], [-hw + .012, rr - .004, dk]]
     : [[x0 - .014, rr + .0015, dk], [x0 - .003, rr + .0022, lip], [x0 + .0025, rr + .0005, lip], [x0 + .0042, rr - .0035, lip], [x0 + .0036, rr - .0095, lip], [x0 + .0005, rr - .0125, inL], [x0 - .004, rr - .0145, inL], [x0 - wl - .004, rr - .0185, inL], [x0 - wl - .008, rr - .0215, dk], [x0 - wl - .03, rr - .026, dk], [-.02, rr - .034, dk], [-hw + .02, rr - .030, dk], [-hw + .013, rr - .012, dk], [-hw + .010, rr - .002, dk]], seg), null, dk, false, .8);
   // spokes
@@ -729,7 +729,49 @@ function exterior(B, f, d) {
   // rain sensor and inner mirror
   const zh = d.ws[1][0] - .16, yh = f.up(0, zh); put(M, rbox(.13, .03, .10, .012, 3), M4(0, yh - .062, zh, .5), S.frit); put(M, rbox(.24, .062, .022, .010, 4), M4(0, yh - .105, zh + .05, .1), S.black); put(M, rbox(.225, .048, .004, .002, 2), M4(0, yh - .105, zh + .0625, .1), S.mirror);
 }
-function cabinShow(buf, f, d, driver) {
+// ---- the driver: a person, not a shape. q 0 = close-up, 1 = hero, 2 = the middle car
+const crsN = (P, n) => { const o = [], D = P[0].length; for (let i = 0; i < P.length - 1; i++) { const a = P[max(0, i - 1)], b = P[i], c = P[i + 1], d = P[min(P.length - 1, i + 2)]; for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t, v = []; for (let q = 0; q < D; q++) v.push(.5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t2 + (3 * b[q] - 3 * c[q] + d[q] - a[q]) * t3)); o.push(v); } } o.push(P[P.length - 1]); return o; };
+// a limb: points [x, y, z, rx, rz] smoothed, oval rings round them, closed at both ends
+function limb(pts, sub, n, ref = [1, 0, 0]) {
+  const P = sub > 1 ? crsN(pts, sub) : pts, L = [], m = P.length;
+  for (let i = 0; i < m; i++) { const a = P[max(0, i - 1)], b = P[min(m - 1, i + 1)], p = P[i]; let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]; const tl = hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+    const dt = ref[0] * tx + ref[1] * ty + ref[2] * tz; let ux = ref[0] - dt * tx, uy = ref[1] - dt * ty, uz = ref[2] - dt * tz; const ul = hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul; const vx = ty * uz - tz * uy, vy = tz * ux - tx * uz, vz = tx * uy - ty * ux;
+    const e = i === 0 || i === m - 1 ? .35 : 1, ring = []; for (let k = 0; k < n; k++) { const t = k / n * 2 * PI, c = cos(t) * p[3] * e, s = sin(t) * (p[4] ?? p[3]) * e; ring.push([p[0] + ux * c + vx * s, p[1] + uy * c + vy * s, p[2] + uz * c + vz * s]); } L.push(ring); }
+  return loft(L, { caps: true });
+}
+const PERSON = { skin: { c: [.34, .20, .14], r: .62, e: 10 }, hair: { c: [.022, .016, .012], r: .5, e: 10 }, coat: { c: [.060, .075, .095], r: .82, e: 10 }, shirt: { c: [.42, .42, .40], r: .8, e: 10 }, legs: { c: [.022, .026, .034], r: .85, e: 10 }, shade: { c: [.008, .008, .010], r: .08, e: 10 }, shoe: { c: [.012, .012, .013], r: .5, e: 10 } };
+function driver(buf, d, q, wm, wr) {
+  const [sz, sy] = d.seat, bx = -.36, f = d.f0 ?? null, roofY = d.roofAt, hd = min(roofY - .135, sy + .72), n = [14, 9, 5][q], sub = [3, 2, 1][q], Z = PERSON;
+  const shY = hd - .195, shZ = sz + .235, hipY = sy + .135, hipZ = sz + .10, P = (g, st, m = null) => put(buf, g, m, st);
+  // torso: hips, waist, chest, shoulders, neck root
+  P(limb([[bx, hipY - .05, hipZ - .02, .165, .11], [bx, hipY + .04, hipZ + .01, .170, .115], [bx, lerp(hipY, shY, .45), lerp(hipZ, shZ, .5), .160, .105], [bx, lerp(hipY, shY, .80), lerp(hipZ, shZ, .86), .185, .110], [bx, shY - .005, shZ, .190, .085], [bx, shY + .035, shZ + .005, .10, .06]], sub, n + 2, [1, 0, 0]), Z.coat);
+  // collar and neck
+  P(limb([[bx, shY + .020, shZ - .005, .062, .058], [bx, shY + .055, shZ - .002, .058, .055]], 1, n), Z.shirt); P(limb([[bx, shY + .04, shZ, .047, .05], [bx, hd - .09, sz + .245, .046, .05], [bx, hd - .04, sz + .25, .048, .052]], 1, n), Z.skin);
+  // head: rings from chin to crown, flatter in front, hair behind and on top, a nose, glasses
+  { const T = [[0, .028, .050, .015], [.10, .054, .078, .045], [.26, .067, .088, .072], [.42, .072, .092, .090], [.56, .076, .088, .100], [.72, .075, .084, .100], [.86, .064, .070, .086], [.95, .042, .046, .058], [1, .006, .008, .010]], R = q === 2 ? T.filter((_, i) => i % 2 === 0) : q ? T : crsN(T, 2), m = q === 2 ? 8 : q ? 12 : 20, L = [], st = [], hy = hd - .118, hz = sz + .25, H = .236;
+    for (const [t, w, fr, bk] of R) { const ring = []; for (let k = 0; k < m; k++) { const a = k / m * 2 * PI, c = cos(a), s = sin(a), dep = c > 0 ? fr : bk, nose = q < 2 ? .020 * Math.exp(-(((t - .43) / .07) ** 2)) * max(0, c) ** 14 : 0, brow = .006 * Math.exp(-(((t - .60) / .05) ** 2)) * max(0, c) ** 2;
+        ring.push([bx + s * w * (1 - .12 * max(0, c) ** 2), hy + t * H - .012 * max(0, c) * (1 - t), hz - c * abs(c) ** -.18 * dep * (c > 0 ? 1 : 1) - nose - brow]); st.push(t > .70 - .30 * max(0, -c) - (abs(s) > .8 ? .06 : 0) || (c < -.25 && t > .22) ? Z.hair : Z.skin); } L.push(ring); }
+    const g = loft(L, { caps: true }); g.s = []; for (let i = 0; i < g.p.length / 3; i++) g.s.push(st[i] ?? (i < st.length + m ? Z.skin : Z.hair)); P(g, Z.skin);
+    if (q < 2) { const G = []; for (let i = 0; i <= 8; i++) { const a = lerp(-1.25, 1.25, i / 8), c = cos(a), s = sin(a), w = .0775, fr = .0915, ey = hy + .585 * H, x = bx + s * w * (1 - .12 * c * c), z = hz - c * fr - .004 - .004 * c, h = .0165 * (.55 + .45 * min(1, abs(a) * 2.2)) * (abs(a) > 1.0 ? .5 : 1); G.push([[x, ey + h, z], [x, ey - h, z + .002]]); }
+      const g2 = loft(G, { closed: false }); let k = 0; for (let i = 2; i < g2.n.length; i += 3) k += g2.n[i]; if (k > 0) for (let i = 0; i < g2.n.length; i++) g2.n[i] *= -1; P(orient(g2), Z.shade);
+      for (const s of [-1, 1]) P(limb([[bx + s * .074, hy + .40 * H, hz + .012, .006, .012], [bx + s * .081, hy + .50 * H, hz + .016, .008, .017], [bx + s * .076, hy + .60 * H, hz + .014, .005, .010]], 1, 6), Z.skin); } }
+  // arms to the wheel at a quarter to three, hands closed round the rim
+  const W = new THREE.Vector3();
+  for (const s of [-1, 1]) { const a = .22, hl = [s * wr * cos(a), wr * sin(a) * .95, .0]; W.set(...hl).applyMatrix4(wm); const H = [W.x, W.y, W.z], Sh = [bx + s * .175, shY - .035, shZ - .01], E = [bx + s * .262, lerp(Sh[1], H[1], .56) - .085, lerp(Sh[2], H[2], .46) + .015];
+    const wri = [lerp(E[0], H[0], .86), lerp(E[1], H[1], .86), lerp(E[2], H[2], .86) + .012];
+    P(limb([[Sh[0] - s * .02, Sh[1] + .01, Sh[2], .058, .060], [Sh[0], Sh[1] - .01, Sh[2] - .01, .060, .062], [lerp(Sh[0], E[0], .5), lerp(Sh[1], E[1], .5), lerp(Sh[2], E[2], .5), .052, .054], [...E, .047, .049], [lerp(E[0], wri[0], .5), lerp(E[1], wri[1], .5) + .004, lerp(E[2], wri[2], .5), .041, .043], [...wri, .033, .031]], sub, n), Z.coat);
+    if (q === 2) { P(limb([[...wri, .03, .03], [H[0], H[1], H[2] + .004, .036, .032]], 1, n), Z.skin); continue; }
+    P(limb([[wri[0], wri[1], wri[2], .028, .024], [lerp(wri[0], H[0], .55), lerp(wri[1], H[1], .55), lerp(wri[2], H[2], .55) + .010, .034, .020], [H[0], H[1] + .004, H[2] + .016, .034, .016]], sub, n), Z.skin);
+    // four fingers over the rim, the thumb along it
+    const nf = q ? 1 : 4, T = new THREE.Vector3(); for (let k = 0; k < nf; k++) { const b = a + (nf > 1 ? (k - 1.5) * .105 : 0), R = [], fr = nf > 1 ? .0105 : .034; for (let i = 0; i <= 6; i++) { const t = lerp(-2.3, 1.5, i / 6), rr = wr + .029 * cos(t), zz = .029 * sin(t); T.set(s * rr * cos(b), rr * sin(b) * .95, -zz).applyMatrix4(wm); R.push([T.x, T.y, T.z, nf > 1 ? fr : .012, fr]); } const tan = [-s * sin(b), cos(b), 0]; T.set(...tan).transformDirection(wm); P(limb(R, q ? 1 : 2, q ? 6 : 8, [T.x, T.y, T.z]), Z.skin); }
+    { const R = []; for (let i = 0; i <= 3; i++) { const b = a + .14 + i * .085, rr = wr - .020, zz = .022; T.set(s * rr * cos(b), rr * sin(b) * .95, zz).applyMatrix4(wm); R.push([T.x, T.y, T.z, .0125 - i * .0015, .0115 - i * .0015]); } P(limb(R, 1, 6), Z.skin); } }
+  // legs to the pedals
+  for (const s of [-1, 1]) { const hp = [bx + s * .085, hipY - .03, hipZ - .03], kn = [bx + s * .135, sy + .175, sz - .37], an = [bx + s * .11, max(.40, sy - .16), sz - .72];
+    P(limb([[...hp, .085, .080], [lerp(hp[0], kn[0], .5), lerp(hp[1], kn[1], .5) + .01, lerp(hp[2], kn[2], .5), .078, .072], [...kn, .060, .060], [lerp(kn[0], an[0], .5), lerp(kn[1], an[1], .5), lerp(kn[2], an[2], .5) - .02, .050, .052], [...an, .040, .042]], sub, n), Z.legs);
+    if (q < 2) P(limb([[an[0], an[1] - .02, an[2] + .03, .042, .038], [an[0], an[1] - .035, an[2] - .08, .044, .034], [an[0], an[1] + .0, an[2] - .19, .036, .022]], 1, n), Z.shoe); }
+}
+const dashScreen = (buf, w, h, m, u0, u1) => { put(buf, rbox(w + .012, h + .012, .014, .006, 1), m, S.black); put(buf, { p: [-w / 2, -h / 2, .0074, w / 2, -h / 2, .0074, w / 2, h / 2, .0074, -w / 2, h / 2, .0074], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: [-u0, .01, -u1, .01, -u1, .99, -u0, .99], i: [0, 1, 2, 0, 2, 3] }, m, S.scr); };
+function cabinShow(buf, f, d, drv = true) {
   const [sz, sy] = d.seat, bx = -.36, dz = d.dash ?? sz - .82, dy = d.gy - .06, P = (g, m, st, mir) => put(buf, g, m, st, mir);
   P(rbox(1.5, .04, 2.6, .02, 1), M4(0, .30, sz + .1), S.deep);
   const seat = (x, z, w, rear) => {
@@ -757,7 +799,7 @@ function cabinShow(buf, f, d, driver) {
   // door cards
   const z0 = dz + .16, z1 = (d.rear ?? sz + .2) + .30, cards = d.rear ? [[z0, sz + .30], [sz + .36, z1]] : [[z0, z1]]; for (const [q0, q1] of cards) { const L = [], A = []; for (let i = 0; i <= 14; i++) { const z = lerp(q0, q1, i / 14), top = min(f.top(z), d.gy) - .025, X = y => f.side(y, z), xs = [[top, .055], [top - .05, .070], [top - .14, .078], [top - .20, .112], [top - .25, .112], [top - .28, .085], [.36, .085]]; L.push(xs.map(([y, o]) => [X(min(y, d.gy - .06)) - o, y, z])); const x = X(top - .12) - .0805; A.push([[x, top - .118, z], [x - .003, top - .120, z], [x - .003, top - .124, z], [x, top - .126, z]]); }
     const g = loft(L, { closed: false }); let k = 0; for (let i = 0; i < g.n.length; i += 3) k += g.n[i]; if (k > 0) for (let i = 0; i < g.n.length; i++) g.n[i] *= -1; P(orient(g), null, S.seat, true); P(loft(A, { hard: true }), null, S.amb, true); const zm = lerp(q0, q1, .42), yt = min(f.top(zm), d.gy) - .025, x = f.side(yt - .1, zm); P(rbox(.012, .022, .13, .005, 1), M4(x - .088, yt - .085, lerp(q0, q1, .30)), S.satin, true); P(lathe([[-.004, .062, S.satin], [.002, .060, S.satin], [.002, .055, S.trim], [.0, 0, S.trim]], 32), M4(f.side(.46, zm) - .086, .46, lerp(q0, q1, .25), 0, PI, 0), S.trim, true); }
-  if (driver) { P(rbox(.40, .50, .23, .11, 2, (x, y, z) => [x * (1 + .12 * y / .25), y, z]), M4(bx, sy + .30, sz + .17, -.28), S.cloth); }
+  if (drv) driver(buf, { ...d, roofAt: f.roof(sz + .25) }, 0, sm, .176);
 }
 function cabin(buf, f, d, lite = false) {
   const rb = lite ? (w, h, q, r, n, warp) => rbox(w, h, q, r, 1, warp) : rbox; // the middle car has the same room with fewer faces
@@ -770,14 +812,12 @@ function cabin(buf, f, d, lite = false) {
   seat(bx, sz); seat(-bx, sz); if (d.rear) { seat(0, d.rear, 1.12); for (const x of [-.34, .34]) put(buf, rb(.24, .13, .08, .035, 1), M4(x, sy + .58, d.rear + .44, -.2), S.seat); }
   const dz = d.dash ?? sz - .82, dy = d.gy - .06;
   put(buf, rb(1.38, .22, .42, .08, 1), M4(0, dy - .08, dz + .02), S.seat); put(buf, rb(1.30, .05, .16, .02, 1), M4(0, dy - .02, dz + .24, .3), S.seat2);
-  put(buf, rb(.80, .13, .012, .005, 1), M4(-.12, dy + .05, dz + .2, -.25), S.screen);
+  if (lite) put(buf, rb(.80, .13, .012, .005, 1), M4(-.12, dy + .05, dz + .2, -.25), S.screen); else { dashScreen(buf, .27, .095, M4(bx, dy + .045, dz + .205, -.22), .004, .496); dashScreen(buf, .34, .19, M4(.02, dy + .030, dz + .262, -.20), .504, .996); put(buf, rb(1.30, .006, .008, .002, 1), M4(0, dy - .075, dz + .245), S.amb); }
   put(buf, rb(.22, .22, 1.1, .05, 1), M4(0, sy - .02, sz - .1), S.seat); put(buf, rb(1.5, .04, 2.6, .02, 1), M4(0, .30, sz + .1), S.deep);
   // steering wheel and driver
   const sw = { p: [], n: [], i: [] }, a = lite ? 10 : 16, b = lite ? 3 : 4; for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) { const u = i / a * 2 * PI, v = j / b * 2 * PI, q = .172 + .015 * cos(v); sw.p.push(q * cos(u), q * sin(u) * .93, .015 * sin(v)); sw.n.push(cos(v) * cos(u), cos(v) * sin(u), sin(v)); if (i && j) { const k = i * (b + 1) + j; sw.i.push(k - b - 2, k - 1, k, k - b - 2, k, k - b - 1); } }
   const sm = M4(bx, dy + .02, dz + .44, -.38); put(buf, orient(sw), sm, S.seat2); put(buf, rb(.3, .05, .03, .012, 1), sm, S.seat2);
-  put(buf, rb(.40, .50, .23, .11, 2, (x, y, z) => [x * (1 + .12 * y / .25), y, z]), M4(bx, sy + .30, sz + .19, -.28), S.cloth);
-  put(buf, rb(.155, .225, .20, .077, 2), M4(bx, hd, sz + .25, -.05), S.skin); put(buf, rb(.17, .13, .215, .065, 2), M4(bx, hd + .06, sz + .27, -.15), S.gap); put(buf, rb(.10, .12, .10, .045, 1), M4(bx, hd - .14, sz + .27), S.skin);
-  for (const s of [-1, 1]) { const A = [bx + s * .21, sy + .43, sz + .20], E = [bx + s * .25, sy + .22, sz - .02], H = [bx + s * .155, dy + .06, dz + .47], tube = (p, q, r0, r1) => { const D = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), l = D.length(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), D.normalize()), m = new THREE.Matrix4().compose(new THREE.Vector3(...p), Q, new THREE.Vector3(1, 1, 1)); put(buf, lathe([[-r0, .004, S.cloth], [-.5 * r0, r0 * .85, S.cloth], [0, r0, S.cloth], [l, r1, S.cloth], [l + r1 * .8, .004, S.cloth]], lite ? 5 : 8), m, S.cloth); }; tube(A, E, .058, .046); tube(E, H, .046, .034); }
+  driver(buf, { ...d, roofAt: roofY }, lite ? 2 : 1, sm, .172);
 }
 // dark inner skin of the glasshouse so you never look out through the back of the paint
 function headliner(buf, f, d, q) {
@@ -1219,7 +1259,7 @@ function tyreTexture() { // height of the rubber as a normal map; alpha keeps th
   tTyre = new THREE.DataTexture(D, W, H); tTyre.wrapS = THREE.RepeatWrapping; tTyre.minFilter = THREE.LinearMipmapLinearFilter; tTyre.magFilter = THREE.LinearFilter; tTyre.generateMipmaps = true; tTyre.anisotropy = 8; tTyre.needsUpdate = true; return tTyre;
 }
 const LIVERY = `
-uniform float uTailY; uniform int uLiv; uniform vec3 uCol2; uniform vec4 uPearl; uniform vec4 uBody; uniform vec4 uNum; uniform vec4 uHood; uniform sampler2D tNum;
+uniform float uTailY; uniform int uLiv; uniform vec3 uCol2; uniform vec4 uPearl; uniform vec4 uNum; uniform vec4 uHood; uniform sampler2D tNum;
 float lA(float d){ float w = max(fwidth(d), 1e-5); return 1. - smoothstep(-w, w, d); }
 float lH(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float lN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(mix(lH(i),lH(i+vec3(1,0,0)),f.x),mix(lH(i+vec3(0,1,0)),lH(i+vec3(1,1,0)),f.x),f.y),mix(mix(lH(i+vec3(0,0,1)),lH(i+vec3(1,0,1)),f.x),mix(lH(i+vec3(0,1,1)),lH(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -1281,25 +1321,26 @@ function patch(mat, kind, U) {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aM; attribute float aPaint; varying vec4 vM; varying float vPt; varying vec3 vFl; varying vec2 vPl;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = aM; vPt = aPaint; vFl = position; vPl = uv;');
+    if (kind === 'multi' || kind === 'uber') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uDash; varying vec3 vCab;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCab = (modelViewMatrix * vec4(uDash, 1.)).xyz;');
     if (kind === 'lod2') s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPc;').replace('#include <color_vertex>', 'vColor = color; vPc = vec2(0.);\n#ifdef USE_INSTANCING\n{ ivec2 pq = ivec2(floor(instanceMatrix[3].xz * 2.)); int ph = (pq.x * 73856093) ^ (pq.y * 19349663); ph = (ph >> 5) & 7; vPc = vec2(float(ph & 1) * .5, float(ph >> 1) * .25); } // each parked car takes one of the eight plates, by where it stands\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.), instanceColor.rgb, aPaint);\n#endif');
-    let F = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying float vPt; varying vec3 vFl; varying vec2 vPl; ' + (kind === 'lod2' ? 'varying vec2 vPc; ' : '') + 'uniform vec3 uPaint; uniform float uFlake; uniform vec3 uE[10]; uniform sampler2D tPlate; uniform vec4 uPlate; uniform float uTint; uniform vec4 uRim; uniform sampler2D tScr; uniform vec2 uAx;' + (paint ? LIVERY : ''));
-    if (kind === 'glass') F = F.replace('#include <color_fragment>', '#include <color_fragment>\nfloat gT = vPt > .5 ? mix(.36, .97, uTint * uTint) : vPt; diffuseColor.a = gT;').replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(max(gT, dot(outgoingLight, vec3(.4))), 0., 1.); outgoingLight /= max(diffuseColor.a, .02);\n#include <opaque_fragment>');
+    let F = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vM; varying float vPt; varying vec3 vFl; varying vec2 vPl; ' + (kind === 'lod2' ? 'varying vec2 vPc; ' : '') + 'uniform vec3 uPaint; uniform float uFlake; uniform vec3 uE[10]; uniform sampler2D tPlate; uniform vec4 uPlate; uniform float uTint; uniform vec4 uRim; uniform sampler2D tScr; uniform vec2 uAx; uniform vec4 uBody;' + (kind === 'multi' || kind === 'uber' ? ' varying vec3 vCab;' : '') + (paint ? LIVERY : ''));
+    if (kind === 'glass') F = F.replace('#include <color_fragment>', '#include <color_fragment>\nfloat gT = vPt > .5 ? mix(.36, .97, uTint * uTint) : vPt; { float gf = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); gf *= gf; if (vPt > .5) { diffuseColor.rgb += vec3(.004, .020, .013) * gf; gT = mix(gT, 1., gf * gf * .55); vec3 gn = normalize(cross(dFdx(vFl), dFdy(vFl))); if (abs(gn.z) > .40 && abs(gn.x) < .5 && vFl.z > uBody.y * .5 && abs(vFl.x) < .56) { float hq = vFl.y / .034, hw = fwidth(hq), hl = (1. - smoothstep(.030, .030 + hw, abs(fract(hq) - .5))) * (1. - smoothstep(.25, .7, hw)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .045, .022), hl); gT = mix(gT, 1., hl * .8); } } } diffuseColor.a = gT;').replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(max(gT, dot(outgoingLight, vec3(.4))), 0., 1.); outgoingLight /= max(diffuseColor.a, .02);\n#include <opaque_fragment>');
     else {
       F = F.replace('#include <color_fragment>', '#include <color_fragment>\n' + (paint ? 'if (vPt > .5) diffuseColor.rgb = livery(uPaint);\n' : '') + (kind === 'paint' ? GAPS : '') + (kind === 'wheel' ? 'if (vPt > .5) diffuseColor.rgb = mix(diffuseColor.rgb, uRim.rgb * (vColor.r > .3 ? 1. : .62), uRim.a);\n#ifdef USE_NORMALMAP\n{ float tyH = texture2D(normalMap, vNormalMapUv).a; diffuseColor.rgb *= .50 + min(tyH, .5) + max(tyH - .5, 0.) * .30; }\n#endif\n' : '') + (kind === 'lod2' ? 'if (vPl.x > .001) diffuseColor.rgb *= texture2D(tPlate, vPl + vPc).rgb;\n' : '') + (kind === 'multi' || kind === 'uber' ? 'vec3 plT = texture2D(tPlate, vPl * uPlate.zw + uPlate.xy).rgb; if (vPl.x > .001) diffuseColor.rgb *= plT; vec3 emC = vColor.rgb; if (vPl.x < -.001) { emC = texture2D(tScr, vec2(-vPl.x, vPl.y)).rgb; diffuseColor.rgb = vec3(.006); }\n' : ''))
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (kind === 'multi' || kind === 'uber' ? '{ int ei = int(vM.z + .5); float eg = 1.; if (ei == 2 || ei == 3) { float q = (vFl.x - vFl.z * sign(vFl.x) * (ei == 2 ? 1. : -1.)) / .0135, w = fwidth(q); eg = mix(1., .62 + .62 * smoothstep(.02, .30, abs(fract(q) - .5)), 1. - smoothstep(.18, .5, w)); } totalEmissiveRadiance += emC * uE[ei] * eg; }' : ''));
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (kind === 'multi' || kind === 'uber' ? '{ int ei = int(vM.z + .5); float eg = 1.; if (ei == 2 || ei == 3) { float q = (vFl.x - vFl.z * sign(vFl.x) * (ei == 2 ? 1. : -1.)) / .0135, w = fwidth(q); eg = mix(1., .62 + .62 * smoothstep(.02, .30, abs(fract(q) - .5)), 1. - smoothstep(.18, .5, w)); } if (ei > 9) { vec3 cl = vCab + vViewPosition; float cd = dot(cl, cl); totalEmissiveRadiance += diffuseColor.rgb * vec3(.62, .82, 1.) * (uE[7].x - 1.) * (.35 + .65 * max(dot(normal, cl * inversesqrt(cd + 1e-4)), 0.)) * .085 / (.30 + cd); } else totalEmissiveRadiance += emC * uE[ei] * eg; }' : ''));
     }
     F = F.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${kind === 'paint' ? 'roughness' : kind === 'uber' ? 'mix(vM.x, roughness, vPt)' : kind === 'lod2' ? 'mix(vM.x, .3, vPt)' : 'vM.x'};`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = ${kind === 'paint' ? 'metalness' : kind === 'uber' ? 'mix(vM.y, metalness, vPt)' : kind === 'glass' ? '0.' : kind === 'lod2' ? 'vM.y * (1. - vPt)' : 'vM.y'};`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float ao = vM.w; reflectedLight.indirectDiffuse *= ao; float so = mix(ao, 1., .25); reflectedLight.indirectSpecular *= so;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect *= so;\n#endif\n}' + (paint ? PAINTLIT : '') + (kind === 'paint' ? GAPOUT : ''));
     if (phys && kind === 'uber') F = F.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= vPt;');
     if (paint) F = F.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      { vec3 fp = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60) * vFl * 1250.; float fw = length(fwidth(fp)); if (fw < 1.6 && uFlake > 0.) { vec3 c = floor(fp); vec3 h = fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453) - .5; normal = normalize(normal + h * uFlake * (1. - smoothstep(.5, 1.6, fw)) * vPt); }
+      { vec3 fp = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60) * vFl * 1250.; float fw = length(fwidth(fp)); if (fw < 1.6 && uFlake > 0.) { ivec3 ci = ivec3(floor(fp)); uint hh = (uint(ci.x) * 73856093u) ^ (uint(ci.y) * 19349663u) ^ (uint(ci.z) * 83492791u); hh = (hh ^ (hh >> 13u)) * 1274126177u; hh ^= hh >> 16u; vec3 h = vec3(float(hh & 1023u), float((hh >> 10u) & 1023u), float((hh >> 20u) & 1023u)) / 1023. - .5; normal = normalize(normal + h * uFlake * (1. - smoothstep(.5, 1.6, fw)) * vPt); }
         if (uPearl.a > 0. && vPt > .5) { float pf = 1. - saturate(dot(normal, normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, uPearl.rgb, smoothstep(.08, .85, pf) * uPearl.a); } }` + (kind === 'paint' ? ROLL : '')).replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n' + (kind === 'paint' ? COAT : ''));
     s.fragmentShader = F;
   };
   mat.customProgramCacheKey = () => 'strom-' + kind; MATERIALS.push(mat); return mat;
 }
-const uni = () => ({ uPaint: { value: new THREE.Color(1, 1, 1) }, uFlake: { value: .2 }, uE: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, tPlate: { value: plateTexture() }, uPlate: { value: new THREE.Vector4(0, 0, 1, 1) }, uTint: { value: .72 }, uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uLiv: { value: 0 }, uCol2: { value: new THREE.Color(0) }, uPearl: { value: new THREE.Vector4() }, uBody: { value: new THREE.Vector4() }, uNum: { value: new THREE.Vector4(0, .6, .3, 0) }, uHood: { value: new THREE.Vector4() }, tNum: { value: blank() }, tScr: { value: screenTexture() }, uAx: { value: new THREE.Vector2(0, 1) }, uTailY: { value: .8 } });
+const uni = () => ({ uPaint: { value: new THREE.Color(1, 1, 1) }, uFlake: { value: .2 }, uE: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) }, tPlate: { value: plateTexture() }, uPlate: { value: new THREE.Vector4(0, 0, 1, 1) }, uTint: { value: .72 }, uRim: { value: new THREE.Vector4(1, 1, 1, 0) }, uLiv: { value: 0 }, uCol2: { value: new THREE.Color(0) }, uPearl: { value: new THREE.Vector4() }, uBody: { value: new THREE.Vector4() }, uNum: { value: new THREE.Vector4(0, .6, .3, 0) }, uHood: { value: new THREE.Vector4() }, tNum: { value: blank() }, tScr: { value: screenTexture() }, uAx: { value: new THREE.Vector2(0, 1) }, uDash: { value: new THREE.Vector3(0, 1, 0) }, uTailY: { value: .8 } });
 let tBlank; const blank = () => { if (!tBlank) { tBlank = new THREE.DataTexture(new Uint8Array(4), 1, 1); tBlank.needsUpdate = true; } return tBlank; };
 let shared;
 function sharedMats() {
@@ -1318,7 +1359,7 @@ export const lodGeometry = id => build(id, 2).multi;
 export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1, tune = null, rich = false } = {}) {
   const show = lodIn === 'show', lod = show ? 0 : lodIn;
   const b = build(id, lod, show, rich), d = b.d, sm = sharedMats(), root = new THREE.Group(), body = new THREE.Group(), R = rng(seed + id.length * 77), U = uni();
-  root.name = 'car-' + id; root.add(body);
+  root.name = 'car-' + id; root.add(body); U.uDash.value.set(-.12, d.gy + .02, (d.dash ?? d.seat[0] - .82) + .42);
   const cell = [floor(R() * 2) * .5, floor(R() * 4) * .25], num0 = 2 + floor(R() * 97); U.uPlate.value.set(cell[0], cell[1], 1, 1);
   const paintProps = { vertexColors: true, metalness: .6, roughness: .36, clearcoat: 1, clearcoatRoughness: .025, ior: 1.5 };
   const mats = [], add = (g, m, name, shadow = true) => { const o = new THREE.Mesh(g, m); o.name = name; o.castShadow = shadow; o.receiveShadow = true; body.add(o); return o; };

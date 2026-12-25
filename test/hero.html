@@ -21,7 +21,7 @@ function render(o){g.size(o.w,o.h,1);setup(o);g.r.info.reset();g.view(0,cam,{x:0
 export function views(id){const d=cars.CARS[id],L=d.l,wb=d.wb,tw=d.track/2,R=d.R,la=d.lampAt??[.72,.70,.72,.875],zf=-L/2,zr=L/2,sz=d.seat[0],gy=d.gy;
   return {front34:{cam:[2.75,1.25,-L*.5-3.3],at:[0,.62,-.1],fov:25},rear34:{cam:[-2.9,1.35,L*.5+3.4],at:[0,.62,.1],fov:25},side:{cam:[7.2,.95,0],at:[0,.62,0],fov:25},
    wheel:{cam:[tw+1.25,.52,-wb/2-.55],at:[tw,R*.98,-wb/2],fov:30,steer:-.12},lampF:{cam:[la[0]+.75,la[1]+.28,zf-1.0],at:[la[0]-.12,la[1]-.02,zf+.22],fov:34},lampR:{cam:[-la[2]-.85,la[3]+.30,zr+1.05],at:[-la[2]+.2,la[3]-.03,zr-.2],fov:34,brake:1},
-   cabin:{cam:[2.35,gy+.42,sz-.55],at:[0,gy-.02,sz-.25],fov:30},zebra:{cam:[4.2,1.9,-3.9],at:[0,.6,0],fov:27,zebra:1,color:7,tune:{finish:'gloss',spoiler:0}},
+   cabin:{cam:[2.2,gy+.38,sz-1.0],at:[-.2,gy+.02,sz-.1],fov:30},cabinN:{cam:[2.2,gy+.38,sz-1.0],at:[-.2,gy+.02,sz-.1],fov:30,t:'harbour'},front:{cam:[-.5,gy+.3,-L/2-2.2],at:[-.3,gy+.1,sz],fov:26},zebra:{cam:[4.2,1.9,-3.9],at:[0,.6,0],fov:27,zebra:1,color:7,tune:{finish:'gloss',spoiler:0}},
    chaseDay:{cam:[0,1.97,5.9],at:[0,.95,-6.5],fov:60,w:844,h:390,brake:0},chaseNight:{cam:[0,1.97,5.9],at:[0,.95,-6.5],fov:60,w:844,h:390,t:'harbour',brake:1},
    night34:{cam:[-2.9,1.2,L*.5+3.4],at:[0,.62,.1],fov:25,t:'harbour',show:.5},top:{cam:[.01,7.5,.4],at:[0,0,0],fov:38},
    cabinIn:{cam:[.05,gy+.28,sz+.55],at:[-.25,gy-.08,sz-.8],fov:62},door:{cam:[2.1,1.0,-.15],at:[.9,.72,.15],fov:30},arch:{cam:[tw+.9,.95,-wb/2-1.0],at:[tw,R*1.5,-wb/2+.1],fov:30},under:{cam:[2.2,.22,zr+2.2],at:[0,.3,.6],fov:36}}}
