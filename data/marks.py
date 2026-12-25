@@ -77,5 +77,31 @@ for e in car:
             if acc + L >= need and L > 1e-3:
                 f = (need - acc) / L; ux, uz = (b[0] - a[0]) / L, (b[1] - a[1]) / L; band(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, ux, uz, 2., e[3] * .5 + 3.); nz += 1; break
             acc += L
+TEETH = False # not good enough yet: the triangles come out ragged at 1.5 m a pixel. Kept for the next pass
+# give way: a row of white triangles (shark teeth) where a side street meets a bigger road, across the lane that drives in. They live in the centre line channel, inside the junction where no centre line is drawn
+F[Z < .45] = 1.5; major = {}
+for e in car:
+    for k in (e[0], e[1]): major[k] = min(major.get(k, 9), e[2])
+mw = {}
+for e in car:
+    if e[2] <= 1:
+        for k in (e[0], e[1]): mw[k] = max(mw.get(k, 0), e[3])
+nt = 0
+for e in car:
+    if e[2] < 2 or e[2] > 3: continue
+    p = pts(e)
+    for k, pl, toward in ((e[0], p, False), (e[1], p[::-1], True)):
+        if not TEETH or k not in rad or k in sig or major.get(k, 9) > 1 or (e[4] and not toward): continue
+        need = mw[k] * .5 + 1.2; acc = 0
+        for a, b in zip(pl, pl[1:]):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            if acc + L >= need and L > 1e-3:
+                f = (need - acc) / L; cx, cz = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f; ux, uz = (a[0] - b[0]) / L, (a[1] - b[1]) / L; hw = e[3] * .5; R = hw + 3
+                i0 = max(0, int((cx - R - X0) / px)); i1 = min(W, int((cx + R - X0) / px) + 2); j0 = max(0, int((cz - R - Z0) / px)); j1 = min(H, int((cz + R - Z0) / px) + 2)
+                if i1 > i0 and j1 > j0:
+                    x = wx(np.arange(i0, i1))[None, :] - cx; z = wz(np.arange(j0, j1))[:, None] - cz; s = -(x * ux + z * uz); l = -x * uz + z * ux; lo = -hw - 1.6 if e[4] else -.9; mk = (np.abs(s) < 2.4) & (l > lo) & (l < hw + 1.6) & (Z[j0:j1, i0:i1] < .3); F[j0:j1, i0:i1][mk] = np.clip(s, -1.5, 1.5)[mk]; nt += 1
+                break
+            acc += L
+print('give way lines', nt)
 Image.fromarray(np.dstack([A, np.clip((F / 3 + .5) * 255 + .5, 0, 255).astype(np.uint8)])).save('assets/ground_a.png'); Image.fromarray(np.dstack([B, np.clip(Z * 255 + .5, 0, 255).astype(np.uint8)])).save('assets/ground_b.png')
 print('lined', len(lined), 'junctions', len(rad), 'crossings', nz, 'px', round(px, 3))

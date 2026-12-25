@@ -7,7 +7,7 @@ export const JOBS = []; // pictures still being painted at start; compile() wait
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) }, uEgg: { value: new THREE.Vector2() }, uAo: T(.3), uEnvP: T() };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) }, uEgg: { value: new THREE.Vector2() }, uAo: T(.3) };
 // things come and go in a dither, never at once. Each kind has a row: gone beyond x (over 1/y metres), and for the plain far model gone nearer than z (over 1/w metres).
 // The distance is the same egg the lists are kept with: long ahead of the camera, short behind it (or plain metres with radial). EGG[i] is the way view i looks.
 export const EGG = [], ROWS = {}; let fid = 1 << 24;
@@ -79,15 +79,15 @@ float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
 #endif
  q+=.8*sin(q.yx*.7+vec2(1.3,4.1)); float n=sin(q.x)*sin(q.y+.6)+.42*sin(q.x*2.3+q.y*.8)*sin(q.y*2.7+.7); return 1.-uClS.x*smoothstep(.10,.42,n); }
 vec2 picUv(vec2 xz){return (xz-uPic.xy)/uPic.z;}
-vec2 landAt(vec2 xz){return texture2D(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0))).rg;}
+vec2 landAt(vec2 xz){return textureLod(uHgt,((xz-uGrid.xy)/uGrid.z+.5)/vec2(textureSize(uHgt,0)),0.).rg;}
 float hazeF(vec3 w){ vec3 v=w-cameraPosition; float d=length(v),low=exp(-max(w.y-6.,0.)*.010); vec2 b=max(abs(w.xz-vec2(-115.,415.))-vec2(1520.,1520.),0.); // past the last street the air thickens
  return clamp(1.-exp(-pow(d*.00118*uHaze*(.5+.8*low),1.28)-min(length(b)*.0032,1.6)*exp(-max(w.y-40.,0.)*.03)*smoothstep(60.,320.,d)),0.,.97); }
 vec3 applyHaze(vec3 c,vec3 w){ vec3 n=normalize(w-cameraPosition+1e-4); return mix(c,hazeCol(n),hazeF(w)); }
 float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.; q.z-=.0005;
 #ifdef LITE
- return texture(uFar,q);
+ return textureLod(uFar,q,0.);
 #else
- vec2 t=1.25/vec2(textureSize(uFar,0)); return .28*texture(uFar,q)+.18*(texture(uFar,q+vec3(t.x,t.y*.4,0.))+texture(uFar,q-vec3(t.x,t.y*.4,0.))+texture(uFar,q+vec3(-t.x*.4,t.y,0.))+texture(uFar,q-vec3(-t.x*.4,t.y,0.)));
+ vec2 t=1.25/vec2(textureSize(uFar,0)); return .28*textureLod(uFar,q,0.)+.18*(textureLod(uFar,q+vec3(t.x,t.y*.4,0.),0.)+textureLod(uFar,q-vec3(t.x,t.y*.4,0.),0.)+textureLod(uFar,q+vec3(-t.x*.4,t.y,0.),0.)+textureLod(uFar,q-vec3(-t.x*.4,t.y,0.),0.));
 #endif
  }
 // x: light from the street lamps, y: how open to the sky
@@ -95,16 +95,19 @@ float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||
 #define WHG_DEF
 float wHg=9.;
 #endif
-vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; wHg=h; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(abs(max(h-3.5,0.)/4.6),2.))+(1.-up)*.03*exp(-h*.06)); { vec2 ba=uBr.zw-uBr.xy,bq=w.xz-uBr.xy; float L=length(ba); vec2 bd=ba/L; float bt=dot(bq,bd),bs=dot(bq,vec2(-bd.y,bd.x)); if(bt>-8.&&bt<L+8.&&abs(bs)<12.&&w.y>4.){ float f=mod(bt-9.,52.); vec2 p0=vec2(f>26.?f-52.:f,bs+7.3),p1=vec2(f-26.,bs-7.3); l+=(pow(1.+dot(p0,p0)/70.,-1.5)+pow(1.+dot(p1,p1)/70.,-1.5))*.7*(.35+.65*up)*smoothstep(9.,-1.,h-14.); } } return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
+vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; wHg=h; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); vec2 t=texture2D(uGB,u).rg; if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(abs(max(h-3.5,0.)/4.6),2.))+(1.-up)*.03*exp(-h*.06)); { vec2 ba=uBr.zw-uBr.xy,bq=w.xz-uBr.xy; float L=length(ba); vec2 bd=ba/L; float bt=dot(bq,bd),bs=dot(bq,vec2(-bd.y,bd.x)); if(bt>-8.&&bt<L+8.&&abs(bs)<12.&&w.y>4.){ float f=mod(bt-9.,52.); vec2 p0=vec2(f>26.?f-52.:f,bs+7.3),p1=vec2(f-26.,bs-7.3); l+=(pow(1.+dot(p0,p0)/70.,-1.5)+pow(1.+dot(p1,p1)/70.,-1.5))*.7*(.35+.65*up)*smoothstep(9.,-1.,h-14.); } } return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<NC;i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow(abs((a.y+.015)*16.),2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
-#ifdef REFLECTS
-vec3 neon(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>40.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.80,1.75),0.); float r=length(e); s+=uNeon[i]*(exp(-r*r*2.2)*1.3+.30*exp(-r*1.4))*smoothstep(1.4,.1,abs(w.y-b.z))*(.35+.65*max(n.y,0.)); } return s; }
-float lampS(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>4900.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; if(b.y<-900.||dot(v,v)>110.||abs(w.y-b.z)>.9)continue; vec2 f=vec2(sin(b.w),-cos(b.w)),r=vec2(-f.y,f.x);
-  for(int j=0;j<2;j++){ vec4 l=uLs[i*2+j]; if(l.w<.02)continue; vec2 g=(l.xz-w.xz)/max(l.y-w.y,2.); vec2 a=v+g*.42,c=v+g*1.02; vec2 qa=max(abs(vec2(dot(a,r),dot(a,f)))-vec2(.70,1.85),0.),qc=max(abs(vec2(dot(c,r),dot(c,f)+.25))-vec2(.50,.95),0.); float k=mix(16.,3.,clamp(length(max(abs(vec2(dot(v,r),dot(v,f)))-vec2(.9,2.1),0.))/2.6,0.,1.)); s*=1.-l.w*max(exp(-dot(qa,qa)*k),exp(-dot(qc,qc)*k)); } } return s; }
-#endif
 #if defined( REFLECTS ) || defined( CARMASK )
-float blobs(vec3 w){ float s=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>16.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.62,1.75),0.); s*=1.-.86*exp(-dot(e,e)*5.5)*smoothstep(.7,.0,abs(w.y-b.z)); } return s; }
+// what the eight nearest cars do to the ground: the soft shade under them (returned), their coloured glow (cN) and the shadow they throw in lamp light (cL). One loop for all three
+float carFx(vec3 w,vec3 n,out vec3 cN,out float cL){ float s=1.; cN=vec3(0.); cL=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; }
+ for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v),dy=abs(w.y-b.z); if(d2>110.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)),r=vec2(-f.y,f.x),q=abs(vec2(dot(v,r),dot(v,f)));
+  if(d2<16.){ vec2 e=max(q-vec2(.62,1.75),0.); s*=1.-.86*exp(-dot(e,e)*5.5)*smoothstep(.7,.0,dy); }
+#if defined( REFLECTS ) && !defined( LITE )
+  if(d2<40.&&uNeonOn>0.){ float rr=length(max(q-vec2(.80,1.75),0.)); cN+=uNeon[i]*(exp(-rr*rr*2.2)*1.3+.30*exp(-rr*1.4))*smoothstep(1.4,.1,dy)*(.35+.65*max(n.y,0.)); }
+  if(uNight>0.&&dy<=.9){ float k=mix(16.,3.,clamp(length(max(q-vec2(.9,2.1),0.))/2.6,0.,1.)); for(int j=0;j<2;j++){ vec4 l=uLs[i*2+j]; if(l.w<.02)continue; vec2 g=(l.xz-w.xz)/max(l.y-w.y,2.); vec2 a=v+g*.42,c=v+g*1.02; vec2 qa=max(abs(vec2(dot(a,r),dot(a,f)))-vec2(.70,1.85),0.),qc=max(abs(vec2(dot(c,r),dot(c,f)+.25))-vec2(.50,.95),0.); cL*=1.-l.w*max(exp(-dot(qa,qa)*k),exp(-dot(qc,qc)*k)); } }
+#endif
+ } return s; }
 #endif
 `;
 const C = THREE.ShaderChunk;
@@ -125,22 +128,16 @@ C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(/#if defined\( SHA
  { vec2 tx=1./shadowMapSize,g=shadowCoord.xy*shadowMapSize-.5,f=fract(g),b=(floor(g)-.5)*tx; vec4 wx=vec4(1.-f.x,1.,1.,f.x),wy=vec4(1.-f.y,1.,1.,f.y); shadow=0.; for(int j=0;j<4;j++){ vec4 s; for(int i=0;i<4;i++) s[i]=texture2DCompare(shadowMap,b+vec2(float(i),float(j))*tx,shadowCoord.z); shadow+=dot(s,wx)*wy[j]; } shadow/=9.; }
 #elif defined( SHADOWMAP_TYPE_PCF_SOFT )`);
 // the sky and town around you, for every surface: three reads its folded cube picture with a long piece of code and four looks. Here the same picture is unfolded once per light into a small stack
-// (one sheet per roughness, the sphere laid flat as an octahedron) and read with one look. Cars keep the fine original.
+// (one sheet per roughness, the sphere laid flat as an octahedron) and read with one look. 
 export const ENVN = 6; const CUV0 = C.cube_uv_reflection_fragment;
-C.cube_uv_reflection_fragment = CUV0.replace('#ifdef ENVMAP_TYPE_CUBE_UV', '#ifdef ENVMAP_TYPE_CUBE_UV\n#undef CUBEUV_TEXEL_WIDTH\n#undef CUBEUV_TEXEL_HEIGHT\n#undef CUBEUV_MAX_MIP\n#define CUBEUV_TEXEL_WIDTH 0.0013020833333333333\n#define CUBEUV_TEXEL_HEIGHT 0.0009765625\n#define CUBEUV_MAX_MIP 8.0').replace(/#endif\s*$/, `#ifdef CARMASK
-uniform sampler2D uEnvP;
-#endif
-vec4 envQ(highp sampler3D envS,vec3 envD,float envR){
-#ifdef CARMASK
- return textureCubeUV(uEnvP,envD,envR);
-#else
- vec3 envA=abs(envD); envD/=envA.x+envA.y+envA.z; vec2 envO=envD.y>=0.?envD.xz:(1.-abs(envD.zx))*vec2(envD.x>=0.?1.:-1.,envD.z>=0.?1.:-1.); float envN=float(textureSize(envS,0).x); return vec4(texture(envS,vec3(envO*(.5-.5/envN)+.5,(sqrt(clamp(envR,0.,1.))*${ENVN - 1}.+.5)/${ENVN}.)).rgb,1.);
-#endif
+C.cube_uv_reflection_fragment = CUV0.replace('#ifdef ENVMAP_TYPE_CUBE_UV', '#ifdef ENVMAP_TYPE_CUBE_UV\n#undef CUBEUV_TEXEL_WIDTH\n#undef CUBEUV_TEXEL_HEIGHT\n#undef CUBEUV_MAX_MIP\n#define CUBEUV_TEXEL_WIDTH 0.0013020833333333333\n#define CUBEUV_TEXEL_HEIGHT 0.0009765625\n#define CUBEUV_MAX_MIP 8.0').replace(/#endif\s*$/, `vec4 envQ(highp sampler3D envS,vec3 envD,float envR){
+ vec3 envA=abs(envD); envD/=envA.x+envA.y+envA.z; vec2 envO=envD.y>=0.?envD.xz:(1.-abs(envD.zx))*vec2(envD.x>=0.?1.:-1.,envD.z>=0.?1.:-1.); float envN=float(textureSize(envS,0).x); return vec4(textureLod(envS,vec3(envO*(.5-.5/envN)+.5,(sqrt(clamp(envR,0.,1.))*${ENVN - 1}.+.5)/${ENVN}.),0.).rgb,1.);
 }
 #endif`);
 C.envmap_physical_pars_fragment = C.envmap_physical_pars_fragment.replace(/textureCubeUV\( envMap,/g, 'envQ( envMap,'); C.envmap_common_pars_fragment = C.envmap_common_pars_fragment.replace('uniform sampler2D envMap;', 'uniform highp sampler3D envMap;');
 if (!C.envmap_physical_pars_fragment.includes('envQ(') || !C.envmap_common_pars_fragment.includes('sampler3D') || !C.cube_uv_reflection_fragment.includes('envQ')) console.warn('sky stack hook missing');
-if (!C.shadowmap_pars_fragment.includes('wx=')) console.warn('shadow filter missing');
+C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('texture2D( depths, uv )', 'textureLod( depths, uv, 0.0 )'); // sixteen looks in a loop: read without slopes, so Direct3D need not unroll and flatten around them
+if (!C.shadowmap_pars_fragment.includes('wx=') || !C.shadowmap_pars_fragment.includes('textureLod( depths')) console.warn('shadow filter missing');
 if (!C.lights_fragment_begin.includes('farShade')) console.warn('far shadow hook missing');
 C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse ) && defined( STANDARD )
 { vec3 wN=inverseTransformDirection(geometryNormal,viewMatrix);
@@ -151,7 +148,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   #if defined( LITE ) || !( defined( REFLECTS ) || defined( CARMASK ) )
   float bl=1.;
   #else
-  float bl=blobs(vFogW); st.y*=bl;
+  vec3 cN; float cL; float bl=carFx(vFogW,wN,cN,cL); st.y*=bl;
   #endif
   #ifdef LIVEAO
   st.y*=LIVEAO;
@@ -187,7 +184,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    irradiance+=uShow*vec3(1.,.96,.90)*(1.1+1.5*max(dot(wN,normalize(vec3(.4,.8,.45))),0.)+2.2*pow(max(dot(wN.xz,normalize(cameraPosition.xz-vFogW.xz)),0.),1.5)); }
   #endif
   #if defined( REFLECTS ) && !defined( LITE )
-  if(uNeonOn>0.) irradiance+=neon(vFogW,wN)*uNeonOn;
+  irradiance+=cN*uNeonOn;
   #endif
   if(uNight>0.){ 
    #if defined( LITE ) && !defined( LITECONE )
@@ -201,7 +198,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    #endif
    float ls=1.;
    #if defined( REFLECTS ) && !defined( LITE )
-   ls=lampS(vFogW);
+   ls=cL;
    #endif
    irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)*ls+cb; }
   #ifdef CARMASK
@@ -238,7 +235,8 @@ export class Gfx {
     this.v = new THREE.Vector3(); this.v2 = new THREE.Vector3(); this.sets = [];
   }
   passes() {
-    const o = this.o, M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, fog: false }), V2 = () => ({ value: new THREE.Vector2() }), M4 = () => ({ value: new THREE.Matrix4() });
+    const o = this.o, M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader: fs.replace(/texture2D\(((?:[^()]|\([^()]*\))*)\)/g, 'textureLod($1,0.)'), // the passes read whole pictures without smaller copies: say so, and their loops stay loops
+ uniforms: u, depthTest: false, depthWrite: false, fog: false }), V2 = () => ({ value: new THREE.Vector2() }), M4 = () => ({ value: new THREE.Matrix4() });
     // reflections found on the screen itself: wet streets, puddles and the fjord
     this.mSsr = M(/* glsl */`varying vec2 vUv;uniform sampler2D t,z;uniform mat4 P,iP,V,iV;uniform vec3 cam;uniform float uTime,k,ng;${SKY}${NOISE}
       vec3 vp(vec2 u,float d){vec4 p=iP*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
@@ -283,7 +281,7 @@ export class Gfx {
   // unfold the sky picture into the stack every surface reads
   envStack() { const r = this.r, n = this.o.cube === 0 ? 128 : 256, rt = this.env3 ??= new THREE.WebGL3DRenderTarget(n, n, ENVN, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }), t = rt.texture; t.mapping = THREE.CubeUVReflectionMapping; t.wrapS = t.wrapT = t.wrapR = THREE.ClampToEdgeWrapping;
     const m = this.mEnv ??= new THREE.ShaderMaterial({ defines: { ENVMAP_TYPE_CUBE_UV: '' }, uniforms: { envMap: T(), uR: T(0), uN: T(n) }, vertexShader: FULL, depthTest: false, depthWrite: false, fog: false, fragmentShader: `varying vec2 vUv;uniform sampler2D envMap;uniform float uR,uN;\n${CUV0.replace('#ifdef ENVMAP_TYPE_CUBE_UV', '#ifdef ENVMAP_TYPE_CUBE_UV\n#define CUBEUV_TEXEL_WIDTH 0.0013020833333333333\n#define CUBEUV_TEXEL_HEIGHT 0.0009765625\n#define CUBEUV_MAX_MIP 8.0')}\nvoid main(){ vec2 u=clamp((vUv-.5)/(.5-.5/uN),-1.,1.); vec3 d=vec3(u.x,1.-abs(u.x)-abs(u.y),u.y); float t=max(-d.y,0.); d.x+=d.x>=0.?-t:t; d.z+=d.z>=0.?-t:t; gl_FragColor=vec4(textureCubeUV(envMap,normalize(d),uR).rgb,1.); }` });
-    if (this.env.texture.image.height !== 1024) console.warn('sky picture is not the size the stack expects', this.env.texture.image.height); m.uniforms.envMap.value = U.uEnvP.value = this.env.texture; const was = r.getRenderTarget(); for (let i = 0; i < ENVN; i++) { m.uniforms.uR.value = (i / (ENVN - 1)) ** 2; r.setRenderTarget(rt, i); this.pass(m, rt, i); } r.setRenderTarget(was); this.scene.environment = t; }
+    if (this.env.texture.image.height !== 1024) console.warn('sky picture is not the size the stack expects', this.env.texture.image.height); m.uniforms.envMap.value = this.env.texture; const was = r.getRenderTarget(); for (let i = 0; i < ENVN; i++) { m.uniforms.uR.value = (i / (ENVN - 1)) ** 2; r.setRenderTarget(rt, i); this.pass(m, rt, i); } r.setRenderTarget(was); this.scene.environment = t; }
   bakeFar(cx, cz, rx, rz) { // depth of the still world from the sun, around one track
     const w = this.o.far, h = w, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 10), c = new THREE.Vector3(cx, 20, cz); let mx = 0, my = 0, mz = 0; for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? rx : -rx, i & 2 ? 45 : -25, i & 4 ? rz : -rz); mx = Math.max(mx, Math.abs(p.dot(this.lx))); my = Math.max(my, Math.abs(p.dot(this.ly))); mz = Math.max(mz, Math.abs(p.dot(sunDir))); }
     cam.left = -mx; cam.right = mx; cam.top = my; cam.bottom = -my; cam.near = 1; cam.far = mz * 2 + 20; cam.up.copy(this.ly); cam.position.copy(c).addScaledVector(sunDir, mz + 10); cam.lookAt(c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
@@ -308,7 +306,16 @@ export class Gfx {
   }
   pass(m, rt, layer) { this.fs.material = m; if (layer === undefined) this.r.setRenderTarget(rt); else this.r.setRenderTarget(rt, layer); this.r.render(this.fsS, this.fsC); }
   // ask for every program the scene needs at once, and wait for the chip without freezing the page
-  async compile(cam) { if (JOBS.length) { try { await Promise.all(JOBS.splice(0)); } catch (e) { console.warn('bake', e.message); } } const t = performance.now(); try { this.r.setRenderTarget(null); await Promise.race([this.r.compileAsync(this.scene, cam), new Promise(r => setTimeout(r, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); this.textures(); }
+  async compile(cam) { if (JOBS.length) { try { await Promise.all(JOBS.splice(0)); } catch (e) { console.warn('bake', e.message); } } const t = performance.now(), r = this.r;
+    if (!this.postS) { const s = this.postS = new THREE.Scene(); for (const m of [this.mSsr, this.mLit, this.mDown, this.mUp, this.mRay, this.mOut]) { const q = new THREE.Mesh(this.fs.geometry, m); q.frustumCulled = false; s.add(q); } } // the finishing passes are translated side by side with the scene, not on the first frame
+    try { r.setRenderTarget(null); await Promise.race([Promise.all([r.compileAsync(this.scene, cam), r.compileAsync(this.postS, this.fsC)]), new Promise(f => setTimeout(f, 25000))]); } catch (e) { console.warn('compile', e.message); } (this.slow ??= []).push('all ' + (performance.now() - t | 0)); this.textures(); await this.first(cam); }
+  // the first frame costs far more than any other (shadow programs, every buffer sent to the chip, the passes). It is drawn here, behind the loading screen, a slice of the scene at a time so the page stays alive, and then once whole.
+  async first(cam) { const r = this.r, t = performance.now(), nap = () => new Promise(f => setTimeout(f, 0)), rt = this.wrt ??= new THREE.WebGLRenderTarget(64, 36, { type: THREE.HalfFloatType, samples: this.o.msaa, depthTexture: new THREE.DepthTexture(64, 36, THREE.UnsignedIntType) }), L = []; this.scene.traverseVisible(o => { if ((o.isMesh || o.isPoints || o.isLine) && o !== this.sky) L.push(o); }); const n = Math.max(1, Math.ceil(L.length / 16));
+    try { for (const o of L) o.visible = false; for (let i = 0; i < L.length; i += n) { const G = L.slice(i, i + n); for (const o of G) o.visible = true; r.shadowMap.needsUpdate = true; r.setRenderTarget(rt); r.clear(); r.render(this.scene, cam); r.setRenderTarget(null); for (const o of G) o.visible = false; await nap(); } } catch (e) { console.warn('first', e.message); } for (const o of L) o.visible = true;
+    if (this.w && this.p) { try { r.shadowMap.needsUpdate = true; this.view(0, cam, { x: 0, y: 0, w: this.w, h: this.h }); } catch (e) { console.warn('first view', e.message); } await nap(); } this.slow.push('first ' + (performance.now() - t | 0)); }
+  // the same for things still hidden (free drive built behind the menu, a list not yet shown): every program asked for at once, the chip works on them side by side and the page stays alive.
+  // Call it before the first frame that would show them; a plain render would make the chip translate them one after another with the page frozen.
+  async warm(cam) { const hid = [], t = performance.now(); this.scene.traverse(o => { if (!o.visible) { o.visible = true; hid.push(o); } }); let p; try { this.r.setRenderTarget(null); p = this.r.compileAsync(this.scene, cam || this.fsC); } catch (e) { console.warn('warm', e.message); } for (const o of hid) o.visible = false; try { await Promise.race([p, new Promise(r => setTimeout(r, 25000))]); } catch { } this.slow.push('warm ' + (performance.now() - t | 0)); this.textures(); }
   // every picture a material uses goes to the chip now, not on the frame that first shows it
   textures() { const S = this.txs ??= new WeakMap(), r = this.r, see = v => { if (v && v.isTexture && !v.isRenderTargetTexture && !v.isCubeTexture && !v.isDepthTexture && v.image && (v.image.width > 0 || v.image.data) && S.get(v) !== v.version) { S.set(v, v.version); try { r.initTexture(v); } catch { } } }; this.scene.traverse(o => { if (!o.material) return; for (const m of [].concat(o.material)) { for (const k in m) { const v = m[k]; if (v && typeof v === 'object') see(v); } const u = m.uniforms || r.properties.get(m).uniforms; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && typeof v === 'object') see(v); } } }); }
   // day and night need different programs. fetch the other set while nobody is waiting for it
