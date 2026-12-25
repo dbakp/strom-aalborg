@@ -757,6 +757,8 @@ function wipers(buf, f, d) {
   const z0 = d.ws[0][0], pts = (x0, x1, dz0, dz1) => { const L = []; for (let i = 0; i <= 8; i++) { const t = i / 8, x = lerp(x0, x1, t), z = z0 + lerp(dz0, dz1, t) + .16 * x * x, y = f.up(abs(x), z) + .010; L.push([[x, y - .007, z - .007], [x, y + .006, z - .003], [x, y + .006, z + .003], [x, y - .007, z + .007]]); } return loft(L, { hard: true, caps: true }); };
   put(buf, pts(-.60, -.02, .035, .055), null, S.trim); put(buf, pts(.02, .58, .055, .035), null, S.trim);
 }
+// third brake light: a bar inside the top of the rear screen
+function highBrake(buf, f, d) { const [a, b] = d.rw, yT = min(b[1], f.roof(b[0])) - max(d.glass.rtop ?? .06, 0) - .034, t = min(.86, (yT - a[1]) / (b[1] - a[1])), z = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), sl = atan2(b[1] - a[1], a[0] - b[0]); put(buf, box(.30, .020, .030), M4(0, y - .012, z - .030, sl - PI / 2), S.black); put(buf, box(.27, .009, .004), M4(0, y - .012 + .014 * cos(sl), z - .030 + .014 * sin(sl), sl - PI / 2), S.brake); }
 function shelf(buf, f, d) { const z0 = (d.rear ?? d.seat[0]) + (d.rear ? .50 : .52), z1 = f.zr - .20, y = d.gy - .062, n = 6, L = []; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), w = max(.3, f.side(y, z) - .05); L.push([[-w, y, z], [w, y, z], [w, y - .03, z], [-w, y - .03, z]]); } put(buf, loft(L, { hard: true, caps: true }), null, S.seat); put(buf, rbox(1.44, y - .28, .03, .01, 1), M4(0, (y + .28) / 2, z0 + .02), S.seat); }
 function wipersShow(buf, f, d, n = 16) {
   const z0 = d.ws[0][0], on = (x, dz, h) => { const z = z0 + dz + .16 * x * x; f.ev(abs(x), f.up(abs(x), z), z); return [x, f.up(abs(x), z) + h, z]; };
@@ -1280,7 +1282,7 @@ function build(id, lod, show = false, rich = false) {
     mirrors(B, f, d, show, lod);
   }
   if (!lod) {
-    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { if (d.rails) rails(multi, f, d, 10); lampParts(multi, f, d, 12, 4); wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabinShow(multi, f, d, true, true); } shelf(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
+    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { if (d.rails) rails(multi, f, d, 10); lampParts(multi, f, d, 12, 4); wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabinShow(multi, f, d, true, true); } shelf(multi, f, d); highBrake(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
     for (const x of d.fins ?? []) put(multi, rbox(.009, .085, .18, .004, 1), M4(x, f.under(f.zr - .12) + .072, f.rear(x, f.under(f.zr - .12) + .075) - .105, .06), S.trim, true);
   } else if (rich) { cabin(multi, f, d, true); headliner(multi, f, d, QL[3]); // windows you can see through, seats and a driver, also for rivals, the police and the phone's own car
   } else if (lod === 2) for (const [q, st] of [[0, { c: [.42, .44, .47], r: .15 }], [1, { c: [.20, .008, .007], r: .2 }]]) {
