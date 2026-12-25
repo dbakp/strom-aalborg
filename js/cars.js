@@ -1384,7 +1384,9 @@ const ROLL = `
 if (vM.z > .5 && uRoll > 0.) { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float dt = dot(px, r1); vec3 gr = sign(dt) * (dFdx(gD) * r1 + dFdy(gD) * r2) / max(abs(dt), 1e-9); gT = -gr * min(1., 1. / max(length(gr), 1e-4)) * .75 * (1. - smoothstep(.0021, .0062, gD)) * (1. - smoothstep(.0010, .0034, gPx)); normal = normalize(normal + gT); }`;
 const COAT = `
 clearcoatNormal = normalize(clearcoatNormal + gT);
-{ float op = 1. - smoothstep(.0006, .0022, gPx); if (op > 0.) { vec3 q = vFl * 150.; float n0 = lN(q); clearcoatNormal = normalize(clearcoatNormal + (vec3(lN(q + vec3(.5, 0., 0.)), lN(q + vec3(0., .5, 0.)), lN(q + vec3(0., 0., .5))) - n0) * .0035 * op); } }`;
+#ifdef LIVECUBE
+{ float op = 1. - smoothstep(.0006, .0022, gPx); if (op > 0.) { vec3 q = vFl * 150.; float n0 = lN(q); clearcoatNormal = normalize(clearcoatNormal + (vec3(lN(q + vec3(.5, 0., 0.)), lN(q + vec3(0., .5, 0.)), lN(q + vec3(0., 0., .5))) - n0) * .0035 * op); } }
+#endif`;
 // form: lamps and sky are above, the street is dark below; a long light card in the show gives the shoulder its edge
 const PAINTLIT = `
 #ifdef USE_FOG
@@ -1426,7 +1428,7 @@ function patch(mat, kind, U) {
     F = F.replace('#include <roughnessmap_fragment>', `float roughnessFactor = ${kind === 'paint' ? 'roughness' : kind === 'uber' ? 'mix(vM.x, roughness, vPt)' : kind === 'lod2' ? 'mix(vM.x, .17, vPt)' : kind === 'wheel' ? 'mix(vM.x, .52, wBl)' : 'vM.x'};`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = ${kind === 'paint' ? 'metalness' : kind === 'uber' ? 'mix(vM.y, metalness, vPt)' : kind === 'glass' ? '0.' : kind === 'lod2' ? 'vM.y * (1. - vPt)' : 'vM.y'};`)
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float ao = vM.w; reflectedLight.indirectDiffuse *= ao; float so = mix(ao, 1., .25); reflectedLight.indirectSpecular *= so;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect *= so;\n#endif\n}' + (paint ? PAINTLIT : '') + (kind === 'paint' ? GAPOUT : ''));
-    if (phys && paint) F = F.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoatF0 = vec3(.062);\n#ifdef USE_FOG\nmaterial.clearcoatF0 = vec3(mix(.095, .062, uNight));\n#endif\n' + (kind === 'uber' ? ' material.clearcoat *= vPt;' : '')); // a waxed coat mirrors a little more than bare lacquer
+    if (phys && paint) F = F.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_FOG\nmaterial.clearcoatF0 = vec3(.095 - .033 * uNight);\n#endif\n' + (kind === 'uber' ? ' material.clearcoat *= vPt;' : '')); // a waxed coat mirrors a little more than bare lacquer
     if (paint) F = F.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 fp = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60) * vFl * 1250.; float fw = length(fwidth(fp)); if (fw < 1.6 && uFlake > 0.) { ivec3 ci = ivec3(floor(fp)); uint hh = (uint(ci.x) * 73856093u) ^ (uint(ci.y) * 19349663u) ^ (uint(ci.z) * 83492791u); hh = (hh ^ (hh >> 13u)) * 1274126177u; hh ^= hh >> 16u; vec3 h = vec3(float(hh & 1023u), float((hh >> 10u) & 1023u), float((hh >> 20u) & 1023u)) / 1023. - .5; normal = normalize(normal + h * uFlake * (1. - smoothstep(.5, 1.6, fw)) * vPt); }
         if (uPearl.a > 0. && vPt > .5) { float pf = 1. - saturate(dot(normal, normalize(vViewPosition))); diffuseColor.rgb = mix(diffuseColor.rgb, uPearl.rgb, smoothstep(.08, .85, pf) * uPearl.a); } }` + (kind === 'paint' ? ROLL : '')).replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n' + (kind === 'paint' ? COAT : ''));

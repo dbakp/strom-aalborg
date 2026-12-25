@@ -106,6 +106,9 @@ vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; wHg=h; vec2 u=picUv(w.xz
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<NC;i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow(abs((a.y+.015)*16.),2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
 #if defined( REFLECTS ) || defined( CARMASK )
+#ifdef CARMASK
+vec2 hs2(float c){ uvec2 h=(uvec2(int(c)+8192)+uvec2(0u,1u))*2654435761u; h^=h>>15; h*=2246822519u; h^=h>>13; return vec2(h>>8)/16777216.; }
+#endif
 // what the eight nearest cars do to the ground: the soft shade under them (returned), their coloured glow (cN) and the shadow they throw in lamp light (cL). One loop for all three
 float carFx(vec3 w,vec3 n,out vec3 cN,out float cL){ float s=1.; cN=vec3(0.); cL=1.; { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; }
  for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v),dy=abs(w.y-b.z); if(d2>110.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)),r=vec2(-f.y,f.x),q=abs(vec2(dot(v,r),dot(v,f)));
@@ -184,11 +187,11 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   #elif defined( CARMASK )
   // no cube on this picture: the coat mirrors a street that is worked out, not looked up. Sky, a row of houses with lit windows at night, street lamps, the ground with the lamp light on it. It slides along the car as it drives
   { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float ca=atan(cR.x,cR.z)*4.+dot(vFogW.xz,vec2(.045,.031)),cf=floor(ca),cu=ca-cf,ew=fwidth(cR.y)*1.5+.014;
-   uint hn=uint(int(cf)+8192)*2654435761u; hn^=hn>>15; hn*=2246822519u; hn^=hn>>13; uint h2=uint(int(cf)+8193)*2654435761u; h2^=h2>>15; h2*=2246822519u; h2^=h2>>13; float cw=fwidth(dot(cR.xz,vec2(1.)))*3.+.05,hv=float(hn>>8)/16777216.,hw=float(h2>>8)/16777216.; float hb=smoothstep(1.-2.*cw,1.,cu),hq=.25+.75*hv,hp=.25+.75*hw,hh=.035+mix(.20,.27,uNight)*mix(hq,hp,hb);
-   vec3 hor=skyBase(normalize(vec3(cR.x,.03,cR.z))),sk=skyBase(normalize(vec3(cR.x,max(cR.y,0.),cR.z))),wl=hor*mix(mix(vec3(.34,.27,.22),vec3(.80,.72,.62),mix(fract(hv*7.),fract(hw*7.),hb)),mix(vec3(.040,.034,.030),vec3(.088,.074,.060),mix(fract(hv*7.),fract(hw*7.),hb)),uNight);
-   vec2 wq=vec2(cu*3.,cR.y*20.); wl+=uNight*vec3(1.,.66,.34)*.34*step(.3,fract(wq.x))*step(.35,fract(wq.y))*step(.6,fract(hv*13.+floor(wq.x)*.37+floor(wq.y)*.61))*(1.-smoothstep(.06,.26,fwidth(wq.y)+fwidth(wq.x)));
+   vec2 hv=hs2(cf); float hb=smoothstep(.9-6.*fwidth(cR.x+cR.z),1.,cu),wm=mix(fract(hv.x*7.),fract(hv.y*7.),hb),hh=.035+mix(.20,.27,uNight)*(.25+.75*mix(hv.x,hv.y,hb));
+   vec3 hor=skyBase(normalize(vec3(cR.x,.03,cR.z))),sk=skyBase(normalize(vec3(cR.x,max(cR.y,0.),cR.z))),wl=hor*vec3(1.1,.95,.82)*mix(.30+.44*wm,.036+.042*wm,uNight);
+   vec2 wq=vec2(cu*3.,cR.y*20.); wl+=uNight*vec3(1.,.66,.34)*.24*smoothstep(.22,.42,fract(wq.x))*smoothstep(.25,.50,fract(wq.y))*step(.6,fract(hv.x*13.+floor(wq.x)*.37+floor(wq.y)*.61))*(1.-smoothstep(.06,.26,fwidth(wq.y)+fwidth(wq.x)));
    vec3 cc; sk*=1.+(1.-uNight)*1.1*exp(-abs(cR.y)*5.); cc=mix(wl,sk,smoothstep(hh-ew,hh+ew,cR.y)); cc=mix(hor*mix(.34,.15,uNight)+uLamp*st.x*uNight*1.6,cc,smoothstep(-ew,ew,cR.y)); { float sd=max(dot(cR,uSun),0.); sd*=sd; sd*=sd; cc+=(1.-uNight)*vec3(1.,.93,.80)*(.55*sd+1.8*sd*sd*sd*sd); }
-   float la=(fract(ca*.5)-.5)*.5,ly=cR.y-.34; cc+=uNight*uLamp*46.*smoothstep(.0014,.0002,la*la+ly*ly)*step(.4,fract(hv*3.));
+   float la=(fract(ca*.5)-.5)*.5,ly=cR.y-.34; cc+=uNight*uLamp*46.*smoothstep(.0014,.0002,la*la+ly*ly)*step(.4,fract(hv.x*3.));
    clearcoatRadiance=cc*mix(st.y,1.,.45)*mix(bl,1.,.5); }
   #else
   clearcoatRadiance*=mix(st.y,1.,.45);
