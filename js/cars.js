@@ -556,7 +556,7 @@ function details(sh, d, M) {
   if (d.flap) { const g = d.flap, m = M[d.flapM]; cut(m, 'paint', (a, b) => abs(g(a, b) + .013) - .0021, 'ring', .02); }
 }
 const SKIP1 = { beam: 1, brake: 1, slat: 1, glow: 1 };
-function carve(sh, d, lod, show = false) {
+function carve(sh, d, lod, show = false, rich = false) {
   const f = sh.f, M = modes(f), hi = lod === 0, { ap = .06, cant = .05, hdr = .06, e = .012, cowl = .05 } = d.glass;
   // edge loops exactly on the feature lines
   if (hi) for (const o of show ? [-1.05, -.8, -.6, -.4, -.2, 0, .2, .4, .6, .8, 1.05] : [-.85, -.3, .3, .85]) sh.cut('paint', (x, y, z) => y - C.ys - o * C.kc, undefined, (x, y, z) => { f.ev(x, y, z); return C.bs > -.05 && y < d.gy; }, false);
@@ -588,7 +588,7 @@ function carve(sh, d, lod, show = false) {
   if (lod < 2) for (const b of d.pillars ?? []) { const p = poly(b); sh.cut('glass', (x, y, z) => p(z, y), 'pillar', (x, y, z) => C_side(f, x, y, z) > -.1); }
   sh.guides = d.cuts.filter(c => (c.t === 'drl' || c.t === 'tail') && c.g.line && M[c.m].uv).map(c => ({ t: c.t, line: c.g.line, uv: M[c.m].uv, len: c.g.line.reduce((a, p, i, L) => i ? a + hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]) : 0, 0), loop: c.g.line[0][0] === c.g.line.at(-1)[0] && c.g.line[0][1] === c.g.line.at(-1)[1] }));
   for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod && !(lod === 2 && c0.t === 'grille') && !(lod === 2 && c0.t === 'mask' && (c0.m === 'R' || c0.m === 'F'))) continue; let c = c0; if (c.t === 'beam' && hi) continue; if (show && c.t === 'slat' && d.comb) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; if ((c.t === 'drl' || c.t === 'tail') && c.g.line) c = { ...c, g: stroke(c.g.line, .0105) }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
-  if (lod === 1) sh.refine(['paint'], 11, .08, 1, (x, y, z) => y > .45 && (z < f.zf + 1.1 || z > f.zr - .5)); if (show) details(sh, d, M); if (hi) sh.refine(['paint'], show ? 12 : 20, show ? .034 : .055, 1, (x, y) => y > .3);
+  if (lod === 1) sh.refine(['paint'], rich ? 11 : 16, .08, 1, (x, y, z) => y > .45 && (z < f.zf + 1.1 || z > f.zr - .5)); if (show) details(sh, d, M); if (hi) sh.refine(['paint'], show ? 12 : 20, show ? .034 : .055, 1, (x, y) => y > .3);
   const joints = []; if (hi) { const A = .62, r = f.Ra + (d.clad ?? 0) + .004, z0 = f.za[0] - r * cos(A), z1 = f.za[1] + r * cos(A), y = f.by + r * sin(A), j = d.joint ?? [.05, .05]; // bumper to wing, front and rear: from the arch towards the lamps
     joints.push({ m: 'S', g: poly([[f.zf - .4, y + j[0] * 4, 0], [z0, y, 0], [z0 + .04, -1, 0], [f.zf - .4, -1, 0]], 0) }, { m: 'S', g: poly([[f.zr + .4, y + j[1] * 4, 0], [z1, y, 0], [z1 - .04, -1, 0], [f.zr + .4, -1, 0]], 0) }); }
   if (hi) for (const s of [...d.seams, ...joints]) { const m = M[s.m]; if (s.w || show) sh.near('paint', m.g(s.g), .0, show ? .055 : .055, m.w); const wh = s.m === 'R' ? (x, y, z) => { f.ev(x, y, z); return z > f.zr - .8 && C.bt < -.02 && C.B < C.H; } : m.w, rest = (s.in ?? []).filter(t => t !== 'paint'); if (rest.length) sh.gap(rest, m.g(s.g), .0021, wh); sh.seam(m.g(s.g), wh, s.w === .0018 ? .0016 : .002);
@@ -631,7 +631,7 @@ function loftG(loops, styles, fil) {
   return orient(o);
 }
 function wheel(buf, d, lod, rim = 0, show = false) {
-  const w = rimOf(d, rim), R = d.R, hw = w.hw ?? .118, rr = w.rr ?? R * .735, seg = show ? 64 : [34, 18, 8][lod], T = S.tyre;
+  const w = rimOf(d, rim), R = d.R, hw = w.hw ?? .118, rr = w.rr ?? R * .735, seg = show ? 64 : [30, 18, 8][lod], T = S.tyre;
   const L2 = { c: [.27, .275, .285], r: .36, m: .6 };
   if (lod === 2) { put(buf, lathe([[-hw * .4, R, T], [hw, R, T], [hw, rr, L2], [hw * .7, .02, L2]], 9), null, T); return; }
   put(buf, lathe(tyreProf(hw, rr, R, show ? 2 : 1, show ? [-.060, -.021, .021, .060] : [], lod), seg), null, T);
@@ -1269,12 +1269,12 @@ const wheelCache = {};
 function wheelGeo(id, lod, rim, show) { const k = [id, lod, rim, show ? 1 : 0].join(); if (wheelCache[k]) return wheelCache[k]; const w = new Buf(); wheel(w, CARS[id], lod, rim, show); return wheelCache[k] = w.geometry(lod < 2); }
 
 /* ------------------------------------------------------------------ geometry assembly with caching */
-const QL = [{ nf: 7, nm: 27, nr: 8, nt: 25 }, { nf: 6, nm: 22, nr: 7, nt: 19 }, { nf: 5, nm: 10, nr: 5, nt: 11, fan: [.42, .74, 1.02, 1.28, PI / 2] }, { nf: 4, nm: 16, nr: 4, nt: 14 }, { nf: 10, nm: 44, nr: 11, nt: 36 }];
+const QL = [{ nf: 7, nm: 27, nr: 8, nt: 25 }, { nf: 6, nm: 22, nr: 7, nt: 19 }, { nf: 5, nm: 8, nr: 5, nt: 9, fan: [.42, .74, 1.02, 1.28, PI / 2] }, { nf: 4, nm: 16, nr: 4, nt: 14 }, { nf: 10, nm: 44, nr: 11, nt: 36 }];
 const cache = {};
 function build(id, lod, show = false, rich = false) {
   rich = rich && lod === 1; const k = id + lod + (show ? 's' : '') + (rich ? 'r' : ''); if (cache[k]) return cache[k];
   const d = CARS[id], f = makeField(d), sh = new Shell(f, show ? QL[4] : !lod && d.grid ? { ...QL[0], ...d.grid } : QL[lod]), multi = new Buf(), out = { d, f };
-  { const q = d.seams.find(q => q.w === .002); d.flap = q?.g; d.flapM = q?.m; } sh.fine = show; carve(sh, d, lod, show); if (lod === 2) sh.meshNormals();
+  { const q = d.seams.find(q => q.w === .002); d.flap = q?.g; d.flapM = q?.m; } sh.fine = show; carve(sh, d, lod, show, rich); if (lod === 2) sh.meshNormals();
   const B = lod ? { paint: multi, multi, glass: rich ? new Buf() : multi } : { paint: new Buf(), multi, glass: new Buf() }, xin = d.xin ?? .55, look = rich ? { ...LOOKS, paint: ['multi', 0, S.paint, S.gap] } : lod ? { ...LOOKS, glass: ['multi', -.004, S.black, S.black], grille: ['multi', -.04, S.deep, S.gap] } : show ? { ...LOOKS, ...SHOWLOOK } : LOOKS;
   bake(sh, B, { offsets: lod === 0, walls: true, lens: lod === 0, xin }, look);
   // wheel well back walls
