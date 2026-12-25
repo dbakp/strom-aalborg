@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}canvas{display:block}</style><canvas id=c></canvas><script>onerror=(...a)=>{console.log('ERR '+a[0]+' '+a[2]+':'+a[3]);window.ready=1};onunhandledrejection=e=>{console.log('REJ '+e.reason?.stack);window.ready=1}</script><script type=module>
+// the hero car stage: one car through the game's own renderer, a whole sheet of views from one page.
+// window.sheet({id, lod, color, tune, cells}) returns a jpeg data url; window.cell(name, opts) one view; window.time(id) generation times
+import * as THREE from '../lib/three.module.min.js';import {Gfx,U,hook} from '../js/gfx.js';import {TRACKS,Q} from '../js/config.js';import * as cars from '../js/cars.js';
+U.uPic.value.set(1e6,1e6,1);const cv=document.getElementById('c'),g=new Gfx(cv,Q[new URLSearchParams(location.search).get('q')||'high']);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(300,300),hook(new THREE.MeshStandardMaterial({color:0x3a3b3e,roughness:.62})));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;g.scene.add(fl);
+let cur,car,key='',cam=new THREE.PerspectiveCamera(40,16/9,.05,4000),zeb,envKeep;
+function zebra(on){ if(on&&!zeb){const s=new THREE.Scene(),c=document.createElement('canvas');c.width=1024;c.height=4;const x=c.getContext('2d');for(let i=0;i<1024;i++){x.fillStyle=(i>>4)&1?'#fff':'#000';x.fillRect(i,0,1,4)}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+  // tubes along the car: stripes go round the long axis
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(40,40,400,96,1,true),new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide}));m.rotation.x=Math.PI/2;m.material.color.setScalar(3);s.add(m);const pm=new THREE.PMREMGenerator(g.r);zeb=pm.fromScene(s,0).texture;pm.dispose()}
+  if(on){envKeep??=g.scene.environment;g.scene.environment=zeb}else if(envKeep){g.scene.environment=envKeep;envKeep=null}}
+function setup(o){const T=TRACKS[o.t||'oldtown'];if(cur!==T){g.light(T);cur=T;g.bakeFar?.(0,0,30,30);envKeep=null}
+  const lod=o.lod??0,k=[o.id,lod,o.color,JSON.stringify(o.tune||null),o.rich].join('|');
+  if(k!==key){if(car){g.scene.remove(car.root);car.dispose?.()}key=k;car=cars.createCar(o.id,{color:cars.PAINTS[o.color??0].hex,lod,rich:!!o.rich,tune:o.tune||null});car.root.traverse(x=>{if(x.isMesh)for(const m of [].concat(x.material))hook(m,true);if(x.name==='contact')x.visible=false});g.scene.add(car.root)}
+  car.root.rotation.y=(o.ry||0)*Math.PI/180;U.uTime.value=5;car.update({steer:o.steer||0,spin:1,brake:o.brake||0,boost:o.boost||0,reverse:o.reverse||0,night:o.night??(T.night||0),time:5});
+  U.uShow.value=o.show??0;zebra(!!o.zebra);g.sun.visible=!o.zebra;fl.visible=!o.zebra;
+  cam.fov=o.fov||40;cam.aspect=o.w/o.h;cam.position.set(...o.cam);cam.lookAt(...(o.at||[0,.65,0]));cam.updateProjectionMatrix();cam.updateMatrixWorld();g.focus(0,0,0);return car}
+function stats(){let k=0,m=0;car.root.traverse(x=>{if(x.isMesh&&x.visible&&x.name!=='pool'){m++;k+=(x.geometry.index?x.geometry.index.count:x.geometry.attributes.position.count)/3*(x.isInstancedMesh?x.count:1)}});return k+' tris / '+m+' meshes'}
+function render(o){g.size(o.w,o.h,1);setup(o);g.r.info.reset();g.view(0,cam,{x:0,y:0,w:o.w,h:o.h},{});return g.r.info.render.calls}
+// the views of one sheet, from the car's own size
+export function views(id){const d=cars.CARS[id],L=d.l,wb=d.wb,tw=d.track/2,R=d.R,la=d.lampAt??[.72,.70,.72,.875],zf=-L/2,zr=L/2,sz=d.seat[0],gy=d.gy;
+  return {front34:{cam:[2.75,1.25,-L*.5-3.3],at:[0,.62,-.1],fov:25},rear34:{cam:[-2.9,1.35,L*.5+3.4],at:[0,.62,.1],fov:25},side:{cam:[7.2,.95,0],at:[0,.62,0],fov:25},
+   wheel:{cam:[tw+1.25,.52,-wb/2-.55],at:[tw,R*.98,-wb/2],fov:30,steer:-.12},lampF:{cam:[la[0]+.75,la[1]+.28,zf-1.0],at:[la[0]-.12,la[1]-.02,zf+.22],fov:34},lampR:{cam:[-la[2]-.85,la[3]+.30,zr+1.05],at:[-la[2]+.2,la[3]-.03,zr-.2],fov:34,brake:1},
+   cabin:{cam:[2.35,gy+.42,sz-.55],at:[0,gy-.02,sz-.25],fov:30},zebra:{cam:[4.2,1.9,-3.9],at:[0,.6,0],fov:27,zebra:1,color:7,tune:{finish:'gloss',spoiler:0}},
+   chaseDay:{cam:[0,1.97,5.9],at:[0,.95,-6.5],fov:60,w:844,h:390,brake:0},chaseNight:{cam:[0,1.97,5.9],at:[0,.95,-6.5],fov:60,w:844,h:390,t:'harbour',brake:1},
+   night34:{cam:[-2.9,1.2,L*.5+3.4],at:[0,.62,.1],fov:25,t:'harbour',show:.5},top:{cam:[.01,7.5,.4],at:[0,0,0],fov:38},
+   cabinIn:{cam:[.05,gy+.28,sz+.55],at:[-.25,gy-.08,sz-.8],fov:62},door:{cam:[2.1,1.0,-.15],at:[.9,.72,.15],fov:30},arch:{cam:[tw+.9,.95,-wb/2-1.0],at:[tw,R*1.5,-wb/2+.1],fov:30},under:{cam:[2.2,.22,zr+2.2],at:[0,.3,.6],fov:36}}}
+window.cell=(name,o={})=>{const v={w:640,h:360,...views(o.id||'lyn')[name],...o};const calls=render(v);return [cv.toDataURL('image/jpeg',.92),calls,stats()]};
+window.sheet=(o)=>{const names=o.cells||['front34','rear34','side','wheel','lampF','lampR','cabin','zebra','chaseDay','chaseNight','night34','door'],cols=o.cols||4,W=o.cw||640,H=o.ch||360,s=document.createElement('canvas');s.width=cols*W;s.height=Math.ceil(names.length/cols)*H;const x=s.getContext('2d');let info='';
+  names.forEach((n,i)=>{const b=views(o.id)[n],v={w:W,h:H,...b,...o,color:b.color??o.color,tune:b.tune?{...(o.tune||{}),...b.tune}:o.tune};const calls=render(v);x.drawImage(cv,0,0,v.w,v.h,(i%cols)*W,Math.floor(i/cols)*H,W,H);x.fillStyle='#fff';x.font='13px sans-serif';x.fillText(o.id+' '+n,(i%cols)*W+6,Math.floor(i/cols)*H+15);if(n==='front34')info=calls+' calls, '+stats()});return [s.toDataURL('image/jpeg',.9),info]};
+window.time=(id,lod)=>{const t=performance.now();const c=cars.createCar(id,{lod});const dt=performance.now()-t;let k=0,m=0;c.root.traverse(x=>{if(x.isMesh&&x.name!=='pool'&&x.name!=='contact'&&x.visible){m++;k+=x.geometry.index.count/3*(x.isInstancedMesh?x.count:1)}});c.dispose();return [id,lod,Math.round(dt)+' ms',k+' tris',m+' meshes']};
+window.ready=1;
+</script>
