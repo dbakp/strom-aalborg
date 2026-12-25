@@ -753,10 +753,6 @@ function mirrors(B, f, d, show = false, lod = 0) {
   const n = lod ? 6 : show ? 20 : 8, P = [x - .02, y - .030, z + .020], Q = [x + .105, y + .012, z + .004], loop = (p, a, b) => Array.from({ length: n }, (_, i) => { const t = i / n * 2 * PI; return [p[0], p[1] + a * sin(t), p[2] + b * cos(t)]; }), mid = q => [0, 1, 2].map(i => lerp(P[i], Q[i], q) - (i === 1 ? .010 * sin(q * PI) : 0));
   put(B.multi, loft(show ? [0, .2, .4, .6, .8, 1].map(q => loop(mid(q), lerp(.014, .010, q), lerp(.050, .030, sin(q * PI / 2)))) : [loop(P, .013, .048), loop(Q, .011, .030)]), null, S.black, true);
 }
-function wipers(buf, f, d) {
-  const z0 = d.ws[0][0], pts = (x0, x1, dz0, dz1) => { const L = []; for (let i = 0; i <= 8; i++) { const t = i / 8, x = lerp(x0, x1, t), z = z0 + lerp(dz0, dz1, t) + .16 * x * x, y = f.up(abs(x), z) + .010; L.push([[x, y - .007, z - .007], [x, y + .006, z - .003], [x, y + .006, z + .003], [x, y - .007, z + .007]]); } return loft(L, { hard: true, caps: true }); };
-  put(buf, pts(-.60, -.02, .035, .055), null, S.trim); put(buf, pts(.02, .58, .055, .035), null, S.trim);
-}
 // third brake light: a bar inside the top of the rear screen
 function highBrake(buf, f, d) { const [a, b] = d.rw, yT = min(b[1], f.roof(b[0])) - max(d.glass.rtop ?? .06, 0) - .034, t = min(.86, (yT - a[1]) / (b[1] - a[1])), z = lerp(a[0], b[0], t), y = lerp(a[1], b[1], t), sl = atan2(b[1] - a[1], a[0] - b[0]); put(buf, box(.30, .020, .030), M4(0, y - .012, z - .030, sl - PI / 2), S.black); put(buf, box(.27, .009, .004), M4(0, y - .012 + .014 * cos(sl), z - .030 + .014 * sin(sl), sl - PI / 2), S.brake); }
 function shelf(buf, f, d) { const z0 = (d.rear ?? d.seat[0]) + (d.rear ? .50 : .52), z1 = f.zr - .20, y = d.gy - .062, n = 6, L = []; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), w = max(.3, f.side(y, z) - .05); L.push([[-w, y, z], [w, y, z], [w, y - .03, z], [-w, y - .03, z]]); } put(buf, loft(L, { hard: true, caps: true }), null, S.seat); put(buf, rbox(1.44, y - .28, .03, .01, 1), M4(0, (y + .28) / 2, z0 + .02), S.seat); }
