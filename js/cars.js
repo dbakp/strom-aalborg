@@ -422,7 +422,7 @@ const S = {
   deep: { c: [.006, .006, .007], r: .85 },
   liner: { c: [.007, .007, .007], r: .97 },
   chrome: { c: [.62, .63, .65], r: .16, m: 1 },
-  satin: { c: [.30, .305, .315], r: .32, m: 1 },
+  satin: { c: [.30, .305, .315], r: .32, m: 1 }, bright: { c: [.55, .56, .58], r: .22, m: 1 },
   lampIn: { c: [.02, .021, .024], r: .28, m: .5 },
   tailIn: { c: [.022, .003, .003], r: .3 },
   beam: { c: [.8, .84, .9], r: .1, m: .2, e: 1 },
@@ -449,7 +449,7 @@ const gm = c => ({ ...c });
 // tag -> [buffer, offset, style, wall style]
 const LOOKS = {
   paint: ['paint', 0, S.paint, S.gap], trim: ['multi', -.0009, S.trim, S.trim], mask: ['multi', -.0008, S.black, S.black], seal: ['multi', -.0008, S.black, S.black], pillar: ['multi', -.0008, S.black, S.black],
-  glass: ['glass', -.0045, S.glass, S.black], roofg: ['multi', -.0008, S.black, S.black], gap: ['multi', -.008, S.gap, S.gap], hpock: ['multi', -.010, S.deep, S.gap],
+  glass: ['glass', -.0045, S.glass, S.black], roofg: ['multi', -.0008, S.black, S.black], gap: ['multi', -.008, S.gap, S.gap], hpock: ['multi', -.010, S.deep, S.gap], wtrim: ['multi', -.0006, S.black, S.black], wtrimC: ['multi', -.0006, S.bright, S.bright],
   lamp: ['multi', -.055, S.lampIn, S.lampIn], beam: ['multi', -.034, S.beam, S.chrome], drl: ['multi', -.014, S.drl, S.drl],
   tlamp: ['multi', -.045, S.tailIn, S.tailIn], tail: ['multi', -.012, S.tail, S.tail], brake: ['multi', -.026, S.brake, S.tailIn], rev: ['multi', -.026, S.rev, S.tailIn],
   grille: ['multi', -.075, S.deep, S.gap], slat: ['multi', -.022, S.trim, S.gap], glow: ['multi', -.0009, S.glow, S.trim], diff: ['multi', -.035, S.trim, S.trim],
@@ -515,6 +515,9 @@ function bake(sh, bufs, { offsets = true, lens = true, xin = .5, walls = true } 
 /* ------------------------------------------------------------------ cutting plan shared by all cars */
 const noC = g => { g.noC = true; return g; }; // this shape does not read the field
 const ALL = ['paint', 'trim', 'mask', 'pillar', 'glass', 'seal'];
+// a point on the nose or tail from the coordinates the cuts there use: [x, y, z, nx, ny, nz]
+function onEnd(f, rear, u, y) { let a0 = 0, a1 = 1.45, x = 0, z = 0; const zc = rear ? f.zr - 1 : f.zf + 1, sg = rear ? 1 : -1; for (let k = 0; k < 14; k++) { const a = (a0 + a1) / 2, t = f.cast(0, y, zc, sin(a), 0, sg * cos(a), 1.6, 9); x = sin(a) * t; z = zc + sg * cos(a) * t; if ((rear ? x + .9 * (f.zr - f.tail(y) - z) : x + .9 * (z - f.zf - f.nose(y))) < u) a0 = a; else a1 = a; } f.ev(x, y, z); f.grad(x, y, z); return [x, y, z, f.g[0], f.g[1], f.g[2]]; }
+const V0 = new THREE.Vector3(), VX = new THREE.Vector3(1, 0, 0), along = (p, o = 0) => new THREE.Matrix4().compose(new THREE.Vector3(p[0] + p[3] * o, p[1] + p[4] * o, p[2] + p[5] * o), new THREE.Quaternion().setFromUnitVectors(VX, V0.set(p[3], p[4], p[5])), new THREE.Vector3(1, 1, 1));
 function modes(f) {
   const { zf, zr, nose, tail } = f;
   return {
@@ -558,8 +561,10 @@ function carve(sh, d, lod, show = false) {
   const rwG = (x, y, z) => smax(smax(C.hs + (d.glass.cp ?? .1), C.hr + (d.glass.rtop ?? .06), .06), max((d.glass.rlow ?? .03) - C.B, d.glass.rz === undefined ? -1 : d.glass.rz + .16 * x * x - z), .06), dlo = poly(d.dlo);
   sh.cut('paint', wsG, 'glass', (x, y, z) => z < zm && y > .6);
   sh.cut('paint', rwG, 'glass', (x, y, z) => z > zm && y > .6);
-  sh.cut('paint', (x, y, z) => smax(smax(dlo(z, y), C.hr + cant, .03), max(e + C.k - C.B, C.hw + (d.glass.apS ?? ap)), .012), 'glass', (x, y, z) => C_side(f, x, y, z) > -.12);
-  if (hi) sh.refine(['paint'], show ? 8.5 : 14, show ? .042 : .065, show ? 3 : 2, (x, y) => y > .3); if (show) sh.refine(['paint'], 4.2, .085, 2, (x, y) => y > .3);
+  const sideG = (x, y, z) => smax(smax(dlo(z, y), C.hr + cant, .03), max(e + C.k - C.B, C.hw + (d.glass.apS ?? ap)), .012);
+  sh.cut('paint', sideG, 'glass', (x, y, z) => C_side(f, x, y, z) > -.12);
+  if (hi) sh.cut('paint', (x, y, z) => max(smax(smax(dlo(z, y) - .011, C.hr + cant - .003, .03), max(e + C.k - C.B, C.hw + (d.glass.apS ?? ap)) - .011, .012), .003 - C.B), d.trim === 'chrome' ? 'wtrimC' : 'wtrim', (x, y, z) => x > .3 && y > .6); // the frame round the side windows: gloss black or bright
+  if (hi) sh.refine(['paint', 'wtrim', 'wtrimC'], show ? 8.5 : 14, show ? .042 : .065, show ? 3 : 2, (x, y) => y > .3); if (show) sh.refine(['paint'], 4.2, .085, 2, (x, y) => y > .3);
   if (show) { sh.refine(['glass'], 6, .04, 2); sh.cut('glass', (x, y, z) => -.034 - wsG(x, y, z), 'frit', (x, y, z) => z < zm && C_side(f, x, y, z) < -.03); sh.cut('glass', (x, y, z) => -.026 - rwG(x, y, z), 'frit', (x, y, z) => z > zm && C_side(f, x, y, z) < -.03); }
   if (d.apBlack && lod < 2) sh.cut('paint', (x, y, z) => max(C.hr + min(hdr, cant), C.hw < C.hs ? C.hs + .0 - 1 : -1, z - d.apBlack, .004 - C.B), 'pillar', (x, y, z) => { f.ev(x, y, z); return C.H < C.B; });
   if (d.cpBlack) sh.cut('paint', (x, y, z) => smax(poly(d.cpBlack)(z, y), .004 - C.B, .01), 'pillar', (x, y, z) => C_side(f, x, y, z) > -.12);
@@ -571,7 +576,9 @@ function carve(sh, d, lod, show = false) {
   if (lod < 2) for (const b of d.pillars ?? []) { const p = poly(b); sh.cut('glass', (x, y, z) => p(z, y), 'pillar', (x, y, z) => C_side(f, x, y, z) > -.1); }
   for (const c0 of d.cuts) { if ((c0.l ?? 1) < lod) continue; let c = c0; if (show && (c.t === 'beam' || (c.t === 'slat' && d.comb))) continue; if (lod) { if (SKIP1[c.t] || ((c.t === 'lamp' || c.t === 'tlamp') && c.in)) continue; if (c.in) c = { ...c, in: [...c.in, 'mask'] }; } const m = M[c.m]; if (c.bands) { for (let y = c.bands[0]; y < c.bands[1]; y += c.bands[2]) { sh.cut(c.in, (a, b) => b - y); sh.cut(c.in, (a, b) => abs(b - y) - c.bands[3], c.t); } continue; } if (hi && (c.t === 'drl' || c.t === 'tail')) sh.near(c.in, m.g(c.g), .0, show ? .03 : .12, m.w, show ? 3 : 2); sh.cut(c.in ?? 'paint', m.g(c.g), c.t, m.w); if (show && (c.t === 'lamp' || c.t === 'tlamp')) sh.keepLens(c.t, m.g(c.g)); if (hi && (c.t === 'drl' || c.t === 'tail')) sh.cut(c.in, m.g(c.g), c.t, m.w); }
   if (show) details(sh, d, M); if (hi) sh.refine(['paint'], show ? 12 : 20, show ? .034 : .055, 1, (x, y) => y > .3);
-  if (hi) for (const s of d.seams) { const m = M[s.m]; if (s.w || show) sh.near('paint', m.g(s.g), .0, show ? .055 : .055, m.w); const wh = s.m === 'R' ? (x, y, z) => { f.ev(x, y, z); return z > f.zr - .8 && C.bt < -.02 && C.B < C.H; } : m.w, rest = (s.in ?? []).filter(t => t !== 'paint'); if (rest.length) sh.gap(rest, m.g(s.g), .0021, wh); sh.seam(m.g(s.g), wh, s.w === .0018 ? .0016 : .002);
+  const joints = []; if (hi) { const A = .62, r = f.Ra + (d.clad ?? 0) + .004, z0 = f.za[0] - r * cos(A), z1 = f.za[1] + r * cos(A), y = f.by + r * sin(A), j = d.joint ?? [.05, .05]; // bumper to wing, front and rear: from the arch towards the lamps
+    joints.push({ m: 'S', g: poly([[f.zf - .4, y + j[0] * 4, 0], [z0, y, 0], [z0 + .04, -1, 0], [f.zf - .4, -1, 0]], 0) }, { m: 'S', g: poly([[f.zr + .4, y + j[1] * 4, 0], [z1, y, 0], [z1 - .04, -1, 0], [f.zr + .4, -1, 0]], 0) }); }
+  if (hi) for (const s of [...d.seams, ...joints]) { const m = M[s.m]; if (s.w || show) sh.near('paint', m.g(s.g), .0, show ? .055 : .055, m.w); const wh = s.m === 'R' ? (x, y, z) => { f.ev(x, y, z); return z > f.zr - .8 && C.bt < -.02 && C.B < C.H; } : m.w, rest = (s.in ?? []).filter(t => t !== 'paint'); if (rest.length) sh.gap(rest, m.g(s.g), .0021, wh); sh.seam(m.g(s.g), wh, s.w === .0018 ? .0016 : .002);
     if (s.w === .0018) { const p = s.g.pts, sl = (p[1][1] - p[0][1]) / (p[1][0] - p[0][0]), a0 = p[0][0] + .022, a1 = p[1][0] - .022, yb = a => p[0][1] + (a - p[0][0]) * sl; sh.cut('paint', m.g(poly([[a0, yb(a0) + .0042, .003], [a1, yb(a1) + .0042, .003], [a1, yb(a1) + .0105, .003], [a0, yb(a0) + .0105, .003]])), 'hpock', m.w); } } // a finger slot under the flush bar
 }
 
@@ -742,10 +749,20 @@ function wipers(buf, f, d) {
   put(buf, pts(-.60, -.02, .035, .055), null, S.trim); put(buf, pts(.02, .58, .055, .035), null, S.trim);
 }
 function shelf(buf, f, d) { const z0 = (d.rear ?? d.seat[0]) + (d.rear ? .50 : .52), z1 = f.zr - .20, y = d.gy - .062, n = 6, L = []; for (let i = 0; i <= n; i++) { const z = lerp(z0, z1, i / n), w = max(.3, f.side(y, z) - .05); L.push([[-w, y, z], [w, y, z], [w, y - .03, z], [-w, y - .03, z]]); } put(buf, loft(L, { hard: true, caps: true }), null, S.seat); put(buf, rbox(1.44, y - .28, .03, .01, 1), M4(0, (y + .28) / 2, z0 + .02), S.seat); }
-function wipersShow(buf, f, d) {
+function wipersShow(buf, f, d, n = 16) {
   const z0 = d.ws[0][0], on = (x, dz, h) => { const z = z0 + dz + .16 * x * x; f.ev(abs(x), f.up(abs(x), z), z); return [x, f.up(abs(x), z) + h, z]; };
   const bar = (P, w, h, st) => { const L = P.map((p, i) => { const a = P[max(0, i - 1)], b = P[min(P.length - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], l = hypot(dx, dz), nx = -dz / l, nz = dx / l, W = typeof w === 'function' ? w(i / (P.length - 1)) : w; return [[p[0] - nx * W, p[1] - h, p[2] - nz * W], [p[0] - nx * W * .6, p[1] + h, p[2] - nz * W * .6], [p[0] + nx * W * .6, p[1] + h, p[2] + nz * W * .6], [p[0] + nx * W, p[1] - h, p[2] + nz * W]]; }); put(buf, loft(L, { hard: true, caps: true }), null, st); };
-  for (const [xa, xb, xp] of [[-.62, -.04, -.10], [.0, .54, .47]]) { const n = 16, B = []; for (let i = 0; i <= n; i++) B.push(on(lerp(xa, xb, i / n), .045, .0065)); bar(B, .0022, .005, S.gap); bar(B.map(p => [p[0], p[1] + .008, p[2]]), .0065, .0035, S.trim); const s = xp > xa + .3 ? 1 : -1, A = []; for (let i = 0; i <= 8; i++) { const t = i / 8; A.push(on(lerp(xp, (xa + xb) / 2, t), lerp(-.012, .045, t * t), .019 + .006 * sin(t * PI))); } bar(A, t => lerp(.011, .005, t), .004, S.trim); put(buf, lathe([[-.02, .015, S.trim], [.010, .014, S.trim], [.013, .010, S.trim], [.013, 0, S.trim]], 18), M4(A[0][0], A[0][1] - .004, A[0][2], 0, 0, PI / 2), S.trim); }
+  for (const [xa, xb, xp] of [[-.62, -.04, -.10], [.0, .54, .47]]) { const B = []; for (let i = 0; i <= n; i++) B.push(on(lerp(xa, xb, i / n), .045, .0065)); bar(B, .0022, .005, S.gap); bar(B.map(p => [p[0], p[1] + .008, p[2]]), .0065, .0035, S.trim); const s = xp > xa + .3 ? 1 : -1, A = []; for (let i = 0; i <= 8; i++) { const t = i / 8; A.push(on(lerp(xp, (xa + xb) / 2, t), lerp(-.012, .045, t * t), .019 + .006 * sin(t * PI))); } bar(A, t => lerp(.011, .005, t), .004, S.trim); put(buf, lathe([[-.02, .015, S.trim], [.010, .014, S.trim], [.013, .010, S.trim], [.013, 0, S.trim]], n > 8 ? 18 : 8), M4(A[0][0], A[0][1] - .004, A[0][2], 0, 0, PI / 2), S.trim); }
+  for (const x of [-.30, .30]) { const z = z0 - .13 + .16 * x * x, y = f.up(abs(x), z); put(buf, prism([[-.011, -.002], [.011, -.002], [.009, .0055], [-.006, .0065]], .026), M4(x, y, z), S.black); } // washer jets
+}
+function fin(B, f, d, m, n) { // shark fin on the roof
+  const zt = (d.glass.rz ?? d.rw[1][0]) - .20, L = [], ft = d.floatRoof ? S.black : S.paintA; for (let i = 0; i <= m; i++) { const t = i / m, h = .046 * t, len = lerp(.092, .020, t ** .8), w = lerp(.019, .0045, t ** .7), c = zt + .062 * t, lp = []; for (let k = 0; k < n; k++) { const a = k / n * 2 * PI; const z = c + len * cos(a); lp.push([w * sin(a) * (1 - .25 * cos(a)), (i ? f.roof(c) + h - .003 : f.roof(z) - .006), z]); } L.push(lp); }
+  put(d.floatRoof ? B.multi : B.paint, loft(L, { caps: true }), null, ft);
+}
+// parking sensors: a fine ring and a dished face, flush in the bumpers (the close-up car cuts the discs; here they only get their rings)
+function sensors(M, f, d, n, show) {
+  const X = d.show ?? {}, yF = d.plates[0][0], yR = d.plates[1][0], RG = { c: [.035, .036, .04], r: .30 };
+  for (const [rear, us, y] of [[0, X.sF ?? [.42, .93], X.syF ?? yF], [1, X.sR ?? [.40, .90], X.syR ?? yR - .10]]) for (const u of us) { const p = onEnd(f, rear, u, y), m = along(p, show ? -.0006 : .0002); put(M, lathe(show ? [[.0002, .0152, RG], [.0012, .0140, RG], [.0006, .0128, RG]] : [[.0001, .0155, RG], [.0010, .0140, RG], [.0006, .0126, S.black], [.0002, 0, S.black]], n), m, RG, true); }
 }
 function exterior(B, f, d) {
   const M = B.multi; wipersShow(M, f, d);
@@ -755,9 +772,7 @@ function exterior(B, f, d) {
     let a = .2, b = .98; for (let i = 0; i < 22; i++) { const x = (a + b) / 2, z = f.front(x, y); x + .9 * (z - f.zf - f.nose(y)) < u ? a = x : b = x; } const x = (a + b) / 2, z = f.front(x, y); f.grad(x, y, z); const n = [...f.g]; V.set(n[0] * .35, n[1] * .2, n[2] * .6 - .5).normalize();
     const m = new THREE.Matrix4().compose(new THREE.Vector3(x - n[0] * .038, y - n[1] * .038, z - n[2] * .038), new THREE.Quaternion().setFromUnitVectors(X, V), new THREE.Vector3(1, 1, 1));
     put(M, lathe([[-.020, r * 1.30, S.rib], [.004, r * 1.30, S.rib], [.008, r * 1.24, S.chrome], [.009, r * 1.14, S.chrome], [.002, r * 1.04, S.black], [-.002, r * 1.0, S.black]], 40), m, S.rib, true); const D = []; for (let i = 0; i <= 9; i++) { const t = i / 9 * PI / 2; D.push([-.004 + r * .62 * sin(t), max(0, r * cos(t)), i < 4 ? S.proj : S.projHot]); } put(M, lathe(D, 40), m, S.proj, true); }
-  // shark fin
-  const zt = (d.glass.rz ?? d.rw[1][0]) - .20, L = [], ft = d.floatRoof ? S.black : S.paintA; for (let i = 0; i <= 8; i++) { const t = i / 8, h = .046 * t, len = lerp(.092, .020, t ** .8), w = lerp(.019, .0045, t ** .7), c = zt + .062 * t, lp = []; for (let k = 0; k < 20; k++) { const a = k / 20 * 2 * PI; const z = c + len * cos(a); lp.push([w * sin(a) * (1 - .25 * cos(a)), (i ? f.roof(c) + h - .003 : f.roof(z) - .006), z]); } L.push(lp); }
-  put(d.floatRoof ? M : B.paint, loft(L, { caps: true }), null, ft);
+  fin(B, f, d, 8, 20); sensors(M, f, d, 20, true);
   // radar panel in the intake, front camera, rear camera
   const gr = d.cuts.find(c => c.t === 'grille').g.pts, gy = (min(...gr.map(p => p[1])) + max(...gr.map(p => p[1]))) / 2; put(M, rbox(.150, .072, .016, .010, 4), M4(0, gy, f.front(.07, gy) + .040), S.black);
   const cam = (y, rear) => { const z = rear ? f.rear(0, y) : f.front(0, y), sg = rear ? 1 : -1; put(M, rbox(.030, .019, .010, .005, 2), M4(0, y, z - sg * .003), S.black); put(M, lathe([[0, .0075, S.black], [.003, .0068, S.proj], [.005, .004, S.proj], [.0055, 0, S.proj]], 18), M4(0, y, z + sg * .001, 0, sg > 0 ? -PI / 2 : PI / 2, 0), S.proj); }; cam(d.plates[0][0] + .092, 0); cam(d.plates[1][0] + .078, 1);
@@ -966,7 +981,7 @@ CARS.klit = {
   wheel: { n: 6, hw: .118, face0: -.004, dish: t => -.018 + .018 * t, ri: .05, face: SILV, side: DARK, caliper: CALD, pocket: 1, blades: [{ a: () => 0, w: t => lerp(.050, .090, t * t) }] },
 };
 CARS.fjord = {
-  show: { badge: [.40, .715], markY: .69, markS: 1.3, towR: [.80, .47], syR: .47, sR: [.42, .96], refl: [.86, 1.04, .375], towF: [.60, .455] },
+  trim: 'chrome', show: { badge: [.40, .715], markY: .69, markS: 1.3, towR: [.80, .47], syR: .47, sR: [.42, .96], refl: [.86, 1.04, .375], towF: [.60, .455] },
   l: 4.95, w: 1.90, h: 1.42, grid: { nm: 22, nt: 22, nf: 6, nr: 7 }, wb: 2.98, fo: .90, R: .362, gapA: .036, flareW: .24, flare: [.018, .026], track: 1.63, topMin: .6, yc: .48,
   plan: [[-2.39, .84], [-1.49, .905], [-.5, .892], [.5, .890], [1.49, .908], [2.56, .825]],
   sh: [[-2.39, .655], [-1.4, .735], [-.2, .785], [1.0, .825], [1.8, .860], [2.56, .905]],
@@ -1061,7 +1076,7 @@ CARS.rav = {
     blades: [-1, 1].map(s => ({ a: t => s * lerp(.30, .155, ss(0, 1, t)), w: t => lerp(.030, .023, t) })) },
 };
 CARS.storm = {
-  comb: .052, show: { badge: [.36, .765], markY: .72, markS: 1.0, towR: [.80, .475], syR: .475, sR: [.42, .97], refl: [.80, .94, .42], syF: .53, sF: [.42, .80], towF: [.56, .53] },
+  trim: 'chrome', comb: .052, show: { badge: [.36, .765], markY: .72, markS: 1.0, towR: [.80, .475], syR: .475, sR: [.42, .97], refl: [.80, .94, .42], syF: .53, sF: [.42, .80], towF: [.56, .53] },
   l: 4.85, w: 1.92, h: 1.46, wb: 2.92, fo: .89, R: .366, gapA: .034, flareW: .22, flare: [.030, .038], track: 1.64, topMin: .6, yc: .5,
   plan: [[-2.35, .84], [-1.46, .900], [-.5, .886], [.5, .884], [1.46, .908], [2.50, .845]],
   sh: [[-2.35, .690], [-1.4, .765], [-.2, .805], [1.0, .835], [1.7, .862], [2.50, .890]],
@@ -1232,7 +1247,7 @@ function build(id, lod, show = false, rich = false) {
     mirrors(B, f, d, show, lod);
   }
   if (!lod) {
-    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { wipers(multi, f, d); cabin(multi, f, d); } shelf(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
+    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabin(multi, f, d); } shelf(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
     for (const x of d.fins ?? []) put(multi, rbox(.009, .085, .18, .004, 1), M4(x, f.under(f.zr - .12) + .072, f.rear(x, f.under(f.zr - .12) + .075) - .105, .06), S.trim, true);
   } else if (rich) { cabin(multi, f, d, true); headliner(multi, f, d, QL[3]); // windows you can see through, seats and a driver, also for rivals, the police and the phone's own car
   } else if (lod === 2) for (const [q, st] of [[0, { c: [.42, .44, .47], r: .15 }], [1, { c: [.20, .008, .007], r: .2 }]]) {
