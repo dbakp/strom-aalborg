@@ -4,7 +4,7 @@ from scipy.spatial import cKDTree
 D=json.load(open('data/raw.json'));
 W={'primary':11,'secondary':10,'tertiary':8.6,'residential':6.6,'unclassified':6.6,'living_street':5.6,'primary_link':6,'secondary_link':6,'tertiary_link':6,'service':4.4,'busway':7,'pedestrian':6}
 K={'motorway':0,'motorway_link':0,'primary':0,'secondary':0,'primary_link':0,'secondary_link':0,'tertiary':1,'tertiary_link':1,'residential':2,'unclassified':2,'living_street':2,'busway':1,'service':3,'pedestrian':4,'footway':5,'cycleway':6,'path':5,'steps':7}
-X0,X1,N0,N1=-2330,2390,-1970,2005 # all of the extract that has land under it
+X0,X1,N0,N1=-2200,2260,-1840,1880 # all of the extract that has land under it, less a rim of 130 m that is seen but not driven (js/yards.js puts woods there)
 import sys;sys.path.insert(0,'data');from widths import width
 use={};ways=[]
 def num(v,d):
