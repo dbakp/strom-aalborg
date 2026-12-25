@@ -147,7 +147,7 @@ if (!C.lights_fragment_begin.includes('farShade')) console.warn('far shadow hook
 C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse ) && defined( STANDARD )
 { vec3 wN=inverseTransformDirection(geometryNormal,viewMatrix);
   #ifdef FULLBRIGHT
-  vec2 st=vec2(0.,1.);
+  vec2 st=vec2(0.,1.); float bl=1.;
   #else
   vec2 st=street(vFogW,wN);
   #if defined( LITE ) || !( defined( REFLECTS ) || defined( CARMASK ) )
@@ -179,6 +179,15 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   #ifdef USE_CLEARCOAT
   #ifdef LIVECUBE
   { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); vec3 cc=textureLod(uCube,cR,.3+material.clearcoatRoughness*14.).rgb; cc=mix(cc,vec3(dot(cc,vec3(.3,.5,.2))),.4*min(uFill.w*3.,1.)); clearcoatRadiance=mix(min(cc,vec3(30.)),clearcoatRadiance,.10)*mix(bl,1.,.5); }
+  #elif defined( CARMASK )
+  // no cube on this picture: the coat mirrors a street that is worked out, not looked up. Sky, a row of houses with lit windows at night, street lamps, the ground with the lamp light on it. It slides along the car as it drives
+  { vec3 cR=inverseTransformDirection(reflect(-geometryViewDir,geometryClearcoatNormal),viewMatrix); float ca=atan(cR.x,cR.z)*4.+dot(vFogW.xz,vec2(.045,.031)),cf=floor(ca),cu=ca-cf,ew=fwidth(cR.y)+.004;
+   uint hn=uint(int(cf)+8192)*2654435761u; hn^=hn>>15; hn*=2246822519u; hn^=hn>>13; float hv=float(hn>>8)/16777216.,hh=.06+.27*hv*step(.22,hv);
+   vec3 hor=skyBase(normalize(vec3(cR.x,.03,cR.z))),sk=skyBase(normalize(vec3(cR.x,max(cR.y,0.),cR.z))),wl=hor*mix(vec3(.20,.17,.15),vec3(.44,.37,.30),fract(hv*7.))*(1.-uNight*.8);
+   vec2 wq=vec2(cu*3.,cR.y*20.); wl+=uNight*vec3(1.,.66,.34)*.34*step(.3,fract(wq.x))*step(.35,fract(wq.y))*step(.6,fract(hv*13.+floor(wq.x)*.37+floor(wq.y)*.61))*(1.-smoothstep(.1,.4,fwidth(wq.y)+fwidth(wq.x)));
+   vec3 cc=mix(wl,sk,smoothstep(hh-ew,hh+ew,cR.y)); cc=mix(hor*.15+uLamp*st.x*uNight*1.6,cc,smoothstep(-ew,ew,cR.y));
+   float la=(fract(ca*.5)-.5)*.5,ly=cR.y-.34; cc+=uNight*uLamp*46.*smoothstep(.0014,.0002,la*la+ly*ly)*step(.4,fract(hv*3.));
+   clearcoatRadiance=cc*mix(st.y,1.,.45)*mix(bl,1.,.5); }
   #else
   clearcoatRadiance*=mix(st.y,1.,.45);
   #endif
@@ -209,7 +218,7 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
    #if defined( REFLECTS ) && !defined( LITE )
    ls=cL;
    #endif
-   irradiance+=(uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)*ls+cb; }
+   irradiance+=((uLamp*st.x*13.*uNight)*mix(1.,st.y,.35)*ls+cb)*(.25+.75*bl); }
   #ifdef CARMASK
   if(uNight>.5) irradiance*=(1.-.45*smoothstep(.3,.8,dot(diffuseColor.rgb,vec3(.333))))/(1.+.16*max(irradiance.r,irradiance.g));
   #endif

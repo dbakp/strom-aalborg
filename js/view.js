@@ -87,6 +87,6 @@ export class Cam {
 }
 // what the paint reflects: the street around the car, one side per frame
 export class LiveCube {
-  constructor(size) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, 420, this.rt); this.cc.coordinateSystem = THREE.WebGLCoordinateSystem; this.cc.updateCoordinateSystem(); this.f = 0; U.uCube.value = this.rt.texture; this.rt.texture.generateMipmaps = false; }
+  constructor(size) { this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); this.cc = new THREE.CubeCamera(.6, TIER.o?.phone ? 260 : 420, this.rt); this.cc.coordinateSystem = THREE.WebGLCoordinateSystem; this.cc.updateCoordinateSystem(); this.f = 0; U.uCube.value = this.rt.texture; this.rt.texture.generateMipmaps = false; }
   draw(r, scene, x, y, z, hide, all) { const vis = hide.map(o => o.visible); hide.forEach(o => o.visible = false); this.cc.position.set(x, y, z); this.cc.updateMatrixWorld(true); const au = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; for (let i = 0; i < (all ? 6 : 1); i++) { const f = this.f = (this.f + 1) % 6; this.rt.texture.generateMipmaps = f === 5; r.setRenderTarget(this.rt, f); r.clear(); r.render(scene, this.cc.children[f]); } r.setRenderTarget(null); r.shadowMap.autoUpdate = au; hide.forEach((o, i) => o.visible = vis[i]); }
 }

@@ -1,6 +1,6 @@
 // Surface textures painted on the graphics card at start: colour + roughness, and normal + height, one layer per material.
 import * as THREE from '../lib/three.module.min.js';
-import { JOBS, ph, PROF, raw } from './gfx.js';
+import { JOBS, ph, PROF, raw, TIER } from './gfx.js';
 export const L = { brick: 0, plaster: 1, concrete: 2, pantile: 3, slate: 4, asphalt: 5, slabs: 6, setts: 7, grass: 8, boards: 9, gravel: 10 }, N = 11;
 export const METRES = [1.92, 4, 4, 2.07, 2.4, 3, 2.5, 2, 4, 2, 4];
 const PAT = /* glsl */`
@@ -91,7 +91,7 @@ void shopIn(int T,vec2 g,vec2 m,vec2 b,vec2 id,float sd,float wh){
 // width in metres of one repeat of the back wall and of the middle layer, a whole number of shelves each so the repeat never shows
 export const SHOPW = [[5.7, 6], [5.74, 6], [5, 5], [5.52, 5.52], [6, 6], [6.3, 6], [6.5, 6], [6, 6], [4.8, 6], [6.9, 6.3], [6, 6], [6, 6], [5.94, 6], [6, 6.2], [6.9, 6.3]], SHOPF = 5.6, SHOPY = [-.5, 3.5];
 function shops(r, size) {
-  const W = size >= 512 ? 448 : size >= 256 ? 224 : 112, H = W / 2, n = SHOPW.length, rt = new THREE.WebGLArrayRenderTarget(W, H, n * 3, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }), t = rt.texture; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
+  const W = size >= 512 && !TIER.o?.phone ? 448 : size >= 256 ? 224 : 112, H = W / 2, n = SHOPW.length, rt = new THREE.WebGLArrayRenderTarget(W, H, n * 3, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }), t = rt.texture; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
   const src = ROOMS.slice(ROOMS.indexOf('h1=ih(id,41.);') + 14, ROOMS.lastIndexOf('  }')).split(/^  (?:if\(T==|\}else)[^\n]*$/m).slice(1), body = k => src[k < 13 ? k : k === 13 ? 13 : 9], head = ROOMS.slice(0, ROOMS.indexOf('// g: a point'));
   const sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
   const mat = k => new THREE.ShaderMaterial({ name: 'shop' + k, uniforms: { uMode: { value: 0 }, uP: { value: new THREE.Vector3(SHOPW[k][0], SHOPW[k][1], k === 13 ? 2 : 1) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', depthTest: false, depthWrite: false, blending: THREE.NoBlending, fragmentShader: `precision highp float;varying vec2 vUv;uniform int uMode;uniform vec3 uP;
