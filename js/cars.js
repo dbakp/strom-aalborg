@@ -310,6 +310,12 @@ class Shell {
 }
 
 /* ------------------------------------------------------------------ geometry buffers */
+// a quarter less on the chip: normals and colours as 16 bit whole numbers, surface numbers as half floats. Positions stay whole floats
+const H16 = THREE.DataUtils.toHalfFloat;
+export const packN = (a, n, k = 32767) => { const c = a.length / n, o = new Int16Array(c * 4); for (let i = 0; i < c; i++) for (let j = 0; j < n; j++) { const v = a[i * n + j]; o[i * 4 + j] = Math.round((v > 1 ? 1 : v < -1 ? -1 : v) * k); } return new THREE.BufferAttribute(o, 4, true); };
+// colour and one more number share eight bytes a corner (the colour stays three wide: four would mean see-through paint to the library, and another program)
+export const packC = (g, c, k, kn) => { const n = c.length / 3, o = new Uint16Array(n * 4), q = v => Math.round((v > 1 ? 1 : v < 0 ? 0 : v) * 65535); for (let i = 0; i < n; i++) { o[i * 4] = q(c[i * 3]); o[i * 4 + 1] = q(c[i * 3 + 1]); o[i * 4 + 2] = q(c[i * 3 + 2]); if (k) o[i * 4 + 3] = q(k[i]); } const b = new THREE.InterleavedBuffer(o, 4); g.setAttribute('color', new THREE.InterleavedBufferAttribute(b, 3, 0, true)); if (k) g.setAttribute(kn, new THREE.InterleavedBufferAttribute(b, 1, 3, true)); };
+export const packH = (a, n) => { const o = new Uint16Array(a.length); for (let i = 0; i < o.length; i++) o[i] = H16(a[i]); return new THREE.Float16BufferAttribute(o, n); };
 class Buf {
   constructor() { this.p = []; this.n = []; this.c = []; this.m = []; this.u = []; this.k = []; this.i = []; }
   get count() { return this.p.length / 3; }
@@ -317,10 +323,10 @@ class Buf {
     this.p.push(x, y, z); this.n.push(nx, ny, nz); this.c.push(s.c[0], s.c[1], s.c[2]); this.m.push(s.r ?? .5, s.m ?? 0, s.e ?? 0, ao); this.u.push(u, w); this.k.push(s.p ?? s.t ?? 0);
     return this.p.length / 3 - 1;
   }
-  geometry() {
+  geometry(small = false) {
     const g = new THREE.BufferGeometry(), F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-    g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', F(this.n, 3)); g.setAttribute('color', F(this.c, 3));
-    g.setAttribute('aM', F(this.m, 4)); g.setAttribute('uv', F(this.u, 2)); g.setAttribute('aPaint', F(this.k, 1));
+    g.setAttribute('position', F(this.p, 3)); g.setAttribute('normal', small ? packN(this.n, 3) : F(this.n, 3)); if (small) packC(g, this.c, this.k, 'aPaint'); else g.setAttribute('color', F(this.c, 3));
+    g.setAttribute('aM', small ? packH(this.m, 4) : F(this.m, 4)); g.setAttribute('uv', F(this.u, 2)); if (!small) g.setAttribute('aPaint', F(this.k, 1));
     g.setIndex(this.count > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
     g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
@@ -1257,10 +1263,10 @@ function lightBar(M, f, d, lod) {
 function aero(id, lod, spoiler, kit, glow, pol = 0) {
   const k = [id, lod, spoiler, kit, glow, pol].join(); if (aeroCache[k]) return aeroCache[k]; const d = CARS[id], f = makeField(d), M = new Buf(), P = lod ? M : new Buf();
   spoilerParts(P, M, f, d, spoiler, lod); kitParts(P, M, f, d, kit, lod); if (glow) tubes(M, f, d, lod, kit); if (pol) lightBar(M, f, d, lod);
-  return aeroCache[k] = { paint: !lod && P.count ? P.geometry() : null, multi: M.count ? M.geometry() : null };
+  return aeroCache[k] = { paint: !lod && P.count ? P.geometry(lod < 2) : null, multi: M.count ? M.geometry(lod < 2) : null };
 }
 const wheelCache = {};
-function wheelGeo(id, lod, rim, show) { const k = [id, lod, rim, show ? 1 : 0].join(); if (wheelCache[k]) return wheelCache[k]; const w = new Buf(); wheel(w, CARS[id], lod, rim, show); return wheelCache[k] = w.geometry(); }
+function wheelGeo(id, lod, rim, show) { const k = [id, lod, rim, show ? 1 : 0].join(); if (wheelCache[k]) return wheelCache[k]; const w = new Buf(); wheel(w, CARS[id], lod, rim, show); return wheelCache[k] = w.geometry(lod < 2); }
 
 /* ------------------------------------------------------------------ geometry assembly with caching */
 const QL = [{ nf: 7, nm: 27, nr: 8, nt: 25 }, { nf: 6, nm: 22, nr: 7, nt: 19 }, { nf: 4, nm: 8, nr: 4, nt: 9, fan: [.58, .92, 1.22, PI / 2] }, { nf: 4, nm: 16, nr: 4, nt: 14 }, { nf: 10, nm: 44, nr: 11, nt: 36 }];
@@ -1278,8 +1284,9 @@ function build(id, lod, show = false, rich = false) {
     mirrors(B, f, d, show, lod);
   }
   if (!lod) {
-    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { if (d.rails) rails(multi, f, d, 10); lampParts(multi, f, d, 12, 4); wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); cabinShow(multi, f, d, true, true); } shelf(multi, f, d); highBrake(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
+    const c0 = multi.i.length / 3; if (show) { exterior(B, f, d); cabinShow(multi, f, d); } else { if (d.rails) rails(multi, f, d, 10); lampParts(multi, f, d, 12, 4); wipersShow(multi, f, d, 6); fin(B, f, d, 4, 10); sensors(multi, f, d, 10, false); } shelf(multi, f, d); highBrake(multi, f, d); rearSmall(multi, f, d, show); const c1 = multi.i.length / 3; headliner(multi, f, d, QL[show ? 1 : 3]); globalThis.CARLOG && console.log('shell+parts', c0, 'cabin', c1 - c0, 'liner', multi.i.length / 3 - c1);
     for (const x of d.fins ?? []) put(multi, rbox(.009, .085, .18, .004, 1), M4(x, f.under(f.zr - .12) + .072, f.rear(x, f.under(f.zr - .12) + .075) - .105, .06), S.trim, true);
+    if (!show) { out.room = multi.i.length; cabinShow(multi, f, d, true, true); } // the room comes last: the shadow is drawn without it
   } else if (rich) { cabin(multi, f, d, true); headliner(multi, f, d, QL[3]); // windows you can see through, seats and a driver, also for rivals, the police and the phone's own car
   } else if (lod === 2) for (const [q, st] of [[0, { c: [.42, .44, .47], r: .15 }], [1, { c: [.20, .008, .007], r: .2 }]]) {
     const L = d.lampAt ?? [.72, .70, .72, .875], cx = L[q * 2] - .02, cy = L[q * 2 + 1], sz = q ? 1 : -1, at = (x, y) => [x, y, (q ? f.rear(x, y) : f.front(x, y)) + sz * .012], g = { p: [], n: [], i: [] };
@@ -1287,8 +1294,8 @@ function build(id, lod, show = false, rich = false) {
   }
   if (lod === 2) for (const [y, rear] of d.plates) { const sz = rear ? 1 : -1, z0 = (rear ? f.rear(.2, y) : f.front(.2, y)) + sz * .03; put(multi, orient({ p: [-.25, y - .055, z0, .25, y - .055, z0, .25, y + .055, z0, -.25, y + .055, z0], n: [0, 0, sz, 0, 0, sz, 0, 0, sz, 0, 0, sz], u: rear ? [.002, .004, .498, .004, .498, .246, .002, .246] : [.498, .004, .002, .004, .002, .246, .498, .246], i: [0, 1, 2, 0, 2, 3] }), null, S.plate); }
   if (lod === 2) for (const [i, z] of f.za.entries()) { const w = new Buf(); wheel(w, d, 2); for (let q = 0; q < w.count; q++) w.p[q * 3 + 1] += 0; put(multi, { p: w.p, n: w.n, i: w.i, s: w.p.filter((_, j) => j % 3 === 0).map((_, q) => ({ c: w.c.slice(q * 3, q * 3 + 3), r: w.m[q * 4], m: w.m[q * 4 + 1] })) }, M4(d.track / 2, d.R, z), S.tyre, true, .7); }
-  out.paint = lod ? null : B.paint.geometry(); out.multi = multi.geometry(); out.glass = B.glass !== multi && B.glass.count ? B.glass.geometry() : null;
-  if (lod < 2) { if (!lod) { const c = new Buf(); caliper(c, d, show); out.caliper = c.geometry(); } }
+  out.paint = lod ? null : B.paint.geometry(true); out.multi = multi.geometry(lod < 2); out.glass = B.glass !== multi && B.glass.count ? B.glass.geometry(true) : null;
+  if (lod < 2) { if (!lod) { const c = new Buf(); caliper(c, d, show); out.caliper = c.geometry(true); } }
   // lamp anchors
   const L = d.lampAt ?? [.72, .70, .72, .875];
   out.lights = { head: [-1, 1].map(s => new THREE.Vector3(s * L[0], L[1], f.front(L[0], L[1]) - .02)), tail: [-1, 1].map(s => new THREE.Vector3(s * L[2], L[3], f.rear(L[2], L[3]) + .02)) };
@@ -1456,7 +1463,7 @@ export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1,
   let pm;
   if (lod === 0) {
     pm = patch(new THREE.MeshPhysicalMaterial(paintProps), 'paint', U); const mm = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), 'multi', U); mats.push(pm, mm);
-    add(b.paint, pm, 'paint'); add(b.multi, mm, 'multi'); const gm = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, depthWrite: false, ior: 1.6 }), 'glass', U); mats.push(gm); const g = add(b.glass, gm, 'glass', false); g.renderOrder = 2;
+    add(b.paint, pm, 'paint'); { const o = add(b.multi, mm, 'multi'); if (b.room) { o.onBeforeShadow = () => { b.multi.setDrawRange(0, b.room); }; o.onAfterShadow = () => { b.multi.setDrawRange(0, Infinity); }; } } const gm = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, depthWrite: false, ior: 1.6 }), 'glass', U); mats.push(gm); const g = add(b.glass, gm, 'glass', false); g.renderOrder = 2;
   } else if (lod === 1) { pm = patch(new THREE.MeshPhysicalMaterial(paintProps), 'uber', U); mats.push(pm); add(b.multi, pm, 'body'); if (b.glass) { const gm = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, transparent: true, depthWrite: false, ior: 1.6 }), 'glass', U); mats.push(gm); add(b.glass, gm, 'glass', false).renderOrder = 2; } }
   else { const m = add(b.multi, sm.lod2, 'body'); pm = null; const c = new THREE.InstancedMesh(b.multi, sm.lod2, 1); c.setMatrixAt(0, ident); c.setColorAt(0, new THREE.Color(color)); body.remove(m); body.add(c); c.castShadow = true; root.userData.inst = c; }
   const empty = b.multi, ap = lod === 0 ? add(empty, pm, 'aeroPaint') : null, am = lod < 2 ? add(empty, mats[lod ? 0 : 1], 'aero') : null; if (ap) ap.visible = false; if (am) am.visible = false;
@@ -1467,7 +1474,7 @@ export function createCar(id, { color = PAINTS[0].hex, lod: lodIn = 0, seed = 1,
   const wheels = [], tw = d.track / 2, home = [[-tw + b.inF, f0(d)], [tw - b.inF, f0(d)], [-tw, -f0(d)], [tw, -f0(d)]].map(([x, z]) => new THREE.Vector3(x, d.R, z));
   for (let i = 0; i < 4; i++) { const o = new THREE.Object3D(); o.position.copy(home[i]); o.name = ['FL', 'FR', 'RL', 'RR'][i]; o.rotation.order = 'YXZ'; root.add(o); wheels.push(o); }
   let wi, ci; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), one = new THREE.Vector3(1, 1, 1), ws = [one, one, new THREE.Vector3(d.wheel.rearW ?? 1, 1, 1), new THREE.Vector3(d.wheel.rearW ?? 1, 1, 1)];
-  if (lod < 2) { const wm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: tyreTexture(), normalScale: new THREE.Vector2(.9, .9) }), 'wheel', U); mats.push(wm); const mk = g => { const o = new THREE.InstancedMesh(g, wm, 4); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.R, 0), d.l * .6); root.add(o); return o; }; wi = mk(wheelGeo(id, lod, 0, show)); wi.name = 'wheels'; if (b.caliper) { ci = mk(b.caliper); ci.name = 'calipers'; } }
+  if (lod < 2) { const wm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, normalMap: tyreTexture(), normalScale: new THREE.Vector2(.9, .9) }), 'wheel', U); mats.push(wm); const mk = g => { const o = new THREE.InstancedMesh(g, wm, 4); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.castShadow = o.receiveShadow = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, d.R, 0), d.l * .6); root.add(o); return o; }; wi = mk(wheelGeo(id, lod, 0, show)); wi.name = 'wheels'; if (b.caliper) { ci = mk(b.caliper); ci.name = 'calipers'; ci.castShadow = false; } }
   const E = U.uE.value, dims = { l: d.l, w: d.w, h: d.h, wheelbase: d.wb, track: d.track, radius: d.R };
   const st0 = { steer: 0, spin: 0, brake: 0, boost: 0, roll: 0, pitch: 0, heave: 0, night: 0, reverse: 0 };
   let T = null, drop = 0, tick = 0, tex = [], pol = false; const glow = { color: new THREE.Color(0), on: false, level: 0 };
