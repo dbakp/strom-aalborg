@@ -18,7 +18,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
   for (let i = 0; i < rows - 1; i++) for (let k = 0; k < cols - 1; k++) { const o = i * cols + k; I.push(o, o + 1, o + cols, o + 1, o + cols + 1, o + cols); }
   const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setAttribute('aR', new THREE.Float32BufferAttribute(A, 4)); ge.setAttribute('aZ', new THREE.Float32BufferAttribute(B, 1)); ge.setIndex(I);
   const wide = tr.id === 'bridge' || tr.id === 'harbour';
-  const mat = surface({ side: THREE.DoubleSide }, { name: main ? 'roadside' : wide ? 'roadW' : 'roadN', reflects: true, uniforms: { ...T, uStart: { value: roam ? new THREE.Vector4(-1e5, 1e5, 0, tr.len) : new THREE.Vector4(tr.start, tr.finish, tr.loop ? 1 : 0, tr.len) } }, vp: 'attribute vec4 aR;attribute float aZ;varying vec4 vR;varying float vZ;', vs: 'vR=aR;vZ=aZ;', fp: 'varying vec4 vR;varying float vZ;uniform vec4 uStart;' + GROUND_FN, fs: /* glsl */`
+  const mat = surface({ side: THREE.DoubleSide }, { name: 'roadN', reflects: true, uniforms: { ...T, uWide: { value: wide ? 1 : 0 }, uStart: { value: roam ? new THREE.Vector4(-1e5, 1e5, 0, tr.len) : new THREE.Vector4(tr.start, tr.finish, tr.loop ? 1 : 0, tr.len) } }, vp: 'attribute vec4 aR;attribute float aZ;varying vec4 vR;varying float vZ;', vs: 'vR=aR;vZ=aZ;', fp: 'varying vec4 vR;varying float vZ;uniform vec4 uStart;uniform float uWide;' + GROUND_FN, fs: /* glsl */`
     vec2 xz=vFogW.xz; sW=vec3(0.,1.,0.); vec2 gx=vec2(dFdx(vR.x),dFdy(vR.x)); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); { vec3 px=dFdx(vFogW),py=dFdy(vFogW); float dt=dFdx(vR.x)*dFdy(vR.y)-dFdx(vR.y)*dFdy(vR.x); if(abs(dt)>1e-9){ vec3 t=(px*dFdy(vR.y)-py*dFdx(vR.y))/dt; if(length(t)>.2){ sT=normalize(vec3(t.x,0.,t.z)); sB=cross(sW,sT); if(sT.x!=sT.x){sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);} } } }
     ${GROUND}
     gDx=dFdx(q); gDy=dFdy(q);
@@ -40,7 +40,7 @@ export function buildRoad(tr, T, r, land, main, roam) {
 
         float cf=rcf,cw=rcw; float cr=smoothstep(1.3,.3,abs(cf)/max(cw,.0016))*smoothstep(.10,.02,ax+as); sCol*=1.-.42*cr*step(.5,ns(vec2(s*.02,3.))); // a thin seam of tar, not a broad dark band that reads as a shadow
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
-        ${wide ? `float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42));` : `pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36);`}
+        if(uWide>.5){ float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42)); } else { pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36); }
         float z=abs(vZ); float zb=bx(1.1,4.1,z,as)*0.; if(z<12.){ float str=smoothstep(.25-ax,.25+ax,abs(fract(d/1.0)-.5)); pa=mix(pa,0.,step(z,4.6)); pa+=(1.-smoothstep(1.7-as,1.7+as,z))*str*step(ad,hw-.5); pa+=smoothstep(.17+as,.17-as,abs(z-3.6)); }
         pa=clamp(pa,0.,1.)*worn; sCol=mix(sCol,vec3(.52,.515,.50),pa*.9); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
       // chequered start and finish, grid boxes
