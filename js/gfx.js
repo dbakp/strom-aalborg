@@ -6,7 +6,7 @@ export const CONES = 6;
 export const U = { uSun: { value: sunDir }, uZen: v3(), uMidA: v3(), uMidB: v3(), uHorA: v3(), uHorB: v3(), uGlow: v3(), uSkyP: { value: new THREE.Vector4() }, uClA: v3(), uClB: v3(),
   uFar: T(), uFarM: { value: new THREE.Matrix4() }, uFocus: { value: new THREE.Vector4(0, 0, 0, 40) }, uHaze: T(1), uTime: T(0), uNight: T(0), uWet: T(0),
   uGA: T(), uGB: T(), uHgt: T(), uPic: { value: new THREE.Vector3(0, 0, 1) }, uGrid: { value: new THREE.Vector4(0, 0, 1, 1) }, uLamp: { value: new THREE.Vector3(1.0, .77, .50) },
-  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) }, uEgg: { value: new THREE.Vector2() } };
+  uConeP: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, -999, 0, 0)) }, uConeD: { value: Array.from({ length: CONES }, () => new THREE.Vector4(0, 0, -1, 0)) }, uBlob: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLs: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 9, 0, 0)) }, uCube: T(null), uShow: T(0), uBr: { value: new THREE.Vector4(0,0,1,0) }, uNeon: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, uNeonOn: T(0), uBnc: v3(), uClS: v3(), uFill: { value: new THREE.Vector4(1, 1, 1, 0) }, uEgg: { value: new THREE.Vector2() }, uAo: T(.3) };
 // things come and go in a dither, never at once. Each kind has a row: gone beyond x (over 1/y metres), and for the plain far model gone nearer than z (over 1/w metres).
 // The distance is the same egg the lists are kept with: long ahead of the camera, short behind it (or plain metres with radial). EGG[i] is the way view i looks.
 export const EGG = [], ROWS = {}; let fid = 1 << 24;
@@ -67,7 +67,7 @@ uniform vec2 uEgg;
 #ifdef FADE
 uniform vec4 uFadeK;
 #endif
-uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS; uniform vec4 uFill;
+uniform vec4 uConeP[${CONES}],uConeD[${CONES}],uBlob[8],uLs[16]; uniform vec3 uNeon[8]; uniform float uNeonOn; uniform vec4 uBr; uniform vec3 uBnc,uClS; uniform vec4 uFill; uniform float uAo;
 // clouds passing over the ground: one warped wave, about 300 m across
 float cloudS(vec2 p){ if(uClS.x<=0.)return 1.; vec2 q=p*.0125+uClS.yz;
 #ifdef LOWQ
@@ -87,7 +87,11 @@ float farShade(vec3 w){ vec4 p=uFarM*vec4(w,1.); vec3 q=p.xyz*.5+.5; if(q.x<0.||
 #endif
  }
 // x: light from the street lamps, y: how open to the sky
-vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(abs(max(h-3.5,0.)/4.6),2.))+(1.-up)*.03*exp(-h*.06)); { vec2 ba=uBr.zw-uBr.xy,bq=w.xz-uBr.xy; float L=length(ba); vec2 bd=ba/L; float bt=dot(bq,bd),bs=dot(bq,vec2(-bd.y,bd.x)); if(bt>-8.&&bt<L+8.&&abs(bs)<12.&&w.y>4.){ float f=mod(bt-9.,52.); vec2 p0=vec2(f>26.?f-52.:f,bs+7.3),p1=vec2(f-26.,bs-7.3); l+=(pow(1.+dot(p0,p0)/70.,-1.5)+pow(1.+dot(p1,p1)/70.,-1.5))*.7*(.35+.65*up)*smoothstep(9.,-1.,h-14.); } } return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
+#ifndef WHG_DEF
+#define WHG_DEF
+float wHg=9.;
+#endif
+vec2 street(vec3 w,vec3 n){ float h=w.y-landAt(w.xz).x; wHg=h; vec2 u=picUv(w.xz+n.xz*mix(1.6,3.5,clamp(h/8.,0.,1.))); if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec2(0.,1.); vec2 t=texture2D(uGB,u).rg; float up=max(n.y,0.); float l=t.r*t.r*2.*(up*smoothstep(8.5,6.,h)+(1.-up)*.30*exp(-pow(abs(max(h-3.5,0.)/4.6),2.))+(1.-up)*.03*exp(-h*.06)); { vec2 ba=uBr.zw-uBr.xy,bq=w.xz-uBr.xy; float L=length(ba); vec2 bd=ba/L; float bt=dot(bq,bd),bs=dot(bq,vec2(-bd.y,bd.x)); if(bt>-8.&&bt<L+8.&&abs(bs)<12.&&w.y>4.){ float f=mod(bt-9.,52.); vec2 p0=vec2(f>26.?f-52.:f,bs+7.3),p1=vec2(f-26.,bs-7.3); l+=(pow(1.+dot(p0,p0)/70.,-1.5)+pow(1.+dot(p1,p1)/70.,-1.5))*.7*(.35+.65*up)*smoothstep(9.,-1.,h-14.); } } return vec2(l,mix(t.g,1.,clamp(h/13.,0.,1.))); }
 vec3 cones(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>13000.) return s; } for(int i=0;i<${CONES};i++){ vec4 p=uConeP[i]; if(p.w<=0.)continue; vec3 v=w-p.xyz; float d2=dot(v,v); if(d2>4200.)continue; float d=sqrt(d2); vec3 l=v/d; vec3 D=uConeD[i].xyz; vec3 R=normalize(vec3(-D.z,0.,D.x)); float fw=dot(l,D); if(fw>.2){ vec2 a=vec2(dot(l,R),l.y-D.y)/fw; float b=exp(-a.x*a.x*11.)*smoothstep(.055,-.015,a.y+abs(a.x)*.03)*smoothstep(-.75,-.12,a.y); b+=.35*exp(-a.x*a.x*26.)*exp(-pow(abs((a.y+.015)*16.),2.)); s+=vec3(1.,.95,.86)*b*p.w*max(dot(n,-l)*.8+.2,0.)*230./(10.+d2*.42)*smoothstep(64.,30.,d); }
   vec3 tp=p.xyz-D*uConeD[i].w-w; float t2=dot(tp,tp); if(t2<90.) s+=vec3(1.,.05,.03)*p.w*.55*max(dot(n,normalize(tp)),.08)/(1.2+t2); } return s/(1.+max(s.r,s.b)*.10); }
 vec3 neon(vec3 w,vec3 n){ vec3 s=vec3(0.); { vec2 q=w.xz-cameraPosition.xz; if(dot(q,q)>6400.) return s; } for(int i=0;i<8;i++){ vec4 b=uBlob[i]; vec2 v=w.xz-b.xy; float d2=dot(v,v); if(d2>40.||b.y<-900.)continue; vec2 f=vec2(sin(b.w),-cos(b.w)); vec2 q=vec2(dot(v,vec2(-f.y,f.x)),dot(v,f)); vec2 e=max(abs(q)-vec2(.80,1.75),0.); float r=length(e); s+=uNeon[i]*(exp(-r*r*2.2)*1.3+.30*exp(-r*1.4))*smoothstep(1.4,.1,abs(w.y-b.z))*(.35+.65*max(n.y,0.)); } return s; }
@@ -132,6 +136,9 @@ C.lights_fragment_end = `#if defined( USE_FOG ) && defined( RE_IndirectDiffuse )
   #endif
   #endif
   st.y=mix(st.y,1.,uFill.w); // by day even a narrow street sees plenty of sky
+  #ifndef FULLBRIGHT
+  st.y*=1.-uAo*(1.-abs(wN.y))*exp(-max(wHg,0.)*1.5);
+  #endif
   iblIrradiance=uFill.rgb*mix(vec3(dot(iblIrradiance,vec3(.3,.5,.2))),iblIrradiance,mix(.48,.5,uNight))*mix(vec3(1.,1.02,.99),vec3(1.05,1.,.94),uNight)*st.y;
   // sunlit street and walls throw warm light back into the shade
   iblIrradiance+=uBnc*(1.-max(wN.y,0.))*(.55-.45*dot(wN.xz,uSun.xz)*1.2)
@@ -211,19 +218,19 @@ export class Gfx {
   passes() {
     const o = this.o, M = (fs, u) => new THREE.ShaderMaterial({ vertexShader: FULL, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, fog: false }), V2 = () => ({ value: new THREE.Vector2() }), M4 = () => ({ value: new THREE.Matrix4() });
     // reflections found on the screen itself: wet streets, puddles and the fjord
-    this.mSsr = M(/* glsl */`varying vec2 vUv;uniform sampler2D t,z;uniform mat4 P,iP,V,iV;uniform vec3 cam;uniform float uTime,k;${SKY}${NOISE}
+    this.mSsr = M(/* glsl */`varying vec2 vUv;uniform sampler2D t,z;uniform mat4 P,iP,V,iV;uniform vec3 cam;uniform float uTime,k,ng;${SKY}${NOISE}
       vec3 vp(vec2 u,float d){vec4 p=iP*vec4(vec3(u,d)*2.-1.,1.);return p.xyz/p.w;}
       void main(){ float a=texture2D(t,vUv).a; if(a>=.985){gl_FragColor=vec4(0.);return;}
         float d=texture2D(z,vUv).r; vec3 p=vp(vUv,d), w=(iV*vec4(p,1.)).xyz; vec3 N=vec3(0.,1.,0.); float dist=length(p);
         if(w.y<.6){ vec2 q=w.xz; float f=1./(1.+dist*.012); vec2 g=vec2(vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(.3,0.)),vn(q*.55+uTime*vec2(.5,.3))-vn(q*.55+uTime*vec2(.5,.3)+vec2(0.,.3)))*.6+vec2(vn(q*2.1-uTime*.9)-.5,vn(q*2.1+9.-uTime*.8)-.5)*.16; N=normalize(vec3(g.x*f,1.,g.y*f)); }
         else { vec2 q=w.xz*3.; N=normalize(vec3((vn(q)-.5)*.035,1.,(vn(q+17.)-.5)*.035)); }
-        vec3 R=reflect(normalize(w-cam),N); R.y=max(R.y,.004); vec3 rv=mat3(V)*R; vec3 sky=skyBase(R);
+        vec3 R=reflect(normalize(w-cam),N); R.y=max(R.y,.004); vec3 rv=mat3(V)*R; vec3 sky=skyBase(R); if(w.y>=.6) sky*=ng;
         float j=h21(gl_FragCoord.xy+fract(uTime)*17.), st=.35, tt=st*(.4+.8*j), hit=0., pt=0.; vec2 hu=vec2(0.); vec3 q0=p+(mat3(V)*N)*(.02+dist*.0015);
         for(int i=0;i<${o.ssr};i++){ vec3 q=q0+rv*tt; if(q.z>-.3)break; vec4 c=P*vec4(q,1.); vec2 u=c.xy/c.w*.5+.5; if(u.x<0.||u.x>1.||u.y>1.||u.y<0.)break; float zz=-vp(u,texture2D(z,u).r).z, dz=-q.z-zz;
           if(dz>0.&&dz<st*1.6+.35){ float lo=pt,hi=tt; for(int b=0;b<4;b++){float m=(lo+hi)*.5; vec3 qm=q0+rv*m; vec4 cm=P*vec4(qm,1.); vec2 um=cm.xy/cm.w*.5+.5; float zm=-vp(um,texture2D(z,um).r).z; if(-qm.z>zm){hi=m;hu=um;}else lo=m;} if(hu==vec2(0.))hu=u; hit=1.; break; }
           pt=tt; st*=${(o.ssr > 30 ? 1.17 : o.ssr > 18 ? 1.27 : 1.46).toFixed(2)}; tt+=st; }
         vec3 c=sky; if(hit>0.){ vec2 e=smoothstep(vec2(0.),vec2(.07),hu)*smoothstep(vec2(1.),vec2(.93),hu); vec4 s=texture2D(t,hu); c=mix(sky,min(s.rgb,vec3(24.)),e.x*e.y*smoothstep(260.,120.,tt)); }
-        gl_FragColor=vec4(c,clamp((hit>0.?tt:60.)/60.,0.02,1.)); }`, { t: T(), z: T(), P: M4(), iP: M4(), V: M4(), iV: M4(), cam: v3(), k: T(1), ...this.su });
+        gl_FragColor=vec4(c,clamp((hit>0.?tt:60.)/60.,0.02,1.)); }`, { t: T(), z: T(), P: M4(), iP: M4(), V: M4(), iV: M4(), cam: v3(), k: T(1), ng: T(1), ...this.su });
     // puts the reflections on the street and smears what rushes past, never the car itself
     this.mLit = M((o.taps ? '#define NL 4\n' : '#define NL 6\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,z,s;uniform mat4 re;uniform vec2 px;uniform float amt,wetB;
       vec3 lit(vec2 u,vec4 c){ float k=1.-min(c.a,1.); if(k<.015)return c.rgb; vec4 m=texture2D(s,u); float sp=m.a*.030*wetB+px.y*1.2; vec3 r=m.rgb*.30; float w=.30; float jj=fract(sin(dot(gl_FragCoord.xy,vec2(39.3,11.7)))*43758.5)-.5; for(int i=1;i<NL;i++){float f=(float(i)+jj)/float(NL-1); float g=.17*(1.15-f*.8); r+=(texture2D(s,u+vec2(0.,sp*f)).rgb+texture2D(s,u-vec2(0.,sp*f*.8)).rgb)*g; w+=g*2.;} return c.rgb+r/w*k; }
@@ -233,7 +240,7 @@ export class Gfx {
     this.mDown = M(`varying vec2 vUv;uniform sampler2D t;uniform vec2 px;uniform float first,thr;void main(){vec3 a=max(texture2D(t,vUv).rgb,0.)*4.;for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px).rgb*2.;}for(int i=0;i<4;i++){vec2 o=i<2?vec2(float(i)*2.-1.,0.):vec2(0.,float(i-2)*2.-1.);a+=texture2D(t,vUv+o*px*2.).rgb;}a/=16.;if(first>.5){if(!(a.r<1e4))a=vec3(0.);a=min(a,vec3(9.));float l=max(a.r,max(a.g,a.b));a*=smoothstep(thr*.5,thr*2.2,l);}gl_FragColor=vec4(a,1.);}`, { t: T(), px: V2(), first: T(0), thr: T(1.2) });
     this.mUp = M('varying vec2 vUv;uniform sampler2D t,b;uniform vec2 px;uniform float k;void main(){vec3 a=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(float(i&1),float(i>>1))*2.-1.;a+=texture2D(t,vUv+o*px*.75).rgb;}gl_FragColor=vec4(texture2D(b,vUv).rgb+a*.25*k,1.);}', { t: T(), b: T(), px: V2(), k: T(1) });
     this.mRay = M('varying vec2 vUv;uniform sampler2D t;uniform vec2 s;uniform float k;void main(){vec2 d=(s-vUv)/26.*.86;vec2 p=vUv+d*fract(sin(dot(gl_FragCoord.xy,vec2(12.9,78.2)))*43758.5);vec3 a=vec3(0.);float w=1.;for(int i=0;i<26;i++){vec3 c=texture2D(t,p).rgb;a+=min(c,vec3(5.))*w;w*=.955;p+=d;}gl_FragColor=vec4(a/26.*k,1.);}', { t: T(), s: V2(), k: T(1) });
-    this.mOut = M((o.taps ? '#define NB 4\n' : '#define NB 7\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float flip,boost,uT,fade,asp,sat,expo,con,bk,vig;uniform vec3 fcol,lo,hi;uniform vec2 px;
+    this.mOut = M((o.taps ? '#define NB 4\n' : '#define NB 7\n') + /* glsl */`varying vec2 vUv;uniform sampler2D t,b,y;uniform float flip,boost,uT,fade,asp,sat,expo,con,bk,vig,toe,grn;uniform vec3 fcol,lo,hi;uniform vec2 px;
       vec3 aces(vec3 x){const mat3 a=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);x=a*x;x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081);return clamp(b*x,0.,1.);}
       vec3 S(vec2 u){return texture2D(t,u).rgb;}
       vec2 fu;
@@ -241,13 +248,13 @@ export class Gfx {
         if(k>.0008){a=vec3(0.);float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);for(int i=0;i<NB;i++){float f=(float(i)+j)/float(NB);vec2 p=fu-c*k*f*2.2;a+=vec3(S(p+c*k*.12).r,S(p).g,S(p-c*k*.12).b);}a/=float(NB);}
         else{a=S(fu);vec3 e=(S(fu+vec2(px.x,0.))+S(fu-vec2(px.x,0.))+S(fu+vec2(0.,px.y))+S(fu-vec2(0.,px.y)))*.25;vec3 w=a/(1.+a),we=e/(1.+e);w=clamp(w+(w-we)*.35,0.,.995);a=w/(1.-w);}
         a+=texture2D(b,fu).rgb*bk+texture2D(y,fu).rgb; a*=expo*(1.03-vig*smoothstep(.35,1.,r));
-        a=aces(a); float l=dot(a,vec3(.2126,.7152,.0722)); a=mix(vec3(l),a,sat); a=mix(a*lo,a*hi,smoothstep(.05,.6,l)); a=mix(a,a*a*(3.-2.*a),con);
-        a=mix(a,fcol,fade); a=pow(max(a,0.),vec3(1./2.2)); a+=(fract(sin(dot(gl_FragCoord.xy+uT*61.,vec2(12.9898,78.233)))*43758.5453)-.5)/95.; gl_FragColor=vec4(a,1.);}`,
-      { t: T(), b: T(), y: T(), flip: T(0), boost: T(0), uT: T(0), fade: T(0), asp: T(1), sat: T(1.1), expo: T(1), con: T(.2), bk: T(.08), vig: T(.4), fcol: { value: new THREE.Vector3(0, 0, 0) }, lo: v3(), hi: v3(), px: V2() });
+        a=aces(a); float l=dot(a,vec3(.2126,.7152,.0722)); a=mix(vec3(l),a,sat); a=mix(a*lo,a*hi,smoothstep(.05,.6,l)); a=mix(a,a*a*(3.-2.*a),con); a=max(a-toe,0.)/(1.-toe);
+        a=mix(a,fcol,fade); a=pow(max(a,0.),vec3(1./2.2)); { uvec2 gq=uvec2(gl_FragCoord.xy)+uvec2(uint(uT*977.)); uint gn=gq.x*1597334677u^gq.y*3812015801u; gn=(gn^(gn>>16))*2246822519u; gn^=gn>>13; float gl=dot(a,vec3(.3,.5,.2)); a+=(float(gn>>8)/16777216.-.5)*grn*(.45+1.1*gl*(1.-gl)*2.); } gl_FragColor=vec4(a,1.);}`,
+      { t: T(), b: T(), y: T(), flip: T(0), boost: T(0), uT: T(0), fade: T(0), asp: T(1), sat: T(1.1), expo: T(1), con: T(.2), bk: T(.08), vig: T(.4), toe: T(0), grn: T(.011), fcol: { value: new THREE.Vector3(0, 0, 0) }, lo: v3(), hi: v3(), px: V2() });
   }
   light(p) { // a preset from config
     const s = (k, a) => U[k].value.fromArray(a); sunDir.fromArray(p.sun).normalize(); s('uZen', p.zen); s('uMidA', p.midA); s('uMidB', p.midB); s('uHorA', p.horA); s('uHorB', p.horB); s('uGlow', p.glow); s('uSkyP', p.sky); s('uClA', p.cloudA); s('uClB', p.cloudB); U.uHaze.value = p.haze; U.uNight.value = p.night; U.uWet.value = p.wet;
-    this.sun.color.setRGB(...p.sunCol); this.sun.intensity = p.sunI; this.p = p; const g = this.mOut.uniforms; g.sat.value = p.grade.sat; g.lo.value.fromArray(p.grade.lo); g.hi.value.fromArray(p.grade.hi); g.con.value = p.grade.con; g.expo.value = p.expo; g.vig.value = p.night > .5 ? .40 : .24; U.uClS.value.x = p.cl || 0; U.uBnc.value.fromArray(p.bnc || [0, 0, 0]); U.uFill.value.fromArray(p.fill || [1, 1, 1, 0]); g.bk.value = p.night > .5 ? .115 : .07; this.mDown.uniforms.thr.value = p.night > .5 ? .9 : 1.7; this.mLit.uniforms.wetB.value = p.wet > .5 ? 1 : .6;
+    this.sun.color.setRGB(...p.sunCol); this.sun.intensity = p.sunI; this.p = p; const g = this.mOut.uniforms; g.sat.value = p.grade.sat; g.lo.value.fromArray(p.grade.lo); g.hi.value.fromArray(p.grade.hi); g.con.value = p.grade.con; g.expo.value = p.expo; g.vig.value = p.grade.vig ?? (p.night > .5 ? .40 : .24); g.toe.value = p.grade.toe ?? 0; g.grn.value = p.grade.grn ?? (p.night > .5 ? .016 : .010); this.mSsr.uniforms.ng.value = p.grade.skyRef ?? 1; U.uClS.value.x = p.cl || 0; U.uBnc.value.fromArray(p.bnc || [0, 0, 0]); U.uFill.value.fromArray(p.fill || [1, 1, 1, 0]); U.uAo.value = p.ao ?? .34; g.bk.value = p.grade.bloom ?? (p.night > .5 ? .115 : .07); this.mDown.uniforms.thr.value = p.grade.thr ?? (p.night > .5 ? .9 : 1.7); this.mLit.uniforms.wetB.value = p.grade.streak ?? (p.wet > .5 ? 1 : .6);
     this.lx.crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(); this.ly.crossVectors(sunDir, this.lx).normalize();
     const pm = new THREE.PMREMGenerator(this.r); this.env?.dispose(); this.env = pm.fromScene(this.es, .008); this.scene.environment = this.env.texture; this.scene.environmentIntensity = p.env; pm.dispose(); this.skyCam.update(this.r, this.skyS); this.sun.castShadow = p.night < .9;
   }
