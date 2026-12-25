@@ -47,7 +47,7 @@ export class Cam {
     k.position.set(x + jx, Math.max(gy + h + jy, n.y + .45), z); const tx = c.x + Math.sin(yaw) * ah, tz = c.z - Math.cos(yaw) * ah, ty = this.py + (port ? .7 : .95) + tr.slope(c.s) * ah * .6 + this.cy * .35, ln = this.rear ? 0 : this.lean + this.kr; k.up.set(Math.cos(yaw) * Math.sin(ln), Math.cos(ln), Math.sin(yaw) * Math.sin(ln)); k.lookAt(tx, ty, tz); this.set(asp, fov); return k;
   }
   // the mirror: what is coming up behind
-  back(c, asp) { const k = this.bk ??= new THREE.PerspectiveCamera(46, 1, .3, 900), f = [Math.sin(c.a), -Math.cos(c.a)]; k.position.set(c.x + f[0] * .6, c.y + 1.75, c.z + f[1] * .6); k.up.set(0, 1, 0); k.lookAt(c.x - f[0] * 20, c.y + .7, c.z - f[1] * 20); k.aspect = asp; k.fov = 17; k.updateProjectionMatrix(); k.updateMatrixWorld(); return k; }
+  back(c, asp) { const k = this.rearC ??= new THREE.PerspectiveCamera(46, 1, .3, 900), f = [Math.sin(c.a), -Math.cos(c.a)]; k.position.set(c.x + f[0] * .6, c.y + 1.75, c.z + f[1] * .6); k.up.set(0, 1, 0); k.lookAt(c.x - f[0] * 20, c.y + .7, c.z - f[1] * 20); k.aspect = asp; k.fov = 17; k.updateProjectionMatrix(); k.updateMatrixWorld(); return k; }
   // cameras standing along the road, one after the other, following the car past
   tv(c, tr, dt, asp, shift) {
     this.swD = 0; if (c.v < 4) return null; let T = this.tvs; if (T) { T.t += dt; const dx = c.x - T.x, dz = c.z - T.z, away = dx * Math.sin(c.a) - dz * Math.cos(c.a); if ((away > 0 && Math.hypot(dx, dz) > T.end) || T.t > 7) T = null; }
