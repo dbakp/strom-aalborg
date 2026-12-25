@@ -1,6 +1,6 @@
 // Street-level detail on the real houses: cornices, karnapper, balconies, doors, shops, neon, flags and bikes. Merged per 60 m block.
 import * as THREE from '../lib/three.module.min.js';
-import { U, attach, faded, fadeOwn, fadeR } from './gfx.js';
+import { U, attach, faded, fadeOwn, fadeR, ph } from './gfx.js';
 import { egg } from './track.js';
 export const MATERIALS = [], uNight = U.uNight;
 const Q = 400, CELL = 60, fr = Math.fround, PI = Math.PI, { min, max, abs, floor, ceil, round, sin, cos, hypot } = Math;
@@ -368,7 +368,7 @@ function mesh(b, mat, C, small) {
 export function buildDetail(J, o = {}) {
   const it = buildDetailSteps(J, o, 1e9); let r; do { r = it.next(); } while (!r.done); return r.value;
 }
-export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) return r.value; await wait(); } }
+export async function buildDetailAsync(J, o = {}, wait = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); r(); }; c.port2.postMessage(0); })) { ph('build: house detail'); const it = buildDetailSteps(J, o, o.slice || 24); let r; for (; ;) { r = it.next(); if (r.done) { ph('build: effects, cars, menu'); return r.value; } await wait(); } }
 function* buildDetailSteps(J, o, slice) {
   const far = o.far ?? 140, dens = o.density ?? 1, near = o.near ?? (far > 100 ? 62 : 36), group = new THREE.Group(), W = J.walls || []; group.name = 'detail';
   const tex = sheet(), solid = material(0, tex), air = material(1, tex); MATERIALS.length = 0; MATERIALS.push(solid, air); const solid1 = faded(solid, 'det1'); fadeOwn(solid, 'det0'); fadeOwn(air, 'det2'); yield;

@@ -1,6 +1,6 @@
 // What stands along the streets: trees, lamps and their glow, signals, parked cars, corner boards, the gantry and the landmarks.
 import * as THREE from '../lib/three.module.min.js';
-import { U, hook, lite, faded, fadeOwn, fadeR, EGG } from './gfx.js';
+import { U, hook, lite, faded, fadeOwn, fadeR, EGG, ph } from './gfx.js';
 import { egg } from './track.js';
 import { overhead, JUL } from './life.js';
 import { spectators } from './people.js';
@@ -16,7 +16,7 @@ export class Bunch { // one kind of thing in many places, only the near ones dra
 const FEET = { bikeRack: [1.4, .5], planter: [.7, .7], bench: [.9, .35], bin: [.3, .3], bollard: [.14, .14], busShelter: [1.9, .7], flagpole: [.2, .2], kiosk: [1.5, 1.5], cafeSet: [.8, .8] };
 const geoOf = g => g.isBufferGeometry ? g : g.geo;
 export class Props {
-  constructor(J, land, scene, q, place, cars, tex) {
+  constructor(J, land, scene, q, place, cars, tex) { ph('build: props');
     this.T = tex; this.J = J; this.land = land; this.scene = scene; this.q = q; this.place = place; this.cars = cars; const T = J.things, k = q.trees; this.tracked = new THREE.Group(); scene.add(this.tracked);
     if (q.taps) for (const m of [place.leaf, place.bark]) lite(m); for (const m of place.MATERIALS) hook(m); const O = place.opaque; const nc = q.cast === 0 ? { noShadow: 1 } : {};
     const tk = place.treeKinds(); this.tNear = tk.map(v => v.map(t => new Bunch([[t.near.trunk, faded(place.bark, 'treeN')], [t.near.leaves, faded(place.leaf, 'treeN')]], Math.ceil(k * 1.1), scene))); this.tFar = tk.map(v => v.map(t => new Bunch([[t.far, faded(place.leaf, 'treeF'), { far: 1 }]], 900, scene)));
@@ -44,7 +44,7 @@ export class Props {
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, uniforms: { uNight: U.uNight, uLamp: U.uLamp }, vertexShader: 'attribute vec4 aP;varying vec2 v;varying float k;uniform float uNight;void main(){v=position.xy;vec4 p=viewMatrix*vec4(aP.xyz,1.);float d=-p.z;float s=(.55+d*.0075)*aP.w;k=smoothstep(1.,4.,d)*exp(-d*.0011)*min(1.+d*.004,1.9);p.xyz*=1.-.35/max(d,1.);p.xy+=position.xy*s*vec2(5.4,1.9);gl_Position=uNight<.2||d<1.?vec4(2.,2.,2.,1.):projectionMatrix*p;}', fragmentShader: 'varying vec2 v;varying float k;uniform float uNight;uniform vec3 uLamp;void main(){vec2 q=vec2(v.x*2.85,v.y);float r=length(q);float e=max(1.-abs(v.x),0.);float c=exp(-r*r*80.)*9.+exp(-r*r*7.)*.55*max(1.-r,0.)+.16*exp(-r*2.6)*max(1.-r,0.)+.22*exp(-v.y*v.y*1400.)*e*e*e;if(c<.002)discard;gl_FragColor=vec4(mix(uLamp*uLamp*1.25,uLamp*.75+.25,exp(-r*r*40.))*c*k*uNight,0.);}' });
     m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; const o = this.halo = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 20; o.userData.noBake = true; this.scene.add(o);
   }
-  landmarks() { if (this.lm) return; this.lm = []; const L = this.place.buildLandmarks({ landmarks: this.J.landmarks, bridge: this.J.bridge, night: 0 }); for (const l of L) for (const m of l.meshes) { m.castShadow = m.receiveShadow = true; for (const x of [].concat(m.material)) hook(x); this.scene.add(m); this.lm.push(m); } }
+  landmarks() { if (this.lm) return; ph('build: landmarks'); this.lm = []; const L = this.place.buildLandmarks({ landmarks: this.J.landmarks, bridge: this.J.bridge, night: 0 }); for (const l of L) for (const m of l.meshes) { m.castShadow = m.receiveShadow = true; for (const x of [].concat(m.material)) hook(x); this.scene.add(m); this.lm.push(m); } }
   setTrack(tr) {
     const g = this.tracked; for (const o of g.children) if (o.isInstancedMesh) o.dispose(); else if (o.geometry !== this.cR && o.geometry !== this.cL) o.geometry.dispose(); g.clear(); { const on = (x, z, m) => tr.alts.length > 0 && !!tr.onAlt(x, z, m); this.offRoad = on; this.treesA = this.trees.filter(t => !on(t.x, t.z, 1.4)); this.lampsA = this.lamps.filter(l => !on(l.p.x, l.p.z, .6)); this.sigA = this.sig.filter(l => !on(l.x, l.z, .6)); const a = this.halo.geometry.attributes.aP; this.lamps.forEach((l, i) => { a.setW(i, on(l.p.x, l.p.z, .6) ? 0 : l.k === 1 ? .7 : 1); }); a.needsUpdate = true; } this.crowd(tr); this.clearCars(); this.settle(tr); this.furnish(tr); const pl = this.place, O = pl.opaque; this.tr = tr; const add = (ge, x, y, z, r) => { const m = new THREE.Mesh(ge, O); m.position.set(x, y, z); m.rotation.y = r; m.castShadow = m.receiveShadow = true; g.add(m); return m; };
     const gz = s => { const p = tr.pos(s), i = Math.round(s / 2), w = 2 * Math.max(tr.at(tr.lim[0], s), tr.at(tr.lim[1], s)) + 1.6, G = pl.startGantry(w); add(geoOf(G), p.x, p.y, p.z, -p.h); return p; }; gz(tr.start); if (!tr.loop) gz(tr.finish); for (const o of overhead(tr, this.q)) g.add(o);

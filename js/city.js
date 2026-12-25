@@ -1,6 +1,6 @@
 // The real city: 7,000 buildings, the ground they stand on, streets, quays and the fjord, all from map data.
 import * as THREE from '../lib/three.module.min.js';
-import { U, attach } from './gfx.js';
+import { U, attach, ph } from './gfx.js';
 import { makeTextures, METRES, L, SHOPW, SHOPF } from './tex.js';
 export async function loadCity(url, onP) {
   const res = await fetch(url), total = +res.headers.get('content-length') || 7.6e6, rd = res.body.getReader(), ch = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); got += value.length; onP?.(Math.min(1, got / total)); }
@@ -140,6 +140,7 @@ const FACADE = /* glsl */`
 `;
 function signs() { const W = SHOPS, c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 1024); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; W.forEach((t, i) => { x.font = `${i % 3 === 1 ? 'italic ' : ''}${[700, 600, 800][i % 3]} ${i % 2 ? 38 : 42}px Archivo,Arial,sans-serif`; try { x.fontStretch = i % 3 ? 'normal' : 'expanded'; x.letterSpacing = i % 2 ? '3px' : '0px'; } catch { } x.fillText(t, 256, i * 64 + 35, 490); }); const t = new THREE.CanvasTexture(c); t.flipY = false; t.anisotropy = 8; t.colorSpace = THREE.NoColorSpace; return t; }
 export function buildCity(J, T, scene) {
+  ph('build: city');
   const A = J.A, n = J.nv, pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), no = new Int8Array(n * 4), mm = new Uint8Array(n * 4), co = new Uint8Array(n * 4);
   for (let i = 0; i < n; i++) { pos[i * 3] = A.px[i]; pos[i * 3 + 1] = A.py[i]; pos[i * 3 + 2] = A.pz[i]; uv[i * 2] = A.u[i]; uv[i * 2 + 1] = A.v[i]; for (let k = 0; k < 3; k++) no[i * 4 + k] = A['n' + k][i]; for (let k = 0; k < 4; k++) { mm[i * 4 + k] = A['m' + k][i]; co[i * 4 + k] = A['c' + k][i]; } }
   const ix = A.i, mat = surface({}, { name: 'city', uniforms: { ...T, uSign: { value: signs() } }, vp: 'attribute vec2 aU;attribute vec4 aM;attribute vec4 aC;varying vec2 vU;flat varying vec4 vMt;flat varying vec4 vCol;', vn: 'objectNormal=normal*vec3(.08,.02,.08);', wn: 'normalize(normal)', vs: 'vU=aU*.02;vMt=aM;vCol=aC;', fp: 'varying vec2 vU;flat varying vec4 vMt;flat varying vec4 vCol;uniform sampler2D uSign;uniform highp sampler2DArray uShop;vec4 tcg(int l,vec2 m,vec2 a,vec2 b){float k=1./MET[l];return textureGrad(uTc,vec3(m*k,float(l)),a*k,b*k);} vec3 tng(int l,vec2 m,vec2 a,vec2 b){float k=1./MET[l];vec3 t=textureGrad(uTn,vec3(m*k,float(l)),a*k,b*k).xyz;return vec3(t.xy*2.-1.,t.z);}const vec2 SHW[15]=vec2[15](' + SHOPW.map(w => `vec2(${w[0].toFixed(2)},${w[1].toFixed(2)})`).join(',') + ');const float SHF=' + SHOPF.toFixed(2) + ',SHK=' + (104 * T.uShop.value.image.width / 448).toFixed(1) + ';', fs: FACADE });
@@ -195,6 +196,7 @@ void grass(vec2 q,vec2 xz){ vec4 t=gtc(8,q),t2=gts(8,q*.23+.4,.23); vec3 n=gtn(8
  }
  sR=.95; sN=vec3(n.xy*.5,1.); }`;
 export function buildLand(J, T, land, scene, stride = 1) {
+  ph('build: land');
   const g = land.g, mask = { uMask: { value: null }, uMaskOn: { value: 0 } };
   const mat = surface({}, { name: 'ground', reflects: true, uniforms: { ...T, ...mask }, fp: 'uniform sampler2D uMask;uniform float uMaskOn;' + GROUND_FN, fs: /* glsl */`
     vec2 xz=vFogW.xz,u=picUv(xz); vec2 lw=landAt(xz); bool in_=u.x>.002&&u.x<.998&&u.y>.002&&u.y<.998; vec4 a=texture2D(uGA,u),gb4=texture2D(uGB,u); float mk=texture2D(uMask,u).r; if(!in_)a=vec4(0.,1.,step(.5,lw.y),1.); vec3 sd=(a.rgb*2.-1.)*8.; if(!in_)sd=vec3(-8.,lw.y<.5?4.:-4.,lw.y>.5?4.:-4.);

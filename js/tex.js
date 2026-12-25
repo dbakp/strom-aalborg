@@ -1,6 +1,6 @@
 // Surface textures painted on the graphics card at start: colour + roughness, and normal + height, one layer per material.
 import * as THREE from '../lib/three.module.min.js';
-import { JOBS } from './gfx.js';
+import { JOBS, ph, PROF } from './gfx.js';
 export const L = { brick: 0, plaster: 1, concrete: 2, pantile: 3, slate: 4, asphalt: 5, slabs: 6, setts: 7, grass: 8, boards: 9, gravel: 10 }, N = 11;
 export const METRES = [1.92, 4, 4, 2.07, 2.4, 3, 2.5, 2, 4, 2, 4];
 const PAT = /* glsl */`
@@ -94,7 +94,7 @@ function shops(r, size) {
   const W = size >= 512 ? 448 : 224, H = W / 2, n = SHOPW.length, rt = new THREE.WebGLArrayRenderTarget(W, H, n * 3, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }), t = rt.texture; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(4, r.capabilities.getMaxAnisotropy());
   const src = ROOMS.slice(ROOMS.indexOf('h1=ih(id,41.);') + 14, ROOMS.lastIndexOf('  }')).split(/^  (?:if\(T==|\}else)[^\n]*$/m).slice(1), body = k => src[k < 13 ? k : k === 13 ? 13 : 9], head = ROOMS.slice(0, ROOMS.indexOf('// g: a point'));
   const sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
-  const mat = k => new THREE.ShaderMaterial({ uniforms: { uMode: { value: 0 }, uP: { value: new THREE.Vector3(SHOPW[k][0], SHOPW[k][1], k === 13 ? 2 : 1) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', depthTest: false, depthWrite: false, blending: THREE.NoBlending, fragmentShader: `precision highp float;varying vec2 vUv;uniform int uMode;uniform vec3 uP;
+  const mat = k => new THREE.ShaderMaterial({ name: 'shop' + k, uniforms: { uMode: { value: 0 }, uP: { value: new THREE.Vector3(SHOPW[k][0], SHOPW[k][1], k === 13 ? 2 : 1) } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', depthTest: false, depthWrite: false, blending: THREE.NoBlending, fragmentShader: `precision highp float;varying vec2 vUv;uniform int uMode;uniform vec3 uP;
 float n1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ih(vec2 p,float k){uvec2 q=uvec2(ivec2(floor(p*8.+.5)));uint n=q.x*1597334677u^q.y*3812015801u^uint(k*16.)*2654435769u;n=(n^(n>>16))*2246822519u;n=(n^(n>>13))*3266489917u;n^=n>>16;return float(n>>8)/16777216.;}
 vec3 ware(float h){return h<.25?vec3(.44,.37,.27):h<.42?vec3(.30,.085,.055):h<.57?vec3(.055,.10,.18):h<.70?vec3(.05,.048,.045):h<.86?vec3(.36,.22,.08):vec3(.07,.145,.095);}
@@ -106,14 +106,16 @@ void main(){ const int T=${k}; float y0=mix(${SHOPY[0].toFixed(2)},${(SHOPY[0] +
   {${body(k)}}
   float e=clamp(max(zL.r,max(zL.g,zL.b))/1.2,0.,1.); if(uMode==0) gl_FragColor=vec4(sqrt(zR),e); else if(e>.55||(e>.03&&zK>.5)) gl_FragColor=vec4(sqrt(zK>.5?max(zG,0.):zL/max(e*1.2,.01)*.8*e),.5+.5*e); else gl_FragColor=vec4(sqrt(max(zG,0.)),.5*zK); }` });
   // one trade at a time, so the page stays alive while the chip works
-  t.generateMipmaps = false; const job = (async () => { for (let k = 0; k < n; k++) { const m = q.material = mat(k), was = r.getRenderTarget(); for (let j = 0; j < 3; j++) { m.uniforms.uMode.value = j; if (k === n - 1 && j === 2) t.generateMipmaps = true; r.setRenderTarget(rt, k * 3 + j); r.render(sc, cam); } r.setRenderTarget(was); m.dispose(); await new Promise(f => setTimeout(f, 0)); } q.geometry.dispose(); })();
+  t.generateMipmaps = false; const job = (async () => { for (let k = 0; k < n; k++) { const m = q.material = mat(k), was = r.getRenderTarget(), t0 = PROF && performance.now(); for (let j = 0; j < 3; j++) { m.uniforms.uMode.value = j; if (k === n - 1 && j === 2) t.generateMipmaps = true; r.setRenderTarget(rt, k * 3 + j); r.render(sc, cam); } r.setRenderTarget(was); m.dispose(); if (PROF) { PROF.sync(); PROF.task('shop rooms (45 layers)', performance.now() - t0); } await new Promise(f => setTimeout(f, 0)); } q.geometry.dispose(); })();
   JOBS.push(job); return t;
 }
 export function makeTextures(r, size) {
+  ph('build: ground patterns');
   const mk = () => { const t = new THREE.WebGLArrayRenderTarget(size, size, N, { depthBuffer: false, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true }); t.texture.wrapS = t.texture.wrapT = THREE.RepeatWrapping; t.texture.anisotropy = Math.min(8, r.capabilities.getMaxAnisotropy()); return t; };
   const col = mk(), nor = mk(), sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); q.frustumCulled = false; sc.add(q);
-  const M = main => new THREE.ShaderMaterial({ uniforms: { L: { value: 0 }, px: { value: 1 / size } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 vUv;uniform int L;uniform float px;${PAT}void main(){${main}}`, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-  const a = M('float h;gl_FragColor=pat(L,vUv,h);'), b = M('float h,x,y;pat(L,vUv,h);pat(L,fract(vUv+vec2(px,0.)),x);pat(L,fract(vUv+vec2(0.,px)),y);vec3 n=normalize(vec3((h-x)*2.4,(h-y)*2.4,1.));gl_FragColor=vec4(n.xy*.5+.5,h,1.);');
+  const M = (name, main) => new THREE.ShaderMaterial({ name, uniforms: { L: { value: 0 }, px: { value: 1 / size } }, vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 vUv;uniform int L;uniform float px;${PAT}void main(){${main}}`, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
+  const a = M('pattern', 'float h;gl_FragColor=pat(L,vUv,h);'), b = M('patternN', 'float h,x,y;pat(L,vUv,h);pat(L,fract(vUv+vec2(px,0.)),x);pat(L,fract(vUv+vec2(0.,px)),y);vec3 n=normalize(vec3((h-x)*2.4,(h-y)*2.4,1.));gl_FragColor=vec4(n.xy*.5+.5,h,1.);');
   for (let i = 0; i < N; i++) { a.uniforms.L.value = b.uniforms.L.value = i; q.material = a; r.setRenderTarget(col, i); r.render(sc, cam); q.material = b; r.setRenderTarget(nor, i); r.render(sc, cam); } r.setRenderTarget(null); a.dispose(); b.dispose();
-  return { uTc: { value: col.texture }, uTn: { value: nor.texture }, uShop: { value: shops(r, size) } };
+  ph('build: shop rooms set up'); const uShop = { value: shops(r, size) }; ph('build: land data');
+  return { uTc: { value: col.texture }, uTn: { value: nor.texture }, uShop };
 }

@@ -1,7 +1,7 @@
 // The race road itself: asphalt or stone, paint, kerbs, and the barriers that close it off.
 import * as THREE from '../lib/three.module.min.js';
 import { surface, GROUND_FN } from './city.js';
-import { U } from './gfx.js';
+import { U, ph } from './gfx.js';
 const GROUND = /* glsl */`
     vec2 u=picUv(xz); vec4 a=texture2D(uGA,u); vec3 sd=(a.rgb*2.-1.)*8.; float yd=texture2D(uGB,u).b; vec2 q=vec2(vR.x,vR.y);`;
 // the strip a road needs, so the land under it can give way
@@ -9,6 +9,7 @@ export function roadMask(r, list) { const P = [], I = [], u = U.uPic.value; for 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: 'void main(){gl_FragColor=vec4(1.);}' })); m.frustumCulled = false; const s = new THREE.Scene(); s.add(m); const rt = new THREE.WebGLRenderTarget(4096, 4096, { format: THREE.RedFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); r.setRenderTarget(rt); r.clear(); r.render(s, new THREE.Camera()); r.setRenderTarget(null); g.dispose(); m.material.dispose(); return rt; }
 // main: this is a way round, belonging to that track. roam: only the street itself, no race around it
 export function buildRoad(tr, T, r, land, main, roam) {
+  ph('build: road');
   const near = {}, inMain = (x, z, m) => { main.near(x, z, null, near); return Math.abs(near.d) < main.at(main.lim[near.d > 0 ? 1 : 0], near.s) - m; }; // a way round (main given) gives way to the main road
   const g = new THREE.Group(), n = tr.n, rows = tr.loop ? n + 1 : n, P = [], N = [], A = [], B = [], I = [], cols = 10; const p = {}; const zs = tr.zs;
   for (let i = 0; i < rows; i++) { const j = tr.i(i), s = i * 2, h = tr.h[j], hw = tr.hw[j], L = Math.max(hw * .6, tr.l[j]), R = Math.max(hw * .6, tr.r[j]), c = Math.cos(h), q = Math.sin(h), y = tr.y[j]; const hl = Math.min(hw, L - .05), hr = Math.min(hw, R - .05); let zd = 99; for (const z of zs) { let e = s - z; if (tr.loop) { if (e > tr.len / 2) e -= tr.len; if (e < -tr.len / 2) e += tr.len; } if (Math.abs(e) < Math.abs(zd)) zd = e; } zd = Math.max(-99, Math.min(99, zd));
