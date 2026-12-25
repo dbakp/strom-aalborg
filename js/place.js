@@ -76,6 +76,9 @@ const opaqueFn=s=>{VS(s);
   .replace('#include <roughnessmap_fragment>','float roughnessFactor=gR;').replace('#include <metalnessmap_fragment>','float metalnessFactor=gM;')
   .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=pBump(normal,-vViewPosition,gH);')
   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  #ifdef USE_FOG
+  {float q=length(vViewPosition)*uPx*13.;gE/=1.+q*q;} // on a phone the head of a far lamp is thinner than a pixel: its glow (props.js) stands for it
+  #endif
   if(gE>0.)totalEmissiveRadiance+=diffuseColor.rgb*gE;
   else if(vSf.w>0.){float up=max(vUvM.y,0.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.46)*uNightP*vSf.w*(exp(-up*.085)*(.62+.38*cos(vUvM.x*.92))*1.15+.10);}`)};
 export const opaque=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),'opaque',opaqueFn);

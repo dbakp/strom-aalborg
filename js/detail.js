@@ -127,7 +127,7 @@ const SOLID = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-
  else if(kd<7.5){ sCol*=.70+.55*dU.y; sCol+=c*vec3(.9,1.,.3)*max(-dot(W,uSun),0.)*.25; sR=.62; }
  else if(kd<8.5){ // window panes: a dim room, a curtain, the sky on the glass
    vec2 p=dU; float s=dh(vec2(lv*3.7+floor(dC.r*255.),floor(wp.y/2.9)+lv)), cur=smoothstep(.30,.24,min(p.x,1.-p.x))*step(.35,s); vec3 rm=vec3(.055,.05,.045)*(1.1-.6*p.y); vec3 cu=vec3(.42,.40,.36)*(.75+.25*sin(p.x*70.)*nr); sCol=mix(rm,cu,cur*.7)+vec3(.05,.06,.065); sR=.05; sM=.42; float on=step(3.5,lv); vec3 lc=mix(vec3(1.,.55,.22),vec3(1.,.80,.56),s); sEm=on*nt*lc*mix(.62-.35*p.y+.3*smoothstep(.35,.0,length(p-vec2(.5,.16))),.34,cur); sN=normalize(W+T*(s-.5)*.03+H*(fract(s*7.)-.5)*.03); }
- else if(kd<9.5){ float fl=lv>6.5?step(.14,dh(vec2(floor(uTime*11.),3.)))*.9+.1:1.; sCol=mix(mix(vec3(.55),c,.12),c*.5,nt); sR=.2; sEm=(c*c*.9+c*.35+.05)*nt*(2.+lv*1.05)*fl; }
+ else if(kd<9.5){ float fl=lv>6.5?step(.14,dh(vec2(floor(uTime*11.),3.)))*.10+.90:1.; sCol=mix(mix(vec3(.55),c,.12),c*.5,nt); sR=.2; sEm=(c*c*.9+c*.35+.05)*nt*(2.+lv*1.05)*fl; }
  else if(kd<10.5){ vec3 t=texture2D(uSheet,dU).rgb; t*=t; float lu=max(t.r,max(t.g,t.b)); sCol=t*c*(.9+.15*g)*(lv>3.5?.42:1.); sR=lv>3.5?.22:.5; sEm=t*smoothstep(.12,.6,lu)*nt*lv*1.35; sCol*=1.-.6*nt*step(1.5,lv); }
  else if(kd<11.5){ sCol=mix(c,vec3(.8),.5)*.8; sR=.3; sEm=c*nt*(1.+lv*1.3); }
  else if(kd<12.5){ sCol*=.86+.2*g; sR=.30; sM=.92; }
