@@ -1,7 +1,8 @@
 #!/bin/bash
-# The whole regression set, one test after another, one browser at a time. PORT=8161 test/all.sh [name ...]
+# The whole regression set, one test after another, one browser at a time. PORT=8163 test/all.sh [name ...]
+# On a phone picture: start a second server that forces it, FORCE='{"q":"phone"}' node test/serve.mjs . 8173, and run PORT=8173 test/all.sh (add "noext":1 for a chip without the optional extensions)
 # One line per test: name, pass or fail, seconds. What each test printed is kept in ${OUT:-/tmp/strom-all}/NAME.log. Exit code: the number of tests that failed.
-cd "$(dirname "$0")/.." || exit 99; export PORT="${PORT:-8161}"; OUT="${OUT:-/tmp/strom-all}"; mkdir -p "$OUT"; LOCK=/tmp/browser2.lock; bad=0
+cd "$(dirname "$0")/.." || exit 99; export PORT="${PORT:-8163}"; OUT="${OUT:-/tmp/strom-all}"; mkdir -p "$OUT"; LOCK="${LOCK:-/tmp/browser.lock}"; bad=0
 # a test fails if it ends with an error code, is killed by the clock, or prints an error of the page, a failed check or a lost browser
 BADWORDS='^ERR|^FAIL|^CON |^ *FAIL |TimeoutError|Timeout [0-9]+ms exceeded|browser has been closed|Target closed|TypeError|ReferenceError|errors [1-9]|failed checks [1-9]|context lost|Context Lost'
 run() { local name="$1"; shift; local log="$OUT/${name// /_}.log" t0=$SECONDS; flock "$LOCK" timeout 550 "$@" > "$log" 2>&1; local rc=$? s=$((SECONDS - t0)) why=""
@@ -23,4 +24,6 @@ want town && run town node test/town.mjs
 want tilt && run tilt node test/tilt.mjs
 want crash && run crash node test/crash.mjs
 want handle && CHECK=1 run handle node test/handle.mjs
+want life && run life node test/life.mjs
+want diag && run diag node test/diag.mjs
 echo "$bad failed"; exit $bad

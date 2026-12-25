@@ -1,9 +1,10 @@
+// What lies on the chip, listed: live programs by name, pictures by size, geometry by owner. node test/chiplist.mjs [q]
 import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright');
 const Q = process.argv[2] || 'low';
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] }), cx = await b.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), p = await cx.newPage();
 p.on('pageerror', e => console.log('ERR', e.stack.slice(0, 600)));
 await p.addInitScript(() => { const o = JSON.parse; window.__json = []; });
-await p.goto(`http://localhost:8163/index.html?still&lang=en&prof=1&q=${Q}`); await p.waitForFunction('window.__ready', null, { timeout: 400000 });
+await p.goto(`http://localhost:${process.env.PORT || 8163}/index.html?still&lang=en&prof=1&q=${Q}`); await p.waitForFunction('window.__ready', null, { timeout: 400000 });
 const f = () => p.evaluate(() => { const P = window.__prof, mb = v => +(v / 1048576).toFixed(1); const tex = [...P.mem.values()].filter(e => e.k !== 'buf').sort((a, b) => b.by - a.by).map(e => `${mb(e.by)} ${e.l} [${e.ph}]`); const bufs = [...P.mem.values()].filter(e => e.k === 'buf').sort((a, b) => b.by - a.by); const g = STROM.g;
   // geometry by owner
   const G = {}; const seen = new Set(); let cpu = 0; g.scene.traverse(o => { const q = o.geometry; if (!q || seen.has(q)) return; seen.add(q); let by = 0; for (const k in q.attributes) { const a = q.attributes[k], d = a.isInterleavedBufferAttribute ? a.data : a; if (d.array && !seen.has(d)) { seen.add(d); by += d.array.byteLength; } } if (q.index) by += q.index.array.byteLength; let top = o; while (top.parent && top.parent !== g.scene) top = top.parent; const k = (top.name || top.type) + '/' + (o.name || [].concat(o.material)[0]?.name || [].concat(o.material)[0]?.type); G[k] = (G[k] || 0) + by; cpu += by; });
