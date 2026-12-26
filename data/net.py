@@ -201,6 +201,12 @@ for k,q,w,g in W:
 log('zebras',nz)
 AP=AS;keep=[p for p in paint if AP.contains(p)];cutp=[p.intersection(AP) for p in paint if not AP.contains(p) and AP.intersects(p)];O['paint']=[x for p in keep+cutp for x in poly(p) if x.area>.02]
 log('paint',len(O['paint']))
+# blue fields where a cycle track crosses the carriageway, as the map has them
+BL=[]
+for e in D['h']:
+    if e['t']!='n' and e['g'].get('highway')=='cycleway' and e['g'].get('cycleway')=='crossing' and 'p' in e:
+        q=LineString(np.array(e['p'],float).reshape(-1,2)/10).buffer(.95,cap_style='flat',join_style='mitre').intersection(AP);BL+=[x for x in poly(q) if x.area>.5]
+O['blue']=BL;log('blue cycle fields',len(BL))
 O['clear']=U([C,CORE,DK['out'].buffer(.4),Point(decks.TUN[:2]).buffer(24)]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
 O['way']=[(k,q,w,{t:g.get(t) for t in('name','oneway','surface','bridge')}) for k,q,w,g in car+srv+ped]
 pickle.dump(O,open('data/net.bin','wb'));print({k:round(sum(x.area for x in O[k])) for k in NAMES})
