@@ -102,7 +102,7 @@ export class Roam {
   // every parked car can be pushed: it slides with its brakes on, rocks on its springs and stays where it ends
   parkUp(D, park) {
     const G = this.pg = new Map(); this.BL = D.bod = []; this.BP ??= Array.from({ length: 30 }, () => body()); this.lv2 = [];
-    for (const c of park) this.parkIn(c, 1);
+    this.PK = []; for (const c of park) { this.parkIn(c, 1); if (c.b) this.PK.push(c.b); }
   }
   // a parked car comes, or goes again with its tile. was: its round posts are there already
   parkIn(c, was) {
