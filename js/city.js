@@ -201,7 +201,7 @@ vec2 gDx,gDy; vec4 gts(int l,vec2 m,float s){float k=1./MET[l];return textureGra
 // smooth noise on whole numbers only, safe on every chip
 float gN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ih(i,3.),ih(i+vec2(1.,0.),3.),f.x),mix(ih(i+vec2(0.,1.),3.),ih(i+vec2(1.,1.),3.),f.x),f.y); }
 void asphalt(vec2 q,vec2 xz){ vec4 t=gtc(5,q),t2=gts(1,q*.37+.7,.37); vec3 n=gtn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)),big=gN(xz*.031+7.); // stretches laid in different years
- sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(1.),min(uNight*1.6,1.))*mix(t.rgb,t2.rgb,.30)*2.*(.80+.42*f)*mix(1.,.74,pt)*mix(.76,1.22,smoothstep(.30,.70,big)); sR=mix(.80,.88,uNight); sN=vec3(n.xy*.55,1.); }
+ sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(.86),min(uNight*1.6,1.))*mix(t.rgb,t2.rgb,.30)*2.*(.80+.42*f)*mix(1.,.74,pt)*mix(.76,1.22,smoothstep(.30,.70,big)); sR=mix(.80,.88,uNight); sN=vec3(n.xy*.55,1.); }
 // what traffic and weather do to a street. d: metres in from the kerb, nr: 1 near the eye, 0 far off
 void driven(vec2 xz,float d,float aa,float nr){ float lane=gN(xz*.11+3.),in_=smoothstep(7.6,5.6,d);
  float w=(exp(-pow(abs((d-1.05)*2.1),2.))+exp(-pow(abs((d-2.65)*2.1),2.)))*in_*(.55+.55*lane); sCol*=1.-.27*w; sR-=.20*w; sN.xy*=1.-.45*w; // wheel tracks, polished dark
