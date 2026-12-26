@@ -73,17 +73,17 @@ for a in _J['arrays']:
     if a['k'] in('px','py','pz','u','v','N','M','C','i'): AR[a['k']]=undo(b,a,[c['c'] for c in CJ])
 import tiles;keep=[i for i,c in enumerate(CJ) if tiles.kept((round((c['k'][0]+2400)/300),round((c['k'][1]+2100)/300)))]
 grp={};files=[]
-for k in keep: b=CJ[k]['b'];grp.setdefault((int(((b[0]+b[3])/2+2400)//900),int(((b[2]+b[5])/2+2100)//900)),[]).append(k)
+for k in range(len(CJ)): b=CJ[k]['b'];grp.setdefault((0 if k in keep else 1,int(((b[0]+b[3])/2+2400)//900),int(((b[2]+b[5])/2+2100)//900)),[]).append(k)
 for f in os.listdir('assets/w'):
-    if f.startswith('c'): os.remove('assets/w/'+f)
-for (a,b),L in sorted(grp.items()):
+    if f[0] in 'cd': os.remove('assets/w/'+f)
+for (hid,a,b),L in sorted(grp.items()):
     Q=Pack();vs=[];ii=[];cs=[]
     for k in L: # corners in the order of data/pack.py
         c=CJ[k];vs.append(slice(c['v'],c['v']+c['n']));ii.append(AR['i'][c['i']:c['i']+c['c']]);cs.append({'x':0,'z':0,'n':c['n'],'c':c['c'],'f':c['f'],'b':c['b']})
     for k in('px','py','pz','u','v'): Q.back(k,np.concatenate([AR[k][s] for s in vs]))
     for k in 'NMC': Q.same(k,np.concatenate([AR[k][s] for s in vs]))
-    Q.high('i',np.concatenate(ii),[c['c'] for c in cs]);Q.write(dict(cells=cs),f'assets/w/c{a}{b}.png');files.append([f'c{a}{b}',L])
-print('middle for the way back',len(files),'files',sum(os.path.getsize('assets/w/'+f+'.png') for f,_ in files))
+    Q.high('i',np.concatenate(ii),[c['c'] for c in cs]);Q.write(dict(cells=cs),f'assets/w/{"cd"[hid]}{a}{b}.png');files.append([f'{"cd"[hid]}{a}{b}',L,hid])
+print('middle for the way back',len(files),'files',sum(os.path.getsize('assets/w/'+f+'.png') for f,*_ in files))
 meta=dict(files=files,names=S['names'],sig=S['sig'],places=S['places'],box=S['box'],dk=S['dk'],gt=gates,plates=json.load(open('data/wide/plates.json')),stops=N['stops'],BD=N['BD'],ctl=N['ctl'],heads=N['heads'],lights=N['lights'],grid=dict(x0=float(B['x0']),z0=-float(B['n0']),s=B['s'],w=B['w'],h=B['h']),tiles=T,gx=GX,gz=-GN,ts=TS,keep=keep,places2=MT['places'],nn=len(n),ne=len(E))
 raw_=P.write(meta,'assets/w/base.png');print('base',raw_,'->',os.path.getsize('assets/w/base.png'),'tiles',len(T),'signs',len(G),'gates',len(gates))
 # ---- the overview: eight metres a dot
