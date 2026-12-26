@@ -81,7 +81,7 @@ def run_city(D,NET,PS_,bx,bn,mine,pad=150.):
         ("a['p'][:,0]=np.round(P_[:,0]/.08)","a['p'][:,0]=np.round((P_[:,0]-OX_(k))/.08)"),("a['p'][:,2]=np.round(P_[:,2]/.08)","a['p'][:,2]=np.round((P_[:,2]-OZ_(k))/.08)"),("meta.append({'v':vb","meta.append({'k':k,'v':vb"),(";open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)",'')])
     a=wall.index("for k_,p_,l_ in(('spritten'");b=wall.index('buf=bytearray()');wall=wall[:a]+wall[b:]
     SZ=BLK+2*pad;PX=.75;M=int(round(SZ/PX/2))*2;ns={'D':D,'RT':RT,'__name__':'city'};exec(compile(head,'data/city.py (block, head)','exec'),ns)
-    ns.update(log=lambda *a:None,X0=bx-pad,N1=bn+pad,SZ=SZ,M=M,PX=PX,H=H,NET=NET,BX_=bx,BN_=bn,BLK_=BLK,NEAR_=150.,MINE_=mine,OX_=lambda k:bx+k[0]*396+198,OZ_=lambda k:-(bn-k[1]*396-198));z=np.zeros((M,M),np.uint8);ns.update(road=z,pave=z,wat=z,rt=None)
+    ns.update(log=lambda *a:None,X0=bx-pad,N1=bn+pad,SZ=SZ,M=M,PX=PX,H=H,NET=NET,BX_=bx,BN_=bn,BLK_=BLK,NEAR_=150.,MINE_=mine,OX_=lambda k:bx+k[0]*396+198,OZ_=lambda k:-(bn-k[1]*396-198));z=np.zeros((M,M),np.uint8);ns.update(a=np.zeros(0,np.uint8),road=z,pave=z,wat=z,rt=None)
     exec(compile(px_,'data/city.py (block, pictures)','exec'),ns);exec(compile(prep,'data/city.py (block, houses)','exec'),ns);wc=compile(wall,'data/city.py (block, walls)','exec');exec(wc,ns)
     # the same houses once more for the far view: no sheds, plain outlines, no eaves, chimneys or dormers. Same dice for every house, so colour, style and roof are the same
     from shapely import affinity
