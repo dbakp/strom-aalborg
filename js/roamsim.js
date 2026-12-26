@@ -23,42 +23,48 @@ export class Calm {
     const F = () => new Float32Array(CN + 4); this.D = D; this.ce = []; this.cd = []; this.x = F(); this.z = F(); this.tx = F(); this.tz = F(); this.vm = F(); this.k = F(); this.cc = F(); this.kd = new Uint8Array(CN + 4); this.at = F(); this.sm = F(); this.sn = F(); this.sh = F(); this.ox = new Float32Array(240); this.oz = new Float32Array(240); this.or = new Float32Array(240); this.ck = new Int32Array(80); this.on = 0;
     this.o = {}; this.r = {}; this.g = [0, 0]; this.tm = new Float32Array(16); this.reset();
   }
-  reset() { this.n = 0; this.m = 0; this.t = 0; this.es = 0; this.nu = 0; this.v = 0; this.acc = CALM.acc[0]; this.max = 9; this.ea = 0; this.wf = 0; this.full = 0; this.lv = 0; this.pn = -1; this.pf = null; this.pd = 1; this.pt = 0; this.ps = 0; this.arm = true; this.since = 99; this.tu = null; this.still = 0; this.wait = 0; this.why = ''; this.kt = 0; this.end = false; this.bl = 1e9; this.ce.length = this.cd.length = 0; this.lx = 1e9; this.nd = 0; this.sx = undefined; this.st = 0; this.lk = 0; this.wt = 0; this.pe = this.le = null; }
+  reset() { this.n = 0; this.m = 0; this.t = 0; this.es = 0; this.nu = 0; this.v = 0; this.acc = CALM.acc[0]; this.max = 9; this.ea = 0; this.wf = 0; this.full = 0; this.lv = 0; this.rt = null; this.rh = [Math.sin(this.D.c.a), -Math.cos(this.D.c.a)]; this.tl0 = -1; this.pt = 0; this.ps = 0; this.arm = true; this.since = 99; this.tu = null; this.still = 0; this.wait = 0; this.why = ''; this.kt = 0; this.end = false; this.bl = 1e9; this.ce.length = this.cd.length = 0; this.lx = 1e9; this.nd = 0; this.sx = undefined; this.st = 0; this.lk = 0; this.wt = 0; this.pe = this.le = null; }
   // nearest point of a street: s along it the way dir, d to the right of it
   pr(e, dir, x, z, o) { let b = 1e9; const p = e.p; for (let j = 1; j < e.c; j++) { const x0 = p[j * 2 - 2], z0 = p[j * 2 - 1], dx = p[j * 2] - x0, dz = p[j * 2 + 1] - z0, l = Math.hypot(dx, dz) || 1, t = cl(((x - x0) * dx + (z - z0) * dz) / (l * l), 0, 1), X = x - x0 - dx * t, Z = z - z0 - dz * t, q = X * X + Z * Z; if (q < b) { b = q; o.s = e.l[j - 1] + l * t; o.hx = dx / l * dir; o.hz = dz / l * dir; o.d = X * -o.hz + Z * o.hx; } } if (dir < 0) o.s = e.L - o.s; o.D = Math.sqrt(b); return o; }
   lane(e) { return e.ow || e.k > 2 ? 0 : Math.min(2.6, e.w * .24); }
   // which street, and how far along it. false: none here
   find() {
     const c = this.D.c, o = this.o, hx = Math.sin(c.a), hz = -Math.cos(c.a); let b = 1e9, bi = -1, bs = 0; for (let i = 0; i < Math.min(3, this.ce.length); i++) { this.pr(this.ce[i], this.cd[i], c.x, c.z, o); if (o.hx * hx + o.hz * hz < -.35 && this.wf > .5) continue; const q = o.D + i * .15; if (q < b) { b = q; bi = i; bs = o.s; this.d = o.d; this.al = o.hx * hx + o.hz * hz; } }
-    if (bi >= 0 && b < this.ce[bi].w * .5 + 7 && (this.al > -.2 || this.wf < .5) && !(this.wf > .5 && b > 3.5)) { if (bi) { this.ce.splice(0, bi); this.cd.splice(0, bi); if (this.pn >= 0 && this.ce[0] === this.pf) { this.pn = -1; this.arm = false; this.since = 0; } } this.s = bs; return true; }
-    const r = this.D.S.near(c.x, c.z, hx, hz, 17, this.r); if (!r || r.hx * hx + r.hz * hz < .1 && this.wf > .3 || Math.abs(r.d) > r.e.w * .5 + 6) { this.ce.length = this.cd.length = 0; return false; } this.ce.length = this.cd.length = 1; this.ce[0] = r.e; this.cd[0] = r.dir; this.s = r.dir > 0 ? r.s : r.e.L - r.s; this.d = r.d; this.al = r.hx * hx + r.hz * hz; return true;
+    if (bi >= 0 && b < this.ce[bi].w * .5 + 7 && (this.al > -.2 || this.wf < .5) && !(this.wf > .5 && b > 3.5)) { if (bi) { this.ce.splice(0, bi); this.cd.splice(0, bi); } this.s = bs; return true; }
+    const r = this.D.S.near(c.x, c.z, hx, hz, 17, this.r); if (!r || r.hx * hx + r.hz * hz < .1 && this.wf > .3 || Math.abs(r.d) > r.e.w * .5 + 6) { this.ce.length = this.cd.length = 0; return false; } this.ce.length = this.cd.length = 1; this.rt = null; this.rh[0] = r.hx; this.rh[1] = r.hz; this.ce[0] = r.e; this.cd[0] = r.dir; this.s = r.dir > 0 ? r.s : r.e.L - r.s; this.d = r.d; this.al = r.hx * hx + r.hz * hz; return true;
   }
-  // the ways out of node nd for whoever comes along e: straight on (this.se, this.sd), and the one on the side sg (this.we, this.wd)
-  ways(e, dir, nd, sg) {
-    const S = this.D.S, o = this.o; S.at(e, dir > 0 ? e.L : 0, o); if (e.L > 6) S.at(e, dir > 0 ? e.L - 3 : 3, o); const ix = o.hx * dir, iz = o.hz * dir; let bv = -9, wv = 9; this.se = this.we = null; this.n3 = 0; this.big = 9; this.sa = this.wa = 0;
-    for (const [f, d] of S.out[nd]) { if (f === e || f.k > 4) continue; if (f.k < 3) this.n3++; const no = f.ow && d < 0; if (f.k < 3) this.big = Math.min(this.big, f.k); S.at(f, d > 0 ? Math.min(8, f.L * .5) : Math.max(f.L - 8, f.L * .5), o); const fx = o.hx * d, fz = o.hz * d, dot = fx * ix + fz * iz, an = Math.atan2(fz * ix - fx * iz, dot), dead = f.L < 14 && S.out[d > 0 ? f.b : f.a].length < 2;
-      const v = dot - (f.k === 3 && e.k < 3 ? .95 : f.k === 4 && e.k !== 4 ? 1.7 : Math.abs(f.k - e.k) * .05) - (dead ? 1.2 : 0) - (no ? 1.4 : 0); if (v > bv) { bv = v; this.se = f; this.sd = d; this.sa = an; } if (sg && !dead) { const q = an * sg; if (q > .32 && q < 2.75) { const w = Math.abs(q - 1.35) + (f.k === 3 && e.k < 3 ? .6 : f.k === 4 && e.k !== 4 ? 1.2 : 0) + (no ? .9 : 0); if (w < wv) { wv = w; this.we = f; this.wd = d; this.wa = an; } } } }
-    if (this.we && this.we === this.se && Math.abs(this.sa) < .5) this.we = null; return this.se;
+  // straight on from node nd, for somebody who comes along e heading (hx, hz)
+  on1(e, nd, hx, hz) {
+    const S = this.D.S, o = this.o; let bv = -9; this.se = null; for (const [f, d] of S.out[nd]) { if (f === e || f.k > 4) continue; const no = f.ow && d < 0, dead = f.L < 14 && S.out[d > 0 ? f.b : f.a].length < 2, q = f.L < 12 ? this.far(f, d) : null; S.at(f, d > 0 ? Math.min(8, f.L * .5) : Math.max(f.L - 8, f.L * .5), o); let v = (o.hx * hx + o.hz * hz) * d; if (q) v = v * .5 + (q[0] * hx + q[1] * hz) * .5;
+      v -= (f.k === 3 && e.k < 3 ? .95 : f.k === 4 && e.k !== 4 ? 1.7 : Math.abs(f.k - e.k) * .05) + (dead ? 1.2 : 0) + (no ? 1.4 : 0); if (v > bv) { bv = v; this.se = f; this.sd = d; } } return this.se;
+  }
+  // where a short piece in the middle of a junction leads to
+  far(f, d) { const S = this.D.S, o = this.o, q = this.fq ??= [0, 0]; let b = -2; S.at(f, d > 0 ? f.L : 0, o); const x = o.hx * d, z = o.hz * d; q[0] = x; q[1] = z; for (const [g, u] of S.out[d > 0 ? f.b : f.a]) if (g !== f && g.k < 4 && !(g.ow && u < 0)) { S.at(g, u > 0 ? Math.min(8, g.L * .5) : Math.max(g.L - 8, g.L * .5), o); const v = (o.hx * x + o.hz * z) * u; if (v > b) { b = v; q[0] = o.hx * u; q[1] = o.hz * u; } } return q; }
+  // the way out of a junction on the side sg. Big junctions are many short pieces: it looks through them to the street behind. Returns { e, d, sg, nd, a } or null
+  side(e, nd, hx, hz, sg) { const B = this.rb ??= { e: [], d: [], w: 0 }, P = this.rp ??= { e: [], d: [] }; B.w = 9; this.dig(e, nd, hx, hz, sg, 0, 0, 0, P, B); return B.w < 9 ? { e: B.e.slice(0, B.n), d: B.d.slice(0, B.n), sg, nd, a: B.a } : null; }
+  dig(from, nd, hx, hz, sg, len, n, cost, P, B) {
+    const S = this.D.S, o = this.o; for (const [f, d] of S.out[nd]) { if (f === from || f.k > 4 || P.e.indexOf(f) >= 0 && P.e.indexOf(f) < n) continue; const to = d > 0 ? f.b : f.a, dead = S.out[to].length < 2; if (dead && f.L < 14) continue; S.at(f, d > 0 ? Math.min(11, f.L * .6) : Math.max(f.L - 11, f.L * .4), o); const x = o.hx * d, z = o.hz * d, a = Math.atan2(z * hx - x * hz, x * hx + z * hz) * sg, c = cost + (f.k === 3 && this.k0 < 3 ? .5 : f.k === 4 && this.k0 !== 4 ? 1.1 : 0) + (f.ow && d < 0 ? .8 : 0); P.e[n] = f; P.d[n] = d;
+      if (f.L > 13 || n > 3) { if (a > .34 && a < 2.5) { const w = Math.abs(a - 1.4) + c + len * .03; if (w < B.w) { B.w = w; B.n = n + 1; B.a = a * sg; for (let i = 0; i <= n; i++) { B.e[i] = P.e[i]; B.d[i] = P.d[i]; } } } } else if (len + f.L < 34 && a > -.9 && a < 2.4) this.dig(f, to, hx, hz, sg, len + f.L, n + 1, c, P, B); }
   }
   // the streets ahead for H metres. A tilt chooses the way at the next place where there is one on that side
   chain(H, dt) {
-    const c = this.D.c, E = this.ce, F = this.cd, es = this.es, sg = Math.abs(es) > CALM.pick ? sgn(es) : 0, reach = 9 + c.v * 2.3; let e = E[0], dir = F[0], q = e.L - this.s, i = 0; this.end = false; this.nd = 0; this.jv = 0;
-    if (!sg || this.since > 22) this.arm = true; this.since += c.v * dt; if (sg !== this.ps) { this.ps = sg; this.pt = 0; } else if (sg) this.pt += dt; else this.pt += dt;
-    if (this.pn >= 0 && (sg && sg !== this.pg || !sg && this.pt > 1.3)) { this.pn = -1; }
+    const c = this.D.c, S = this.D.S, E = this.ce, F = this.cd, o = this.o, es = this.es, sg = Math.abs(es) > CALM.pick ? sgn(es) : 0, reach = 9 + c.v * 2.3; let e = E[0], dir = F[0], q = e.L - this.s, i = 0, R = this.rt, hx = this.rh[0], hz = this.rh[1]; this.end = false; this.k0 = e.k;
+    if (!sg || this.since > 16) this.arm = true; this.since += c.v * dt; if (sg !== this.ps) { this.ps = sg; this.pt = 0; } else this.pt += dt;
+    if (R) { const j = R.e.indexOf(e); if (j === R.e.length - 1) { this.rt = R = null; this.arm = !sg; this.since = 0; this.tl0 = -1; } else if (sg && sg !== R.sg && this.pt > .2 || j < 0 && !sg && this.pt > 1.4) this.rt = R = null; }
+    if (e.L >= 12 && this.s > 3) { S.at(e, dir > 0 ? Math.max(3, e.L - 3) : Math.min(e.L - 3, 3), o); hx = this.rh[0] = o.hx * dir; hz = this.rh[1] = o.hz * dir; }
     // a moment too late: the corner just passed still counts
-    if (sg && this.arm && this.pt > .08 && this.pn < 0 && this.s < CALM.late && this.pe && this.pe !== e && c.v < 10 && this.nl !== (F[0] > 0 ? e.a : e.b)) { const nd = F[0] > 0 ? e.a : e.b; this.ways(this.pe, this.pq, nd, sg); if (this.we && this.we !== e) { this.nl = nd; E[0] = e = this.we; F[0] = dir = this.wd; this.arm = false; this.since = 0; this.s = Math.max(0, this.pr(e, dir, c.x, c.z, this.o).s); q = e.L - this.s; } }
-    while (q < H && i < 14) {
-      const nd = dir > 0 ? e.b : e.a; let f, d; const fr = q < 1.2 + c.v * .12 && E[i + 1];
-      if (this.pn === nd && this.pf) { f = this.pf; d = this.pd; this.ways(e, dir, nd, 0); }
-      else { this.ways(e, dir, nd, sg && this.arm && this.pn < 0 && q < reach ? sg : 0); if (this.we && this.pt > .07 && c.v * c.v - 30 < 2 * 6.5 * q && !fr) { this.pn = nd; this.pf = f = this.we; this.pd = d = this.wd; this.pg = sg; } else if (fr) { f = E[i + 1]; d = F[i + 1]; } else { f = this.se; d = this.sd; } }
-      if (!f) { this.end = true; E.length = F.length = i + 1; return q; } i++; E[i] = f; F[i] = d; e = f; dir = d; q += f.L;
+    if (sg && this.arm && !R && this.pt > .08 && this.s < CALM.late && this.pe && this.pe !== e && c.v < 10) { const nd = dir > 0 ? e.a : e.b; if (nd !== this.tl0) { this.tl0 = nd; const p = this.pe, u = this.pq; S.at(p, u > 0 ? Math.max(0, p.L - 3) : Math.min(p.L, 3), o); const T = this.side(p, nd, o.hx * u, o.hz * u, sg); if (T && T.e[0] !== e) { this.rt = R = T; E[0] = e = T.e[0]; F[0] = dir = T.d[0]; this.s = Math.max(0, this.pr(e, dir, c.x, c.z, o).s); q = e.L - this.s; if (T.e.length < 2) { this.rt = R = null; this.arm = false; this.since = 0; } } } }
+    while (q < H && i < 16) {
+      const nd = dir > 0 ? e.b : e.a; let f = null, d = 1; if (R) { const j = R.e.indexOf(e); if (j >= 0 && j < R.e.length - 1) { f = R.e[j + 1]; d = R.d[j + 1]; } else if (j < 0 && nd === R.nd) { f = R.e[0]; d = R.d[0]; } }
+      if (!f) { const fr = q < 1.2 + c.v * .12 && E[i + 1]; if (sg && this.arm && !R && q < reach && this.pt > .07 && !fr && c.v * c.v - 30 < 13 * q) { const T = this.side(e, nd, hx, hz, sg); if (T) { this.rt = R = T; f = T.e[0]; d = T.d[0]; } } if (!f && fr && !i) { f = E[1]; d = F[1]; } if (!f) { f = this.on1(e, nd, hx, hz); d = this.sd; } }
+      if (!f) { this.end = true; E.length = F.length = i + 1; return q; } i++; E[i] = f; F[i] = d; e = f; dir = d; q += f.L; if (f.L >= 12) { S.at(f, d > 0 ? Math.max(3, f.L - 3) : Math.min(f.L - 3, 3), o); hx = o.hx * d; hz = o.hz * d; }
     } E.length = F.length = i + 1; return Math.min(q, H);
   }
   // a smooth line through it, round what stands in the way
   line(H, dt, go) {
     const D = this.D, S = D.S, c = D.c, E = this.ce, F = this.cd, { x, z, tx, tz, vm, kd } = this, L = this.chain(H, dt), n = this.n = Math.max(3, Math.min(CN, Math.floor(L / CS) + 1)), o = this.o; if (this.ce[0] !== this.le) { this.pe = this.le; this.pq = this.lq; this.le = this.ce[0]; this.lq = this.cd[0]; }
     // over in the street: as far as the hands ask, and back to the lane by itself. The body stays on the street unless they really mean it
-    { const e = E[0], w = Math.max(.1, e.w * .5 - 1.35), l = this.lane(e), a = Math.abs(this.es), ask = this.pn >= 0 || !this.arm || a < .1 ? 0 : sgn(this.es) * ss(.08, .62, a) * (w + 1.2), to = cl(l + ask, -w, Math.max(l, w)) - l, q = (ask ? go ? 3.4 : 1.7 : 1.5) * dt; this.nu += cl(to - this.nu, -q, q); }
+    { const e = E[0], w = Math.max(.1, e.w * .5 - 1.35), l = this.lane(e), a = Math.abs(this.es), ask = this.rt || !this.arm || a < .1 ? 0 : sgn(this.es) * ss(.08, .62, a) * (w + 1.2), to = cl(l + ask, -w, Math.max(l, w)) - l, q = (ask ? go ? 3.4 : 1.7 : 1.5) * dt; this.nu += cl(to - this.nu, -q, q); }
     let i = 0, base = -this.s, top = go ? CALM.fast : D.hot ? CALM.hot : CALM.top; const sw = [0, 0]; for (let j = 0; j < E.length; j++) { const e = E[j], dir = F[j], l = this.lane(e), hw = e.w * .5 - .98; let a0 = 0, a1 = 0; // how sharp the corners at both ends are
       if (j) a0 = this.an(E[j - 1], F[j - 1], e, dir); if (j < E.length - 1) a1 = this.an(e, dir, E[j + 1], F[j + 1]);
       for (; i < n; i++) { const s = i * CS - base; if (s > e.L && j < E.length - 1) break; S.at(e, dir > 0 ? s : e.L - s, o); const hx = o.hx * dir, hz = o.hz * dir; let off = l + (j ? 0 : this.nu); if (a0 > .6) off += (Math.min(off, -.1) - off) * (1 - ss(2, 10, s)); if (a1 > .6) off += (Math.min(off, -.1) - off) * (1 - ss(2, 10, e.L - s)); off = Math.min(off, Math.max(hw, l + (j ? 0 : this.nu)));
@@ -119,7 +125,7 @@ export class Calm {
   step(u, dt) {
     const D = this.D, c = D.c, go = !!(u.boost || u.fast); D.hot = !!u.hot; if (this.lx < 1e8 && (c.x - this.lx) ** 2 + (c.z - this.lz) ** 2 > 40) this.reset(); this.lx = c.x; this.lz = c.z;
     { const s = u.steer, r = Math.abs(s) === 1 ? (Math.abs(s) > Math.abs(this.es) ? 2.6 : 5) : 9, d = s - this.es; this.es += u.auto && !u.side || Math.abs(s) < 1 && s ? d * Math.min(1, dt * r) : cl(d, -r * dt, r * dt); } const es = this.es, a = Math.abs(es), mv = u.gas > 0;
-    this.full = a > CALM.free && this.pn < 0 && this.arm && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
+    this.full = a > CALM.free && !this.rt && this.arm && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
     if ((this.t -= dt) <= 0) { const P = 1 / 30; this.t += P; if (this.t < 0) this.t = 0;
       if (this.tu) { this.near(); this.kt = this.turn(P); if (this.tu && this.folkNear() && !go) { this.v = 0; this.wait = 1; } else this.wait = 0; this.m = 2; }
       else {
@@ -131,7 +137,7 @@ export class Calm {
         } if (!this.tu && this.still > .45 && mv && D.c.kx === 0) { const by = this.m === 1 && this.wf < .5 && this.bl > 30 && !this.end && (this.bn = c.km - (this.bk ?? -1) < .02 ? (this.bn || 0) + 1 : 0) < 2; this.bk = c.km; this.round(a > .2 ? sgn(es) : 0, st, by); this.still = 0; }
       } }
     // the wheel
-    let kt = this.kt; const V = Math.max(c.v, 0); if (this.m === 1) { kt = this.aim(c.x, c.z, c.a, V, this.idx(), go); if (this.pn < 0 && this.arm) kt += es * a * .22 * Math.min(1 / CALM.lock, 5 / Math.max(9, V * V)); } if (this.wf > 0 && this.m < 2) kt += (this.hk - kt) * this.wf;
+    let kt = this.kt; const V = Math.max(c.v, 0); if (this.m === 1) { kt = this.aim(c.x, c.z, c.a, V, this.idx(), go); if (!this.rt && this.arm) kt += es * a * .22 * Math.min(1 / CALM.lock, 5 / Math.max(9, V * V)); } if (this.wf > 0 && this.m < 2) kt += (this.hk - kt) * this.wf;
     const G = CALM.rad[go ? 1 : 0], km = Math.min(1 / CALM.lock, (this.m === 1 && this.wf < .5 ? Math.max(G, 7) : G) / Math.max(4, V * V)); return this.lk = cl(kt, -km, km);
   }
   // for how long it has got nowhere although it should: half as impatient as the freer driving, it knows how to turn round by itself
