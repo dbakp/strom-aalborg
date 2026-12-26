@@ -71,8 +71,7 @@ def undo(b,a,runs): # what data/pack.py did, undone
 for a in _J['arrays']:
     b=_r[_o:_o+a['n']];_o+=a['n']
     if a['k'] in('px','py','pz','u','v','N','M','C','i'): AR[a['k']]=undo(b,a,[c['c'] for c in CJ])
-# whose square of 300 m a part is: where the middle one of its corners lies, and the parts lie in the order of their squares (data/city.py)
-import tiles;SQ=[tiles.ccell(float(np.median(AR['px'][c['v']:c['v']+c['n']]))*.08,-float(np.median(AR['pz'][c['v']:c['v']+c['n']]))*.08) for c in CJ];bad=[i for i in range(1,len(SQ)) if SQ[i]<=SQ[i-1]];print('squares out of order',bad,[SQ[i-1:i+2] for i in bad]);keep=[i for i,k in enumerate(SQ) if tiles.kept(k)]
+import tiles;keep=[i for i,c in enumerate(CJ) if tiles.kept((round((c['k'][0]+2400)/300),round((c['k'][1]+2100)/300)))]
 grp={};files=[]
 for k in keep: b=CJ[k]['b'];grp.setdefault((int(((b[0]+b[3])/2+2400)//900),int(((b[2]+b[5])/2+2100)//900)),[]).append(k)
 for f in os.listdir('assets/w'):

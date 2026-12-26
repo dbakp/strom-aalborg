@@ -1,6 +1,6 @@
 // The race road itself: asphalt or stone, paint, kerbs, and the barriers that close it off.
 import * as THREE from '../lib/three.module.min.js';
-import { surface, GROUND_FN } from './city.js';
+import { surface, GROUND_FN, stretch, HILB } from './city.js';
 import { U, ph, raw } from './gfx.js';
 export const MASK = { n: 4096 }; // side of the picture that says where the road is; a phone gets a smaller one (main sets it)
 const GROUND = /* glsl */`
@@ -16,12 +16,12 @@ const roadMat = (tr, T, roam) => {
 #endif
       bool cy=ty>2.5&&ty<3.5; if(ty<1.5||ty>6.5&&ty<7.5||ty>8.5||cy){ asphalt(q*(cy?1.6:1.),xz); // every kind of asphalt in one place: each surface is translated once
         if(ty<.5||ty>8.5){ driven(xz,max(k,0.),aa,nr); if(in_) sCol*=1.-.40*bx(-.6,.40,k,.12); low=k<1.6?.02+.10*smoothstep(1.6,.2,k):-.05; if(uWet<.5) low-=.05; // the carriageway, dark along the kerb
-          if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
-        else if(cy){ sCol*=vec3(.80,.78,.78); sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
+          if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); vec2 sd=fract(xz/.06)-.5; sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vR.y>240.?vec3(.34,.33,.30)*(1.2-.5*nr*smoothstep(.3,.4,length(sd))):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
+        else if(cy){ sCol*=.79; sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
         else { sCol*=1.13+.16*nf(xz*.12); low=ty>6.?-.08:0.; } } // lanes, yards, car parks and paths: older, paler
-      else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&k>-.62&&k<.3&&in_) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
+      else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&(k>-.36&&in_||mod(vR.y,10.)>2.)) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
       else if(ty<6.5){ vec4 t=gtc(10,q); sCol=vec3(.30,.265,.21)*t.rgb*2.*(.72+.45*nf(xz*.3)); sR=.95; sN=vec3(gtn(10,q).xy*.5,1.); low=-.12; }
-      else { vec2 c=floor(xz/1.1); sCol=vec3(.275,.27,.262)*(.76+.40*ih(c,9.))*(.86+.26*gN(xz*5.)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
+      else { vec2 c=floor(xz/1.1); sCol=vec3(.215,.21,.203)*(.76+.40*ih(c,9.))*(.9+.4*nr*(ns(xz*55.)-.5)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
     } else {
     vec2 gx=vec2(dFdx(vR.x),dFdy(vR.x)); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); { vec3 px=dFdx(vFogW),py=dFdy(vFogW); float dt=dFdx(vR.x)*dFdy(vR.y)-dFdx(vR.y)*dFdy(vR.x); if(abs(dt)>1e-9){ vec3 t=(px*dFdy(vR.y)-py*dFdx(vR.y))/dt; if(length(t)>.2){ sT=normalize(vec3(t.x,0.,t.z)); sB=cross(sW,sT); if(sT.x!=sT.x){sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);} } } }
     ${GROUND}
@@ -45,10 +45,10 @@ const roadMat = (tr, T, roam) => {
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
         if(uWide>.5){ float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42)); } else { pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36); }
         pa=clamp(pa,0.,1.)*worn; sCol=mix(sCol,vec3(.52,.515,.50),pa*.9); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
-      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow(abs((abs(ad-hw*.42)-.8)*2.),2.))-.03;
+      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad);
     } else {
       slabs(q,xz);
-      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*gts(2,vec2(d,s)*.7,.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
+      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*(.8+.3*nf(xz*.9)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
     }
     if(ad<hw){
       // chequered start and finish, grid boxes
@@ -76,25 +76,29 @@ function streetTiles(land) {
 function make(t) {
   if (t.g) return; const { S, land, nv, ni, road, nr, v } = t; let rn = t.rn, ci = t.ci, y0 = 1e9, y1 = -1e9; const h = new Float32Array(nv); for (let k = 0; k < nv; k++) { const y = h[k] = t.yo >= 0 ? S.y[t.yo + k] * .01 - .01 : land.h(t.x + S.x[v + k] * .02, t.z + S.z[v + k] * .02); if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const P = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); for (let k = 0, o = 0; k < nv; k++, o += 4) { P[o] = S.x[v + k]; P[o + 1] = Math.round((h[k] - y0) * 100); P[o + 2] = S.z[v + k]; A[o] = S.t[v + k]; A[o + 1] = S.a[v + k]; A[o + 3] = 9; }
-  let o = 0, kb = -1; for (let k = 0; k < nr; k++) { const n = S.n[rn++], a = S.i[ci]; if (kb < 0 && S.t[v + a] > 7) kb = o; for (let j = 1; j < n - 1; j++) { I[o++] = a; I[o++] = S.i[ci + j]; I[o++] = S.i[ci + j + 1]; } ci += n; }
+  // the pieces of a tile lie along the same Hilbert line as the houses of a cell (js/city.js), 8 x 8 blocks of 49.5 m: surfaces first, then kerb stones, then paint. Only the stretch that a camera sees is drawn
+  const [HX, HZ] = HILB, H8 = make.h ??= (() => { const a = new Uint8Array(64); for (let d = 0; d < 64; d++) a[HX[d] * 8 + HZ[d]] = d; return a; })(), bk = new Uint8Array(nr), E = t.E = new Uint32Array(192), B8 = v => Math.max(0, Math.min(7, (v * .02 + 198) / 49.5 | 0)), r0 = rn, c0 = ci;
+  for (let k = 0, q = ci; k < nr; k++) { const n = S.n[rn + k], a = v + S.i[q], ty = S.t[a], c = (ty > 8 ? 128 : ty > 7 ? 64 : 0) + H8[B8(S.x[a]) * 8 + B8(S.z[a])]; bk[k] = c; E[c] += (n - 2) * 3; q += n; } const at = new Uint32Array(192); for (let c = 1; c < 192; c++) at[c] = E[c] += E[c - 1]; for (let c = 191; c > 0; c--) at[c] = at[c - 1]; at[0] = 0; rn = r0; ci = c0;
+  for (let k = 0; k < nr; k++) { const n = S.n[rn++], a = S.i[ci]; let o = at[bk[k]]; for (let j = 1; j < n - 1; j++) { I[o++] = a; I[o++] = S.i[ci + j]; I[o++] = S.i[ci + j + 1]; } at[bk[k]] = o; ci += n; } t.y1 = y1;
   const pb = new THREE.InterleavedBuffer(P, 4), pa = new THREE.InterleavedBufferAttribute(pb, 3, 0, false), aa = new THREE.BufferAttribute(A, 4), ix = new THREE.BufferAttribute(I, 1), sp = new THREE.Sphere(new THREE.Vector3(0, (y1 - y0) * 50, 0), 285 / .01);
-  const mk = (a, n) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('aR', aa); g.setIndex(ix); g.setDrawRange(a, n); g.boundingSphere = sp; g.dispose = () => { }; return g; }; t.y = y0 + LIFT; t.kb = kb < 0 || kb > road ? road : kb; t.g = mk(0, road); /* the kerb stones come last: far off the tile is drawn without them */ t.p = ni > road ? mk(road, ni - road) : null;
+  const mk = (a, n) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('aR', aa); g.setIndex(ix); g.setDrawRange(a, n); g.boundingSphere = sp; g.dispose = () => { }; return g; }; t.y = y0 + LIFT; t.g = mk(0, road); t.p = ni > road ? mk(road, ni - road) : null;
 }
 let SM = null, PM = null;
 export const RING = { on: false }; // free drive: the outermost squares of the middle come with the tiles (js/tiles.js), where the map is whole
 const ringed = t => t.yo < 0 && (t.x < -1944 || t.x > 2016 || t.z < -1620 || t.z > 1548);
 function mats(T) { if (!SM || SM.T !== T) { const tr = { id: 'x', start: -1e5, finish: 1e5, loop: 0, len: 1 }; SM = roadMat(tr, T, true); PM = roadMat(tr, T, true); SM.T = T; SM.side = PM.side = THREE.FrontSide; for (const [m, f, u] of [[SM, -1, -4], [PM, -2, -10]]) { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = u; } } return [SM, PM]; }
 export const streetMats = mats; // for the tiles of the wide town (js/tiles.js)
+const EDGE = new Array(64).fill(13); // no piece is longer than the 12 m grid it was cut on
 function streets(T, land, x0, z0) {
   const G = new THREE.Group(); G.name = 'streets'; mats(T);
   // tiles far off are not drawn at all: a small thing that is drawn with every picture looks where the eye is and settles it for the next one (two eyes on a split screen: seen lately by either counts)
-  const lean = MASK.n < 4096, all = [], F = lean ? [750, 170] : [1700, 300]; let tick = 0; const L = streetTiles(land).map(t => ({ t, m: null, p: null, n: -9 }));
-  const lay = o => { const t = o.t; make(t); const put = (g, mat, ro) => { const m = new THREE.Mesh(g, mat); m.scale.set(.02, .01, .02); m.position.set(t.x, t.y, t.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.updateMatrixWorld(true); m.receiveShadow = true; m.renderOrder = ro; G.add(m); return m; }; o.m = put(t.g, SM, 1); if (t.p) o.p = put(t.p, PM, 1.2); };
+  const lean = MASK.n < 4096, all = [], F = lean ? [620, 150] : [1700, 300]; let tick = 0; const L = streetTiles(land).map(t => ({ t, m: null, p: null, n: -9 }));
+  const lay = o => { const t = o.t; make(t); const put = (g, mat, ro) => { const m = new THREE.Mesh(g, mat); m.scale.set(.02, .01, .02); m.position.set(t.x, t.y, t.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.updateMatrixWorld(true); m.receiveShadow = true; m.renderOrder = ro; G.add(m); const R = g.drawRange, E = t.E, S = HILB[2], from = c => c ? E[c - 1] : 0; m.onBeforeRender = (_, __, cam) => { if (!stretch(cam, t.x - 198, t.z - 198, 49.5, EDGE, t.y - 1, t.y1 + 1)) { R.start = 0; R.count = -1; return; } const e = cam.matrixWorld.elements, near = Math.hypot(e[12] - t.x, e[14] - t.z) < t.r + F[1], a = ro > 1 ? from(128 + S[0]) : from(S[0]), b = ro > 1 ? E[128 + S[1]] : near ? E[64 + S[1]] : E[S[1]]; /* far off without kerb stones */ R.start = a; R.count = b - a || -1; }; return m; }; o.m = put(t.g, SM, 1); if (t.p) o.p = put(t.p, PM, 1.2); };
   for (const o of L) if (!(RING.on && ringed(o.t)) && (o.t.x - x0) ** 2 + (o.t.z - z0) ** 2 < 520 ** 2) lay(o); // what is near the start is there at once, the rest comes one tile a picture, nearest first (all that touch the spot at once, after a jump across town)
   const eye = new THREE.Mesh(new THREE.BufferGeometry(), SM); eye.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); eye.geometry.setAttribute('aR', new THREE.BufferAttribute(new Uint8Array(12), 4)); eye.frustumCulled = false; eye.renderOrder = -5;
   // a phone hands the tiles it has left behind back to the chip
   const away = o => { for (const m of [o.m, o.p]) if (m) { G.remove(m); THREE.BufferGeometry.prototype.dispose.call(m.geometry); } o.m = o.p = o.t.g = o.t.p = null; };
-  const close = []; let next = null, gone = null; eye.onBeforeRender = (_, __, cam) => { const e = cam.matrixWorld.elements; tick++; let best = null, bd = 1e18; close.length = 0; for (const o of L) { if (RING.on && ringed(o.t)) { if (o.m) o.m.visible = false; if (o.p) o.p.visible = false; continue; } const dx = e[12] - o.t.x, dz = e[14] - o.t.z, d = Math.sqrt(dx * dx + dz * dz) - o.t.r; if (!o.m) { if (d < 130) close.push(o); if (d < F[0] && d < bd) { bd = d; best = o; } continue; } if (d < F[0]) o.n = tick; o.m.visible = tick - o.n < 6; if (d < F[1]) o.kn = tick; o.m.geometry.drawRange.count = tick - (o.kn ?? -9) < 6 ? o.t.road : o.t.kb; if (lean && d > F[0] + 180 && tick - o.n > 240) gone = o; if (o.p) { if (d < F[1]) o.pn = tick; o.p.visible = tick - (o.pn ?? -9) < 6; } } if (gone && next === null) { const q = gone; gone = null; next = close; Promise.resolve().then(() => { away(q); next = null; }); } else if (best && next === null) next = close.length ? close.slice() : [best], Promise.resolve().then(() => { next.forEach(lay); next = null; }); }; G.add(eye); // laid after the picture is done: the scene must not grow while it is drawn
+  const close = []; let next = null, gone = null; eye.onBeforeRender = (_, __, cam) => { const e = cam.matrixWorld.elements; tick++; let best = null, bd = 1e18; close.length = 0; for (const o of L) { if (RING.on && ringed(o.t)) { if (o.m) o.m.visible = false; if (o.p) o.p.visible = false; continue; } const dx = e[12] - o.t.x, dz = e[14] - o.t.z, d = Math.sqrt(dx * dx + dz * dz) - o.t.r; if (!o.m) { if (d < 130) close.push(o); if (d < F[0] && d < bd) { bd = d; best = o; } continue; } if (d < F[0]) o.n = tick; o.m.visible = tick - o.n < 6; if (lean && d > F[0] + 180 && tick - o.n > 240) gone = o; if (o.p) { if (d < F[1]) o.pn = tick; o.p.visible = tick - (o.pn ?? -9) < 6; } } if (gone && next === null) { const q = gone; gone = null; next = close; Promise.resolve().then(() => { away(q); next = null; }); } else if (best && next === null) next = close.length ? close.slice() : [best], Promise.resolve().then(() => { next.forEach(lay); next = null; }); }; G.add(eye); // laid after the picture is done: the scene must not grow while it is drawn
   return G;
 }
 // main: this is a way round, belonging to that track. roam: only the street itself, no race around it

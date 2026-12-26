@@ -89,7 +89,7 @@ def run_city(D,NET,PS_,bx,bn,mine,pad=150.):
         ("KT=cKDTree(np.array(kp));kv=np.array(kv)","KT=cKDTree(np.array(kp+[(1e6,1e6)]*5));kv=np.array(kv+[1.6]*5)"),("range(int(-2500//150),int(2900//150)+1)","range(int((BX_-400)//150),int((BX_+BLK_+400)//150)+1)"),("i_*150,-2300,i_*150+150,2300)","i_*150,BN_-BLK_-450,i_*150+150,BN_+450)"),("range(int(-2300//150),int(2300//150)+1)","range(int((BN_-BLK_-450)//150),int((BN_+450)//150)+1)")])
     wall=patch(segment(src,'# ---------- walls and roofs ----------','# ---------- lamps, trees, signals'),[("    rnd.new(b['new']);p=b['p'];g=b['g']","    if not MINE_(b): continue\n    rnd.new(b['new']);rnd.g.seed(bi*7919+17);p=b['p'];g=b['g']"),
         ("    k=(int((c[0]+2400)//300),int((2100-c[1])//300))","    k=(int((c[0]-BX_)//396),int((BN_-c[1])//396))"),("pickle.dump({'houses':DRAWN,'gates':[p_ for i_,p_ in enumerate(PSC)]},open('data/drawn.bin','wb'));json.dump(CHK,open('data/roofcheck.json','w'))","pass"),
-        ("a['p'][:,0]=np.round(P_[:,0]/.08)","a['p'][:,0]=np.round((P_[:,0]-OX_(k))/.08)"),("a['p'][:,2]=np.round(P_[:,2]/.08)","a['p'][:,2]=np.round((P_[:,2]-OZ_(k))/.08)"),("meta.append({'v':vb","meta.append({'k':k,'v':vb"),(";open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)",'')])
+        ("(c_[0]+2400)%300)/37.5","(c_[0]-BX_)%396)/49.5"),("(2100-c_[1])%300)/37.5","(BN_-c_[1])%396)/49.5"),('x0c,z0c=-2400+k[0]*300,-2100+k[1]*300','x0c,z0c=BX_+k[0]*396,-BN_+k[1]*396'),('(x0c+bx_*37.5,z0c+bz_*37.5)','(x0c+bx_*49.5,z0c+bz_*49.5)'),('XY_[d_][0]-37.5','XY_[d_][0]-49.5'),('XY_[d_][1]-37.5','XY_[d_][1]-49.5'),("a['p'][:,0]=np.round(P_[:,0]/.08)","a['p'][:,0]=np.round((P_[:,0]-OX_(k))/.08)"),("a['p'][:,2]=np.round(P_[:,2]/.08)","a['p'][:,2]=np.round((P_[:,2]-OZ_(k))/.08)"),("meta.append({'v':vb","meta.append({'kk':k,'v':vb"),(";open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)",'')])
     wall=patch(wall,[("if RF is not None and ov>=.3:","if RF is not None and ov>=.3 and 'far' not in b:"),("seen_=wclass(a_,b_,o,L);","seen_=0;")]) # (balconies of the wide town stay plain: where they stand is written in metres from the middle)
     a=wall.index("for k_,p_,l_ in(('spritten'");b=wall.index('buf=bytearray()');wall=wall[:a]+wall[b:]
     SZ=BLK+2*pad;PX=.75;M=int(round(SZ/PX/2))*2;ns={'D':D,'RT':RT,'__name__':'city'};exec(compile(head,'data/city.py (block, head)','exec'),ns)
@@ -240,8 +240,8 @@ def block(bi,bj):
         for lod in(1,0): # the plain houses go with everything else, the full ones in a file of their own that is only asked for from near
             P_=pk if lod else Pack();cells=[];vs=[];ii=[];mt,V,IX=LOD[lod]
             for m in mt:
-                if not(ci<=m['k'][0]<ci+2 and cj<=m['k'][1]<cj+2): continue
-                ix=IX[m['i']:m['i']+m['c']];u,f=np.unique(ix,return_index=True);o_=u[np.argsort(f)];r=np.zeros(m['n'],np.int64);r[o_]=np.arange(len(o_));vs.append(V[m['v']:m['v']+m['n']][o_]);ii.append(r[ix]);cells.append({'x':bx+m['k'][0]*396+198,'z':-(bn-m['k'][1]*396-198),'n':m['n'],'c':m['c'],'f':m['f'],'b':m['b']})
+                if not(ci<=m['kk'][0]<ci+2 and cj<=m['kk'][1]<cj+2): continue
+                ix=IX[m['i']:m['i']+m['c']];u,f=np.unique(ix,return_index=True);o_=u[np.argsort(f)];r=np.zeros(m['n'],np.int64);r[o_]=np.arange(len(o_));vs.append(V[m['v']:m['v']+m['n']][o_]);ii.append(r[ix]);cells.append({'x':bx+m['kk'][0]*396+198,'z':-(bn-m['kk'][1]*396-198),'n':m['n'],'c':m['c'],'f':m['f'],'b':m['b'],**({} if lod else {q_:m[q_] for q_ in 'egmk'})})
             if cells:
                 v=np.concatenate(vs)
                 for k,d in(('px',v['p'][:,0]),('py',v['p'][:,1]),('pz',v['p'][:,2]),('u',v['uv'][:,0].astype(np.int32)),('v',v['uv'][:,1].astype(np.int32))): P_.back(k,d)

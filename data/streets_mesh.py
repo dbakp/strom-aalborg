@@ -13,7 +13,7 @@ ST=STRtree(S);A=np.array(A);cells={};stat={}
 def clip(g,*b):
     try: return shapely.clip_by_rect(g,*b)
     except Exception: return g.buffer(0).intersection(box(*b))
-def pieces(g,b,grid):
+def pieces(g,b,grid,least=.012):
     g=clip(g,*b)
     if g.is_empty: return []
     if not grid: return [p for p in shapely.get_parts(g) if p.geom_type=='Polygon' and p.area>.01]
@@ -25,20 +25,30 @@ def pieces(g,b,grid):
         c0,c1=c.bounds[1],c.bounds[3]
         for j in range(int((GN-c1)//G),int((GN-c0)//G)+1):
             d=clip(c,GX+i*G,GN-(j+1)*G,GX+(i+1)*G,GN-j*G)
-            r+=[p for p in shapely.get_parts(d) if p.geom_type=='Polygon' and p.area>.012]
+            r+=[p for p in shapely.get_parts(d) if p.geom_type=='Polygon' and p.area>least]
     return r
-NB=len(O.get('blue',[]));PNTS=list(O.get('blue',[]))+list(O['paint']);PT=STRtree(PNTS);n=G*K;NX=math.ceil(4740/n);NY=math.ceil(3996/n);out=[]
+def islands(T):
+    if 'asphalt' not in T or T['asphalt'].is_empty: return []
+    r=[];A_=[p for p in shapely.get_parts(T['asphalt']) if not p.is_empty];Q=STRtree(A_)
+    for p in shapely.get_parts(T['slab']):
+        if p.geom_type!='Polygon' or p.area>900 or p.area<1 or not p.buffer(-4.).is_empty: continue
+        e=shapely.LineString(p.exterior.coords);n_=Q.query(p,predicate='dwithin',distance=.6)
+        if len(n_) and e.intersection(shapely.union_all([A_[k] for k in n_]).buffer(.6)).length>.85*e.length: r.append(p)
+    return r
+NB=len(O.get('blue',[]));NS=NB+len(O.get('stud',[]));PNTS=list(O.get('blue',[]))+list(O.get('stud',[]))+list(O['paint']);PT=STRtree(PNTS);n=G*K;NX=math.ceil(4740/n);NY=math.ceil(3996/n);out=[]
 for cy in range(NY):
     for cx in range(NX):
         TT=O['tiles'].get((GX+cx*n,GN-(cy+1)*n),{})
         b=(GX+cx*n,GN-(cy+1)*n,GX+(cx+1)*n,GN-cy*n);X=[];Z=[];TY=[];AN=[];I=[];nb=0
         base=0
         for name,t in KIND.items():
-            if name=='paint': LI=[(q,i<NB) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True)];L=[q for q,_ in LI]
+            if name=='paint': LI=[(q,255 if i<NB else 245 if i<NS else 0) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True,.0006)];L=[q for q,_ in LI]
             else: L=pieces(TT[name],b,True) if name in TT and not TT[name].is_empty else []
+            if t==4 and L: # an island between two carriageways is laid in setts: the angle's last digit says so
+                isl=islands(TT);IT=STRtree(isl) if isl else None;IS=[int(IT is not None and len(IT.query(p.representative_point(),predicate='within'))>0)*5 for p in L]
             if t==9: base=len(I)
             if not L: continue
-            an=np.round(A[ST.nearest([p.centroid for p in L])]/math.pi*25).astype(int)*10 if t in(4,5,2) else np.array([255 if f else 0 for _,f in LI],int) if t==9 else np.zeros(len(L),int)
+            an=np.round(A[ST.nearest([p.centroid for p in L])]/math.pi*25).astype(int)*10+(np.array(IS) if t==4 else 0) if t in(4,5,2) else np.array([f for _,f in LI],int) if t==9 else np.zeros(len(L),int)
             for p,a in zip(L,an):
                 p=p.simplify({4:.10,6:.14,1:.10,8:.05}.get(t,.06)) if t!=9 else p;r=[np.array(p.exterior.coords)[:-1]]+[np.array(h.coords)[:-1] for h in p.interiors];v=np.vstack(r)
                 if len(v)<3: continue
@@ -94,5 +104,5 @@ for cy in range(NY):
 print('raised tiles',len(out)-n0,'corners',sum(len(s) for s in SY))
 for i_,c in enumerate(out): c['up']=1 if i_>=n0 else 0
 np.savez('data/streets_mesh.npz',sy=np.concatenate(SY),head=np.array([[c['x'],c['z'],c['nv'],c['ni'],c['road'],c['nr'],c['nc'],c['up']] for c in out]),**{k:np.concatenate([c[k] for c in out]) for k in('px','pz','t','a','i','n')})
-print('tiles',len(out),'corners',sum(c['nv'] for c in out),'triangles',sum(c['ni'] for c in out)//3,'most in a tile',max(c['nv'] for c in out),stat,round(time.time()-T0,1),'s')
+print('corners of islands',sum(int(((c['t']==4)&(c['a']%10==5)).sum()) for c in out));print('tiles',len(out),'corners',sum(c['nv'] for c in out),'triangles',sum(c['ni'] for c in out)//3,'most in a tile',max(c['nv'] for c in out),stat,round(time.time()-T0,1),'s')
 import zlib;print('packed',sum(len(zlib.compress(np.diff(np.concatenate([c[k] for c in out]).astype(int),prepend=0).astype('<i4').tobytes(),9)) for k in('px','pz','t','a','i','n')))
