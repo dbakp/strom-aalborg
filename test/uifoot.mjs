@@ -1,0 +1,4 @@
+// the player and the buttons on foot, in Danish: stepping out, beside the car, running, further off. node test/uifoot.mjs W H NAME   env PORT, LI
+import { open } from './roamkit.mjs'; const [w,h,n]=process.argv.slice(2), K=await open({w:+w,h:+h,q:'phoneHigh',lang:'da',li:+(process.env.LI||4)}); const {run,ev,shot,touch}=K;
+await ev(()=>{const R=STROM.roam;R.car.v=0;document.querySelector('#rhint').classList.add('no')}); await K.p.tap('#rOut'); await run(.42,1); await shot(`folk/${n}-out`); await run(6); await ev(()=>{const f=STROM.roam.foot;f.ca+=2.2;f.p=-.02}); await run(.8,1); await shot(`folk/${n}-near`);
+await touch('touchStart',[[w*.3,h*.7,1]]); await touch('touchMove',[[w*.3+8,h*.7-56,1]]); await run(3,1); await shot(`folk/${n}-run`); await touch('touchEnd',[]); await run(.9,1); await shot(`folk/${n}-far`); await K.b.close(); process.exit(0);
