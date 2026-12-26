@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.." && set -e
 [ -f data/wide/meta.json ] && [ -z "$FRESH" ] || python3 -I data/wide.py ${EXTRACT:-/home/claude/wide/aalborg-wide.json}
 python3 data/wide_base.py
 python3 data/tiles.py ${BLOCKS:-all}
+python3 data/seams.py
 node data/plates.mjs
 python3 data/wide_pack.py walls
 node data/net_pre.mjs
