@@ -22,11 +22,22 @@ function un(u, a) {
 function houses(cells, A) {
   let v = 0, o = 0; return cells.map(c => { const n = c.n, pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), mm = A.M.slice(v * 4, (v + n) * 4), N = new Int8Array(A.N.slice(v * 4, (v + n) * 4).buffer), C = A.C.slice(v * 4, (v + n) * 4), ix = n > 65535 ? new Uint32Array(c.c) : new Uint16Array(c.c); const { px, py, pz, u, v: w, i } = A; for (let k = 0, q = v, a = 0, b = 0; k < n; k++, q++) { pos[a++] = px[q]; pos[a++] = py[q]; pos[a++] = pz[q]; uv[b++] = u[q]; uv[b++] = w[q]; } for (let k = 0, q = o; k < c.c; k++) ix[k] = i[q++]; for (let k = c.f; k < c.c; k++) mm[ix[k] * 4] |= 64; v += n; o += c.c; return { x: c.x, z: c.z, n, c: c.c, f: c.f, b: c.b, pos, uv, mm, N, C, ix }; });
 }
+// the parts of a tile as one, so that far off it is one thing to draw: parts say where each begins in the list of corners
+function whole(L, x, z) {
+  const n = L.reduce((s, c) => s + c.n, 0), m = L.reduce((s, c) => s + (c.f || c.c), 0), o = { x, z, n, pos: new Int16Array(n * 3), uv: new Uint16Array(n * 2), mm: new Uint8Array(n * 4), N: new Int8Array(n * 4), C: new Uint8Array(n * 4), ix: n > 65535 ? new Uint32Array(m) : new Uint16Array(m), parts: [] }; let v = 0, q = 0;
+  for (const c of L) { const dx = Math.round((c.x - x) / .08), dz = Math.round((c.z - z) / .08), k = c.f || c.c; for (let i = 0; i < c.n; i++) { const a = (v + i) * 3; o.pos[a] = c.pos[i * 3] + dx; o.pos[a + 1] = c.pos[i * 3 + 1]; o.pos[a + 2] = c.pos[i * 3 + 2] + dz; } o.uv.set(c.uv, v * 2); o.mm.set(c.mm, v * 4); o.N.set(c.N, v * 4); o.C.set(c.C, v * 4); for (let i = 0; i < k; i++) o.ix[q + i] = c.ix[i] + v; o.parts.push({ x: c.x, z: c.z, a: q, c: k, b: c.b }); v += c.n; q += k; } return o;
+}
+// the same for the streets: all carriageways and pavements, then all kerbs, then all paint
+function lay(L, x, z) {
+  const nv = L.reduce((s, t) => s + t.P.length / 4, 0), ni = L.reduce((s, t) => s + t.ni, 0), P = new Int16Array(nv * 4), R = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni), y0 = Math.min(...L.map(t => t.y0)), y1 = Math.max(...L.map(t => t.y1)); let v = 0, q = 0; const V = [];
+  for (const t of L) { const n = t.P.length / 4, dx = Math.round((t.x - x) * 50), dz = Math.round((t.z - z) * 50), dy = Math.round((t.y0 - y0) * 100); for (let i = 0; i < n * 4; i += 4) { P[v * 4 + i] = t.P[i] + dx; P[v * 4 + i + 1] = t.P[i + 1] + dy; P[v * 4 + i + 2] = t.P[i + 2] + dz; } R.set(t.R, v * 4); V.push(v); v += n; }
+  const at = []; for (const [a, b] of [['z0', 'kb'], ['kb', 'road'], ['road', 'ni']]) { L.forEach((t, k) => { for (let i = t[a] || 0; i < t[b]; i++) I[q++] = t.I[i] + V[k]; }); at.push(q); } return { x, z, y0, y1, ni, road: at[1], kb: at[0], P, R, I };
+}
 function tile(J, A) {
-  const T = [], o = { i: J.i, j: J.j, core: J.core, near: J.near, quay: J.quay }; o.cells = J.cells.length ? houses(J.cells, A) : [];
-  let v = 0, rn = 0, ci = 0; o.streets = J.streets.map(([x, z, nv, ni, road, nr, nc]) => { // js/road.js make()
+  const o = { i: J.i, j: J.j, core: J.core, near: J.near, quay: J.quay }; o.far = J.cells.length ? whole(houses(J.cells, A), -2340 + (J.i + .5) * 792, -2016 - (J.j + .5) * 792) : null;
+  let v = 0, rn = 0, ci = 0; o.streets = J.streets.length ? lay(J.streets.map(([x, z, nv, ni, road, nr, nc]) => { // js/road.js make()
     let y0 = 32767, y1 = -32768; for (let k = 0; k < nv; k++) { const y = A.sy[v + k]; if (y < y0) y0 = y; if (y > y1) y1 = y; } const P = new Int16Array(nv * 4), R = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); for (let k = 0, q = 0; k < nv; k++, q += 4) { P[q] = A.spx[v + k]; P[q + 1] = A.sy[v + k] - y0; P[q + 2] = A.spz[v + k]; R[q] = A.st[v + k]; R[q + 1] = A.sa[v + k]; R[q + 3] = 9; }
-    let q = 0, kb = -1; for (let k = 0; k < nr; k++) { const n = A.sn[rn++], a = A.si[ci]; if (kb < 0 && A.st[v + a] > 7) kb = q; for (let j = 1; j < n - 1; j++) { I[q++] = a; I[q++] = A.si[ci + j]; I[q++] = A.si[ci + j + 1]; } ci += n; } v += nv; return { x, z, y0: y0 / 100, y1: y1 / 100, ni, road, kb: kb < 0 || kb > road ? road : kb, P, R, I }; });
+    let q = 0, kb = -1; for (let k = 0; k < nr; k++) { const n = A.sn[rn++], a = A.si[ci]; if (kb < 0 && A.st[v + a] > 7) kb = q; for (let j = 1; j < n - 1; j++) { I[q++] = a; I[q++] = A.si[ci + j]; I[q++] = A.si[ci + j + 1]; } ci += n; } v += nv; return { x, z, y0: y0 / 100, y1: y1 / 100, ni, road, kb: kb < 0 || kb > road ? road : kb, P, R, I }; }), -2340 + (J.i + .5) * 792, -2016 - (J.j + .5) * 792) : null;
   { const s = o.solid = new Uint8Array(A.solid), w = 398; for (let j = 0, k = 0; j < w; j++) { let q = 0; for (let i = 0; i < w; i++, k++) { q = q + s[k] & 255; s[k] = q; } } for (let k = w; k < s.length; k++) s[k] = s[k] + s[k - w] & 255; }
   const pic = s => { const n = 264 * 264, r = new Uint8Array(n * 3); for (let c = 0; c < 3; c++) for (let j = 0, k = c * n; j < 264; j++) { let q = 0; for (let i = 0; i < 264; i++, k++) { q = q + s[k] & 255; r[(k - c * n) * 3 + c] = q; } } return r; }; o.ga = pic(A.ga); o.gb = pic(A.gb); for (const k of ['trees', 'lamps', 'park', 'walls', 'bays']) o[k] = A[k]; return o;
 }

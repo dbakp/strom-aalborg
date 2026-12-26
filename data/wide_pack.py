@@ -47,11 +47,46 @@ for c,k in enumerate(('gx','gz','ga','gh','gp','gn')): P.delta32(k,A[:,c]) if c<
 gates=[]
 for f in sorted(os.listdir('data/wide')):
     if f.startswith('o_'): gates+=pickle.load(open('data/wide/'+f,'rb'))['gates']
-have={f[:-4] for f in os.listdir('assets/w')};T=[[i,j,1 if f'{i}_{j}n' in have else 0] for j in range(j0,j1) for i in range(i0,i1) if f'{i}_{j}' in have]
+have={f[:-4] for f in os.listdir('assets/w') if '_' in f};T=[[i,j,1 if f'{i}_{j}n' in have else 0] for j in range(j0,j1) for i in range(i0,i1) if f'{i}_{j}' in have]
 import tiles;keep=[]
 for i,c in enumerate(json.load(open('data/world.json'))['cells']): # the cells of the middle in the order they lie in assets/city.png: whose square is it?
     b=c['b'];best=max(((min(b[3],-2400+300*k+300)-max(b[0],-2400+300*k))*(min(b[5],-2100+300*l+300)-max(b[2],-2100+300*l)),k,l) for k in range(17) for l in range(15) if min(b[3],-2100+300*k)>max(b[0],-2400+300*k) and min(b[5],-1800+300*l)>max(b[2],-2100+300*l));keep+=[i] if tiles.kept(best[1:]) else []
-meta=dict(names=S['names'],sig=S['sig'],places=S['places'],box=S['box'],dk=S['dk'],gt=gates,plates=json.load(open('data/wide/plates.json')),stops=N['stops'],BD=N['BD'],ctl=N['ctl'],heads=N['heads'],lights=N['lights'],grid=dict(x0=float(B['x0']),z0=-float(B['n0']),s=B['s'],w=B['w'],h=B['h']),tiles=T,gx=GX,gz=-GN,ts=TS,keep=keep,places2=MT['places'],nn=len(n),ne=len(E))
+# the houses of the middle once more, nine squares a file: a phone that has driven far away lets them go and fetches them back
+_r=pngunwrap.unwrap('assets/city.png');_n=struct.unpack('<I',_r[:4])[0];_J=json.loads(_r[4:4+_n]);CJ=_J['world']['cells'];_o=4+_n;AR={}
+def undo(b,a,runs): # what data/pack.py did, undone
+    u=np.frombuffer(b,np.uint8);m=a.get('c')
+    if a['t']=='bk':
+        K=a['K'];n=(a['n']-m)//2;st=(u[m:m+n].astype(np.int32)|u[m+n:].astype(np.int32)<<8).tolist();r=[0]*m;q=0
+        for i,c in enumerate(u[:m].tolist()):
+            if c<K: r[i]=r[i-c-1]
+            else: r[i]=((r[i-1] if i else 0)+st[q]+32768)%65536-32768;q+=1
+        return np.array(r)
+    if a['t']=='rw':
+        w=a['w'];f=(m+7)//8;ch=np.unpackbits(u[:f],bitorder='little')[:m];return u[f:].reshape(w,-1).T[np.cumsum(ch)-1]
+    d=u[:m].astype(np.int64);big=u[m:].reshape(4,-1);d[d==255]=big[0].astype(np.int64)|big[1].astype(np.int64)<<8|big[2].astype(np.int64)<<16|big[3].astype(np.int64)<<24;r=np.zeros(m,np.int64);i=0;D=d.tolist()
+    for l in runs:
+        hi=0
+        for k in range(i,i+l):
+            v=hi-D[k];r[k]=v
+            if v==hi: hi+=1
+        i+=l
+    return r
+for a in _J['arrays']:
+    b=_r[_o:_o+a['n']];_o+=a['n']
+    if a['k'] in('px','py','pz','u','v','N','M','C','i'): AR[a['k']]=undo(b,a,[c['c'] for c in CJ])
+grp={};files=[]
+for k in keep: b=CJ[k]['b'];grp.setdefault((int(((b[0]+b[3])/2+2400)//900),int(((b[2]+b[5])/2+2100)//900)),[]).append(k)
+for f in os.listdir('assets/w'):
+    if f.startswith('c'): os.remove('assets/w/'+f)
+for (a,b),L in sorted(grp.items()):
+    Q=Pack();vs=[];ii=[];cs=[]
+    for k in L: # corners in the order of data/pack.py
+        c=CJ[k];vs.append(slice(c['v'],c['v']+c['n']));ii.append(AR['i'][c['i']:c['i']+c['c']]);cs.append({'x':0,'z':0,'n':c['n'],'c':c['c'],'f':c['f'],'b':c['b']})
+    for k in('px','py','pz','u','v'): Q.back(k,np.concatenate([AR[k][s] for s in vs]))
+    for k in 'NMC': Q.same(k,np.concatenate([AR[k][s] for s in vs]))
+    Q.high('i',np.concatenate(ii),[c['c'] for c in cs]);Q.write(dict(cells=cs),f'assets/w/c{a}{b}.png');files.append([f'c{a}{b}',L])
+print('middle for the way back',len(files),'files',sum(os.path.getsize('assets/w/'+f+'.png') for f,_ in files))
+meta=dict(files=files,names=S['names'],sig=S['sig'],places=S['places'],box=S['box'],dk=S['dk'],gt=gates,plates=json.load(open('data/wide/plates.json')),stops=N['stops'],BD=N['BD'],ctl=N['ctl'],heads=N['heads'],lights=N['lights'],grid=dict(x0=float(B['x0']),z0=-float(B['n0']),s=B['s'],w=B['w'],h=B['h']),tiles=T,gx=GX,gz=-GN,ts=TS,keep=keep,places2=MT['places'],nn=len(n),ne=len(E))
 raw_=P.write(meta,'assets/w/base.png');print('base',raw_,'->',os.path.getsize('assets/w/base.png'),'tiles',len(T),'signs',len(G),'gates',len(gates))
 # ---- the overview: eight metres a dot
 px=8.;w,h_=int((i1-i0)*TS/px),int((j1-j0)*TS/px);K=2;im=np.zeros((h_*K,w*K,3),np.uint8);im[:]=(40,36,28);U=np.fromfile('data/wide/solid_all.bin',np.uint8).reshape(H,W)

@@ -51,8 +51,8 @@ from shapely.geometry.base import BaseGeometry
 def _sure(nm):
     f=getattr(BaseGeometry,nm)
     def g(a,b,*k,**o):
-        try: return f(a,b,*k,**o)
-        except shapely.errors.GEOSException: return getattr(shapely,nm)(shapely.make_valid(a),shapely.make_valid(b),grid_size=.002)
+        try: r=f(a,b,*k,**o);return Polygon() if r is None else r
+        except shapely.errors.GEOSException: r=getattr(shapely,nm)(shapely.make_valid(a),shapely.make_valid(b),grid_size=.002);return Polygon() if r is None else r
     setattr(BaseGeometry,nm,g)
 for _n in('difference','intersection'): _sure(_n)
 def deck_(D): # streets on stilts are known by hand, in the middle of the town only
@@ -153,6 +153,12 @@ def block(bi,bj):
         g=e['g'];c=pts(e['p'])[0] if 'p' in e else pts(e['m'][0]['p'])[0] if e.get('m') else None
         if c is None or not incore(*c): g.pop('name',None)
         if g.get('building')=='train_station' and (c is None or np.hypot(c[0]+215,c[1]+950)>420): g['building']='public'
+    hem=[p for n in D['n'] if n['g'].get('landuse')=='residential' for p in polys(n)];HT=STRtree(hem) # a villa that the map does not count the floors of: two in three have one floor and a roof to live under
+    for e in D['b']:
+        g=e['g']
+        if 'p' not in e or 'building:levels' in g or 'height' in g or g.get('building') not in('house','detached','yes','bungalow','semidetached_house','terrace') or len(e['p'])<8: continue
+        q=pts(e['p']);a=abs(cv2.contourArea(q.astype(np.float32)))
+        if 45<a<(300 if g['building']!='yes' else 230) and (g['building']!='yes' or any(hem[k].contains(Point(q.mean(0))) for k in HT.query(Point(q.mean(0))))): g['building:levels']='1' if (e['i']*2654435761>>7)%100<(66 if a<190 else 50) else '2'
     cf=f'data/wide/c_{bi}_{bj}.bin';old=pickle.load(open(cf,'rb')) if os.environ.get('CACHE') and os.path.exists(cf) else {} # CACHE=1: streets and houses as they were made last time, only the ground and the things anew. CACHE=net: only the streets
     if old: NET,WAYS,PS,MESH=old['net']
     else: NET,WAYS,PS=run_net(D,bx,bn);log(bi,bj,'streets %.0f s'%(time.time()-t0));MESH=run_mesh(NET,bx,bn)
@@ -281,7 +287,10 @@ if __name__=='__main__':
     L=[b for b in L if os.path.exists('data/wide/b_%d_%d.json'%b)]
     if os.environ.get('SKIP'): L=[b for b in L if not os.path.exists('data/wide/o_%d_%d.bin'%b)]
     n=int(os.environ.get('JOBS','1'))
+    def one(b): # one block that will not do does not stop the rest
+        try: return block(*b)
+        except Exception as e: import traceback;traceback.print_exc();log('FAILED',b,repr(e)[:200])
     if n>1:
         from multiprocessing import Pool
         with Pool(n,maxtasksperchild=6) as p: R=[p.apply_async(block,b) for b in L];[r.get() for r in R]
-    else: [block(*b) for b in L]
+    else: [one(b) for b in L]
