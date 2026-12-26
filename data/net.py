@@ -190,13 +190,14 @@ for i,(k,q,w,g) in enumerate(car):
             while x+.5<=hi: a_,b_=c+v*x,c+v*(x+.45);t_=c+v*(x+.225)-u*.65;paint.append(Polygon([a_,b_,t_]));x+=.75
             teeth+=1
 log('stop lines',stops,'give way',teeth)
-nz=0
+nz=0;STUD=[]
 for k,q,w,g in W:
     if g.get('footway')!='crossing' and g.get('path')!='crossing' or g.get('crossing') in('unmarked','no') or g.get('crossing:markings')=='no': continue
     L=LineString(q)
     for M in (lambda x:x.geoms if hasattr(x,'geoms') else [x])(L.intersection(AS)):
         if M.geom_type!='LineString' or M.length<3: continue
         a=np.array(M.coords[0]);b=np.array(M.coords[-1]);u=(b-a)/np.hypot(*(b-a));v=np.array([-u[1],u[0]]);n=int(np.hypot(*(b-a))//1.);o=(np.hypot(*(b-a))-n+.5)/2;nz+=1
+        STUD+=[Polygon([p_+u*.3+v*1.25,p_-u*.3+v*1.25,p_-u*.3-v*1.25,p_+u*.3-v*1.25]) for p_ in(a-u*.62,b+u*.62)] # rows of studs in the pavement before the crossing
         for j in range(n): m=a+u*(o+j+.0);c=m+u*.25;bar(c-v*1.5,c+v*1.5,.5)
 log('zebras',nz)
 AP=AS;keep=[p for p in paint if AP.contains(p)];cutp=[p.intersection(AP) for p in paint if not AP.contains(p) and AP.intersects(p)];O['paint']=[x for p in keep+cutp for x in poly(p) if x.area>.02]
@@ -206,7 +207,7 @@ BL=[]
 for e in D['h']:
     if e['t']!='n' and e['g'].get('highway')=='cycleway' and e['g'].get('cycleway')=='crossing' and 'p' in e:
         q=LineString(np.array(e['p'],float).reshape(-1,2)/10).buffer(.95,cap_style='flat',join_style='mitre').intersection(AP);BL+=[x for x in poly(q) if x.area>.5]
-O['blue']=BL;log('blue cycle fields',len(BL))
+PV_=unary_union([g for n_ in('slab','square') for g in O[n_]]).buffer(-.05);shapely.prepare(PV_);O['stud']=[x for p in STUD for x in poly(p.intersection(PV_)) if x.area>.4];O['blue']=BL;log('blue cycle fields',len(BL))
 O['clear']=U([C,CORE,DK['out'].buffer(.4),Point(decks.TUN[:2]).buffer(24)]);O['pass']=[dict(q=p['q'],w=p['w'],top=p['top'],car=p['car']) for p in PS]
 O['way']=[(k,q,w,{t:g.get(t) for t in('name','oneway','surface','bridge')}) for k,q,w,g in car+srv+ped]
 pickle.dump(O,open('data/net.bin','wb'));print({k:round(sum(x.area for x in O[k])) for k in NAMES})

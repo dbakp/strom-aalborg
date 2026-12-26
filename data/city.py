@@ -308,7 +308,17 @@ def col(s,d):
 def jit(c,k=10): j=rnd.uniform(-k,k);return tuple(int(max(0,min(255,v+j+rnd.uniform(-3,3)))) for v in c)
 nv=0;stat={};DRAWN=[]
 class Mesh:
-    def __init__(s): s.v=[];s.i=[]
+    def __init__(s): s.v=[];s.i=[];s.h=[]
+# a cell of 300 m is laid out along a Hilbert line of 8 x 8 blocks, so that what the camera (or the sun's shadow picture) needs of it is one stretch of the list
+def hil(x,y,n=8):
+    d=0;s=n//2
+    while s>0:
+        rx=int((x&s)>0);ry=int((y&s)>0);d+=s*s*((3*rx)^ry)
+        if ry==0:
+            if rx==1: x=n-1-x;y=n-1-y
+            x,y=y,x
+        s//=2
+    return d
 cells={}
 def cell(c):
     k=(int((c[0]+2400)//300),int((2100-c[1])//300));return cells.setdefault(k,Mesh())
@@ -345,8 +355,9 @@ for bi,b in enumerate(B):
         if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling'): continue
     simp=p.simplify(.35);p=simp if simp.is_valid and simp.geom_type=='Polygon' and simp.area>5 else p
     if b['min']<=2.2 and not(name in SKIP): DRAWN.append(p)
+    HB_=lambda c_:hil(min(7,int(((c_[0]+2400)%300)/37.5)),min(7,int(((2100-c_[1])%300)/37.5)))
     gates=[(PSC[i_],float(H(*PSC[i_].centroid.coords[0]))+PSG[i_]['top']) for i_ in b['pas']]
-    q=ring(p);n=len(q);c=b['c'];m=cell(c);y0=float(min(H(q[:,0],q[:,1])))-.4;yb=float(H(*c));k=b['k'];new=False
+    q=ring(p);n=len(q);c=b['c'];m=cell(c);m.h.append((len(m.i)//3,HB_(c)));y0=float(min(H(q[:,0],q[:,1])))-.4;yb=float(H(*c));k=b['k'];new=False
     try: new=int(str(g.get('start_date','0'))[:4])>1985
     except: pass
     mat=(g.get('building:material')or'').lower();harb=c[0]>420 and c[1]>-420 and c[1]<200 or (c[1]>560 and c[1]<900 and b['fl']>=4);seed=(bi*73+int(abs(c[0]))*7)%251
@@ -623,9 +634,18 @@ for k,m in sorted(cells.items()):
     a['n'][:,:3]=np.round(np.array([v[5] for v in m.v])*127);a['m']=np.array([v[6] for v in m.v]);a['c']=np.array([(*v[7],140) if len(v[7])==3 else v[7] for v in m.v])
     # share equal corners
     # the small things (chimneys, eaves, dormers, balconies, what stands on flat roofs) go last in the list, so a far cell can be drawn without them
-    ti=np.array(m.i).reshape(-1,3);mm_=a['m'][ti[:,0]];fine=((mm_[:,0]<9)&(mm_[:,2]==0))|((mm_[:,0]>=9)&(mm_[:,2]==1))|(mm_[:,0]==8)|(mm_[:,0]==13)|(mm_[:,0]>=32);ti=np.vstack([ti[~fine],ti[fine]]);nc0=int((~fine).sum())*3
+    ti=np.array(m.i).reshape(-1,3);mm_=a['m'][ti[:,0]];fine=((mm_[:,0]<9)&(mm_[:,2]==0))|((mm_[:,0]>=9)&(mm_[:,2]==1))|(mm_[:,0]==8)|(mm_[:,0]==13)|(mm_[:,0]>=32);fine&=mm_[:,0]<32;hs_=np.array(m.h);tb_=hs_[np.searchsorted(hs_[:,0],np.arange(len(ti)),side='right')-1,1] # the plain balconies stay with the walls: they throw shadows, and make way for the built ones by themselves
+    o1=np.nonzero(~fine)[0];o1=o1[np.argsort(tb_[o1],kind='stable')];o2=np.nonzero(fine)[0];o2=o2[np.argsort(tb_[o2],kind='stable')];tc_=np.array([[v[0],v[2]] for v in m.v])[ti] # corners of every triangle
+    big_=np.searchsorted(tb_[o1],np.arange(64),side='right')*3;fin_=np.searchsorted(tb_[o2],np.arange(64),side='right')*3
+    x0c,z0c=-2400+k[0]*300,-2100+k[1]*300;XY_=[None]*64
+    for bx_ in range(8):
+        for bz_ in range(8): XY_[hil(bx_,bz_)]=(x0c+bx_*37.5,z0c+bz_*37.5)
+    mg_=[];
+    for d_ in range(64):
+        s_=tb_==d_;q_=tc_[s_].reshape(-1,2);mg_.append(0 if not len(q_) else int(math.ceil(max(0,XY_[d_][0]-q_[:,0].min(),q_[:,0].max()-XY_[d_][0]-37.5,XY_[d_][1]-q_[:,1].min(),q_[:,1].max()-XY_[d_][1]-37.5))))
+    ti=np.vstack([ti[o1],ti[o2]]);nc0=len(o1)*3
     u,inv=np.unique(a,return_inverse=True);ix=inv[ti.ravel()].astype(np.uint32)
-    lo=P_.min(0);hi=P_.max(0);meta.append({'v':vb,'n':len(u),'i':len(ib)//4,'c':len(ix),'f':nc0,'b':[round(float(x),1) for x in (*lo,*hi)]});buf+=u.tobytes();ib+=ix.tobytes();vb+=len(u)
+    lo=P_.min(0);hi=P_.max(0);meta.append({'v':vb,'n':len(u),'i':len(ib)//4,'c':len(ix),'f':nc0,'e':big_.tolist(),'g':fin_.tolist(),'m':mg_,'k':[x0c,z0c],'b':[round(float(x),1) for x in (*lo,*hi)]});buf+=u.tobytes();ib+=ix.tobytes();vb+=len(u)
 log('bytes',len(buf),len(ib),'stride',a.dtype.itemsize,'unique verts',vb);open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)
 # ---------- lamps, trees, signals ----------
 lamps=[[*(np.array(e['p'])/10)] for e in D['h'] if e['t']=='n' and e['g'].get('highway')=='street_lamp'];osm=len(lamps);lt=[tuple(l) for l in lamps]

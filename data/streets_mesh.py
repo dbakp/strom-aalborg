@@ -27,18 +27,18 @@ def pieces(g,b,grid):
             d=clip(c,GX+i*G,GN-(j+1)*G,GX+(i+1)*G,GN-j*G)
             r+=[p for p in shapely.get_parts(d) if p.geom_type=='Polygon' and p.area>.012]
     return r
-NB=len(O.get('blue',[]));PNTS=list(O.get('blue',[]))+list(O['paint']);PT=STRtree(PNTS);n=G*K;NX=math.ceil(4740/n);NY=math.ceil(3996/n);out=[]
+NB=len(O.get('blue',[]));NS=NB+len(O.get('stud',[]));PNTS=list(O.get('blue',[]))+list(O.get('stud',[]))+list(O['paint']);PT=STRtree(PNTS);n=G*K;NX=math.ceil(4740/n);NY=math.ceil(3996/n);out=[]
 for cy in range(NY):
     for cx in range(NX):
         TT=O['tiles'].get((GX+cx*n,GN-(cy+1)*n),{})
         b=(GX+cx*n,GN-(cy+1)*n,GX+(cx+1)*n,GN-cy*n);X=[];Z=[];TY=[];AN=[];I=[];nb=0
         base=0
         for name,t in KIND.items():
-            if name=='paint': LI=[(q,i<NB) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True)];L=[q for q,_ in LI]
+            if name=='paint': LI=[(q,255 if i<NB else 245 if i<NS else 0) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True)];L=[q for q,_ in LI]
             else: L=pieces(TT[name],b,True) if name in TT and not TT[name].is_empty else []
             if t==9: base=len(I)
             if not L: continue
-            an=np.round(A[ST.nearest([p.centroid for p in L])]/math.pi*25).astype(int)*10 if t in(4,5,2) else np.array([255 if f else 0 for _,f in LI],int) if t==9 else np.zeros(len(L),int)
+            an=np.round(A[ST.nearest([p.centroid for p in L])]/math.pi*25).astype(int)*10 if t in(4,5,2) else np.array([f for _,f in LI],int) if t==9 else np.zeros(len(L),int)
             for p,a in zip(L,an):
                 p=p.simplify({4:.10,6:.14,1:.10,8:.05}.get(t,.06)) if t!=9 else p;r=[np.array(p.exterior.coords)[:-1]]+[np.array(h.coords)[:-1] for h in p.interiors];v=np.vstack(r)
                 if len(v)<3: continue
