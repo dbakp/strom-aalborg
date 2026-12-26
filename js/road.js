@@ -19,7 +19,7 @@ const roadMat = (tr, T, roam) => {
           if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); vec2 sd=fract(xz/.06)-.5; sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vR.y>240.?vec3(.34,.33,.30)*(1.2-.5*nr*smoothstep(.3,.4,length(sd))):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
         else if(cy){ sCol*=.79; sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
         else { sCol*=1.13+.16*nf(xz*.12); low=ty>6.?-.08:0.; } } // lanes, yards, car parks and paths: older, paler
-      else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&k>-.62&&in_) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
+      else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&(k>-.36&&in_||mod(vR.y,10.)>2.)) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
       else if(ty<6.5){ vec4 t=gtc(10,q); sCol=vec3(.30,.265,.21)*t.rgb*2.*(.72+.45*nf(xz*.3)); sR=.95; sN=vec3(gtn(10,q).xy*.5,1.); low=-.12; }
       else { vec2 c=floor(xz/1.1); sCol=vec3(.215,.21,.203)*(.76+.40*ih(c,9.))*(.9+.4*nr*(ns(xz*55.)-.5)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
     } else {
