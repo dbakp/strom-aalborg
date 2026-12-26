@@ -67,13 +67,13 @@ const side = s => p => p[3] === undefined ? [p[0] * s, p[1], p[2]] : [p[0] * s, 
 // a sleeve is set into the shoulder. Its first rings lie inside the jacket and go with the chest; over the joint they turn from sideways to downwards, and more and more with the arm.
 // middle x and y, turn, half height, half depth, how much it goes with the arm
 const SLEEVE = [[.104, 1.3780, .10, .052, .052, 0], [.142, 1.3740, .22, .0625, .0610, .06], [.169, 1.3640, .52, .0635, .0655, .26], [.1860, 1.3450, .92, .0600, .0670, .56], [.1945, 1.3170, 1.30, .0545, .0630, .83], [.1980, 1.2850, 1.5708, .0510, .0600, .97]];
-const cap = (n, seg) => fine(SLEEVE, n).map(([x, y, f, r, d, w]) => Array.from({ length: seg }, (_, k) => { const t = k / seg * TAU, u = Math.sin(t) * r; return [x + u * Math.sin(f), y + u * Math.cos(f), .004 - Math.cos(t) * d, w]; }));
+const cap = (n, seg) => fine(SLEEVE, n).map(([x, y, f, r, d, w]) => Array.from({ length: seg }, (_, k) => { const t = k / seg * TAU, u = Math.sin(t) * r; return [x + u * Math.sin(f), y + u * Math.cos(f), .008 - Math.cos(t) * d, w]; }));
 const PUFF = .078, P0 = .888; // where the seams of a quilted jacket lie: the rows of the skin fall on them
 // what a person is built from; d: 0 near, 1 middle, 2 far
 export function person(d, c = new Clay(), o = {}) {
   const N = (a, b, e) => [a, b, e][d], low = d === 2, near = !d, seg = N(20, 10, 6);
   // ---- the jacket, from hem to collar: waist, chest, the slope of the shoulders ----
-  const T = [[.866, 0, .006, .174, .116, .130, 2.3], [.93, 0, .006, .175, .116, .133, 2.3], [1.00, 0, .003, .163, .111, .121, 2.3], [1.09, 0, -.001, .151, .106, .101, 2.3], [1.18, 0, -.001, .155, .115, .100, 2.4], [1.27, 0, .001, .165, .123, .108, 2.4], [1.335, 0, .004, .169, .119, .116, 2.3], [1.385, 0, .008, .170, .107, .114, 2.2], [1.425, 0, .011, .166, .090, .104, 2.0], [1.4455, 0, .011, .154, .078, .093, 1.9], [1.465, 0, .009, .128, .069, .083, 1.9], [1.485, 0, .005, .093, .062, .073, 2], [1.502, 0, .002, .066, .059, .065, 2]];
+  const T = [[.866, 0, .006, .174, .116, .130, 2.3], [.93, 0, .006, .175, .116, .133, 2.3], [1.00, 0, .003, .163, .111, .121, 2.3], [1.09, 0, -.001, .151, .106, .101, 2.3], [1.18, 0, -.001, .155, .115, .100, 2.4], [1.27, 0, .004, .165, .120, .110, 2.4], [1.335, 0, .010, .169, .118, .117, 2.3], [1.385, 0, .015, .170, .108, .115, 2.2], [1.425, 0, .017, .166, .092, .104, 2.0], [1.4455, 0, .016, .154, .080, .093, 1.9], [1.465, 0, .012, .128, .069, .083, 1.9], [1.485, 0, .005, .093, .062, .073, 2], [1.502, 0, .002, .066, .059, .065, 2]];
   const aoB = p => 1 - .35 * bell(Math.abs(p[0]), .17, .04) * bell(p[1], 1.30, .10) - .25 * sm(.96, .88, p[1]);
   const ty = N([.866, ...span(P0, P0 + PUFF * 7, 29), 1.447, 1.461, 1.475, 1.488, 1.502], [.866, .95, 1.09, 1.20, 1.30, 1.385, 1.425, 1.452, 1.475, 1.502], [.866, 1.09, 1.30, 1.440, 1.49]);
   c.skin(rows(T, ty, seg), { w: wBody, slot: S.coat, ao: aoB, cap: [low ? 0 : 1, 0] });

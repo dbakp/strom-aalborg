@@ -137,7 +137,7 @@ vec3 dress(vec3 c){ float s=floor(vR.w+.5); vec3 r=vR.xyz; pAo=vA; float px=max(
   if(s==1.||s==21.){ float a0=atan(r.x,-(r.z+.022)),tw=smoothstep(1.690,1.735,r.y)*step(r.y,1.80),a=a0,al=r.y,st=pn(vec2(a*26.,al*7.+a*3.))*.5+pn(vec2(a*70.,al*12.+3.))*.3+pn(vec2(a*150.,al*20.))*.2; float lk=pn(vec2(a*5.5+vX.z*31.,al*1.3)),rg=smoothstep(0.,.30,abs(pn(vec2(a*(6.+3.*fract(vX.z*3.3)),al*10.+vX.z*31.))*2.-1.));
     if(tw>0.){ float b=(r.z+.02)*9.,bl=r.x*1.4; st=mix(st,pn(vec2(b*26.,bl*7.+b*3.))*.5+pn(vec2(b*70.,bl*12.+3.))*.3+pn(vec2(b*150.,bl*20.))*.2,tw); rg=mix(rg,smoothstep(0.,.30,abs(pn(vec2(b*7.,bl*10.+vX.z*31.))*2.-1.)),tw); }
     pRo=.5; pH=(st*.0022+.0030*rg)*det; c*=mix(.92,.55+.85*st,.35+.65*det)*(.76+.24*rg); pHr=1.; pSh=(st-.5)*.5+(lk-.5)*.7; pAo=1.; c*=.70+.30*vA;
-    if(s==1.&&vA<.15){ float tp=pn(vec2(a0*34.+vX.z*9.,1.5)); if(vA<.15*tp)discard; }
+    if(s==1.&&vA<.15){ float tp=pn(vec2(a0*34.+vX.z*9.,1.5)); if(vA<.15*tp){ if(r.y<1.57)discard; c*=.55; } }
     if(mod(floor(vX.y/128.),2.)>.5&&s==1.){ vec2 q=r.xy+r.z*vec2(.6,.3); float cu=pn(q*210.)*.5+pn(vec2(q.x*.8-q.y*.6,q.x*.6+q.y*.8)*370.+7.)*.3+pn(vec2(q.x*.6+q.y*.8,-q.x*.8+q.y*.6)*640.)*.2; pH=cu*.0045*det; c=vC*mix(.9,.45+1.0*cu,.3+.7*det); pRo=.75; pHr=.25; }
     if(s==21.){ float e=smoothstep(0.,.40,vA); st=pn(vec2(r.x*760.+r.z*420.,r.y*150.)); c=mix(vI,vC*(.55+.60*st),.85); c=mix(mix(vI,c,.6)*.85,c,e); pH=st*.0016*det; pHr=e*.5; pH*=e; if(r.y<1.66&&r.z<.03){ float b=smoothstep(.02,.20,vA); c=mix(vI*.92,vC*(.50+.30*st),b); pHr=.3*b; pSk=1.-b; } } return c; }
   #ifdef NEAR
@@ -154,7 +154,7 @@ vec3 dress(vec3 c){ float s=floor(vR.w+.5); vec3 r=vR.xyz; pAo=vA; float px=max(
     if(cl==3.){ c=mix(c,vI,smoothstep(1.262-px,1.262+px,r.y)); pRo=.6; }
     float sa=atan(r.x,r.z)*.15,d2=1.-smoothstep(.0015,.006,px);
     if(cl==4.){ float n=pn(r.xy*340.+r.z*200.); c*=.82+.36*n; c=mix(c,c*1.7+.012,.45*smoothstep(.80,.92,pn(vec2(sa,r.y)*520.))*d2); pH=.0005*n*det; }
-    if(cl==0.){ float hb=sin((r.y+(fract(sa/.022)<.5?1.:-1.)*sa)*560.); c*=1.+.07*hb*d2; pH=.00045*hb*d2; pRo=.95; if(fract(vX.z*15.7)>.62&&ax<.19){ float bt=smoothstep(.017+px,.017-px,abs(r.y-1.088)); c=mix(c,c*.62,bt); pH+=.0018*bt; if(r.z<0.){ float bk=bt*smoothstep(.020+px,.020-px,abs(ax-.004)); c=mix(c,vec3(.34,.30,.22),bk*step(.008,abs(abs(r.y-1.088)-.0)+abs(ax-.004)*.0)); pRo=mix(pRo,.3,bk); } } }
+    if(cl==0.){ float hb=sin((r.y+(fract(sa/.022)<.5?1.:-1.)*sa)*560.); c*=1.+.07*hb*d2; pH=.00045*hb*d2; pRo=.95; if(fract(vX.z*15.7)>.62&&ax<.168&&!OPEN(vX)){ float bt=smoothstep(.017+px,.017-px,abs(r.y-1.088)); c=mix(c,c*.62,bt); pH+=.0018*bt; if(r.z<0.){ float bk=bt*smoothstep(.020+px,.020-px,abs(ax-.004)); c=mix(c,vec3(.34,.30,.22),bk*step(.008,abs(abs(r.y-1.088)-.0)+abs(ax-.004)*.0)); pRo=mix(pRo,.3,bk); } } }
     if(cl==5.||cl==2.){ float kn=sin(sa*640.); pH+=.0005*kn*d2; c*=1.+.04*kn*d2; float rb=step(r.y,.905)*step(.86,r.y)+step(r.y,.925)*step(.17,ax); c*=1.-.12*rb*step(0.,sin(sa*330.)); pRo=.97; }
     if(cl==3.){ pRo=.58; if(fract(vX.z*21.3)>.35&&r.z<-.02){ float cd=ln(ax-.026-.008*sin(r.y*26.+vX.z*9.),.0017,px)*step(1.285,r.y)*step(r.y,1.455); c=mix(c,vec3(.62,.60,.55),cd); c=mix(c,vec3(.03),smoothstep(.0045+px,.0045-px,length(vec2(ax-.026-.008*sin(1.285*26.+vX.z*9.),r.y-1.283)))); } c=mix(c,c*.5,ln(r.y-1.17,.0012,px)*step(.045,ax)*step(ax,.12)*step(r.z,0.)); }
     if(cl==1.){ pRo=.62; pSp=.75; }
