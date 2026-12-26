@@ -438,7 +438,7 @@ function* buildDetailSteps(J, o, slice) {
   { const t = J.tracks?.harbour, i = t ? (t.start || 0) >> 1 : 0, x = t ? t.x[i % t.x.length] : 0, z = t ? -t.n[i % t.x.length] : 0; let L = list.filter(e => e.w.length > 5).sort((a, b) => hypot(a.x - x, a.z - z) - hypot(b.x - x, b.z - z)); for (const e of L.slice(0, 4)) { whole(e); yield; if (group.children.some(m => m.material === solid1) && group.children.some(m => m.material === air)) break; } }
   const lim = [far, near, min(far, LAMPS.phone ? 46 : near * 1.7)]; lim.forEach((l, k) => fadeR('det' + k, l - 9, (k === 1 ? 6 : 9) * (LAMPS.phone ? .5 : 1)));
   // pieces come and go by the distance of the nearest cell edge; what is in the ring is whole before the ring shows it. After a jump (a new place behind the curtain) the pieces round the camera are made at once
-  let held = null, lx = 1e9, lz = 1e9; const keepR = LAMPS.phone ? 110 : 260;
+  let held = null, lx = 1e9, lz = 1e9; const keepR = LAMPS.phone ? 40 : 200;
   const update = cams => { if (held) { held.frustumCulled = true; held.geometry.setDrawRange(0, Infinity); held = null; } const c0 = cams[0], jump = !!c0.isVector3 && hypot(c0.x - lx, c0.z - lz) > 45; if (c0.isVector3) { lx = c0.x; lz = c0.z; }
     let make = null, md = 1e9, send = null, sd = 1e9, away = null, hole = far; const now = [];
     for (let i = 0; i < list.length; i++) { const e = list[i]; let d = 1e9, rd = 1e9; for (let k = 0; k < cams.length; k++) { const dx = e.x - cams[k].x, dz = e.z - cams[k].z; if (dx > 420 || dx < -420 || dz > 420 || dz < -420) continue; d = min(d, Math.sqrt(egg(dx, dz, cams[k]))); rd = min(rd, hypot(dx, dz)); } e.d = d - min(e.r, 44) * .7;
