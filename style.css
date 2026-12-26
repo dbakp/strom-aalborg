@@ -117,7 +117,7 @@ footer{grid-area:f;font-size:12px;color:#f3efe6a0;margin-top:calc(var(--u)*1.1)}
 @media(max-height:430px) and (min-aspect-ratio:1/1){#rm{gap:6px}#rm p{font-size:13px}#rmL button{min-height:32px;padding:3px 6px}#rbig header{padding-block:2px}#rbig footer{padding-block:4px 6px}#rbGo{min-height:38px;padding:6px 22px}}
 @media(max-width:420px){#mode button{padding:9px 9px}}
 @media(min-aspect-ratio:1/1){#rgo{bottom:calc(18px + var(--sb))}}
-#rstick{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;box-shadow:inset 0 0 0 2px #f3efe659;background:#0b111440;pointer-events:none;display:grid;place-items:center;z-index:2}#rstick i{width:48px;height:48px;border-radius:50%;background:#f3efe68c}.rfoot .spd,.rfoot #rHorn{display:none}.rfoot #bBoost{font-size:16px}.rphoto #rstick{display:none}
+#rstick{position:fixed;width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;box-shadow:inset 0 0 0 1px #f3efe633;pointer-events:none;display:grid;place-items:center;z-index:2}#rstick i{width:40px;height:40px;border-radius:50%;background:#f3efe62e}#rstick[hidden]{display:none}.rfoot .spd,.rfoot #rHorn{display:none}.rphoto #rstick{display:none}
 @media(max-aspect-ratio:1/1){#rtools{flex-direction:column}}#rbGo{white-space:nowrap}
 
 .roam #rhud .spd{--d:calc(var(--h)*14)}.touch.roam #rhud .spd{--d:calc(var(--h)*13)}#rhud .spd{transition:opacity .5s}.rstop #rhud .spd{opacity:.0}#rhud .sty{top:26%}
@@ -169,8 +169,13 @@ body:has(#end:not([hidden])) #savedT{left:auto;right:calc(var(--sr) + 12px)}
 #diag{background:#070b0df5}
 
 /* round 12: on foot, and messages that keep out of the way */
-#rnear{position:fixed;left:0;top:0;z-index:2;padding:7px 14px;border-radius:999px;background:var(--volt);color:#06211c;font-weight:800;font-size:14px;min-height:34px;box-shadow:0 2px 12px #0008;will-change:transform}
-body.roam.rfoot #viewBtn{display:grid!important}.rphoto #rnear,.rphoto #viewBtn{display:none!important}.rfar #bBoost{background:#0b1114b3!important;color:var(--volt)!important;box-shadow:inset 0 0 0 2px #a5f2dfb0!important;font-size:12.5px!important;white-space:normal!important}
+/* the way back to the car: a small dark pill at the edge, brighter only when you stand by the car */
+#rnear{position:fixed;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;min-height:30px;border-radius:999px;background:#0b111466;color:var(--bone);font-weight:600;font-size:12px;letter-spacing:.02em;opacity:.55;transition:opacity .4s,background .4s}#rnear[hidden]{display:none}#rnear::before{content:'';position:absolute;inset:-9px -10px}#rnear svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}#rnear.near{opacity:.95;background:#0b1114a6}#rnear:active{background:#0b1114d9}
+@media(max-aspect-ratio:1/1){#rnear{left:auto;right:calc(16px + var(--sr));bottom:calc(26px + var(--sb));transform:none}}
+.rfoot #bBoost{display:none!important}.touch.rfoot #rhint{bottom:calc(48px + var(--sb))!important}.rfoot #viewBtn{opacity:.4!important;background:none!important}
+/* tilting, a flick up is the boost: its button steps back while you drive */
+.roam:not(.rstop) #thumbs.tilt #bBoost{opacity:.3;box-shadow:inset 0 0 0 1.5px #f3efe659;background:#0b111440;color:var(--bone)}
+body.roam.rfoot #viewBtn{display:grid!important}.rphoto #rnear,.rphoto #viewBtn{display:none!important}
 
 /* the wheel that sets straight ahead: small, away from the thumbs, and it says what it did */
 #thumbs #bCentre{position:fixed;left:50%;bottom:calc(var(--sb) + 10px);width:auto;height:34px;min-height:0;display:flex;align-items:center;gap:7px;transform:translateX(-50%);padding:0 13px 0 9px;border-radius:999px;background:#0b1114a8;box-shadow:inset 0 0 0 1px #f3efe633;color:var(--bone);font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:auto;z-index:2;transition:background .2s}#thumbs #bCentre[hidden]{display:none!important}#thumbs #bCentre svg{width:20px;height:20px;margin:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}#thumbs #bCentre::after{content:"";position:absolute;inset:-6px}
