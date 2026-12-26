@@ -80,7 +80,7 @@ const opaqueFn=s=>{VS(s);
   {float q=length(vViewPosition)*uPx*13.;gE/=1.+q*q;} // on a phone the head of a far lamp is thinner than a pixel: its glow (props.js) stands for it
   #endif
   if(gE>0.)totalEmissiveRadiance+=diffuseColor.rgb*gE;
-  else if(vSf.w>0.){float up=max(vUvM.y,0.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.46)*uNightP*vSf.w*(exp(-up*.085)*(.62+.38*cos(vUvM.x*.92))*1.15+.10);}`)};
+  else if(vSf.w>0.){float up=max(vUvM.y,0.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.74,.46)*uNightP*uNightP*vSf.w*(exp(-up*.085)*(.62+.38*cos(vUvM.x*.92))*1.15+.10);}`)};
 export const opaque=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),'opaque',opaqueFn);
 // things on the horizon: haze as if they stood much nearer, never cut by the far plane, rotors that turn slowly
 export const distant=patch(new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:1}),'distant',s=>{opaqueFn(s);
@@ -392,7 +392,7 @@ const pyramid=(G,F,u,v,w,h)=>{const a=F.at(u-w/2,v,-w),b=F.at(u+w/2,v,-w),c=F.at
 const spire=(G,c,pr,n,ph,o={})=>G.lathe(pr,n,c[0],0,-c[1],{flat:1,phase:ph,...o});
 const cen=q=>q.reduce((t,p)=>[t[0]+p[0]/q.length,t[1]+p[1]/q.length],[0,0]);
 function clock(G,F,u,v,r,dial=0x0c0e10,gold=0xd9a441){const c=G.col,s=G.sf;const P=(R,n=20)=>round(u,v,R,n).map(p=>p);const fan=(R,k,m)=>{G.mat(...m);const q=P(R).map(p=>G.v(...F.at(p[0],p[1],k),...F.out,p[0],p[1]));for(let i=1;i<q.length-1;i++)G.i.push(q[0],q[i],q[i+1])};fan(r,.10,[gold,S.glow,.3,.0,.30]);fan(r*.93,.115,[dial,S.plain,.5,0,0]);G.mat(gold,S.glow,.3,0,.45);const bar=(a,r0,r1,w)=>{const d=[sin(a),cos(a)],t=[d[1],-d[0]];const q=(R,k)=>F.at(u+d[0]*R+t[0]*w*k,v+d[1]*R+t[1]*w*k,.13);G.quad(q(r0,-1),q(r0,1),q(r1,1),q(r1,-1),{h:F.out})};for(let i=0;i<12;i++)bar(i/12*TAU,r*.72,r*.88,i%3?.03*r:.05*r);bar(.32,-r*.1,r*.78,.035*r);bar(-1.05,-r*.1,r*.52,.05*r);G.col=c;G.sf=s}
-const WHITE=[0xe9e6dc,S.plaster,.88,0,.62],LEAD=[0x6d7375,S.lead,.62,.15,.10],TILE=[0x99583f,S.tile,.82,0,.10],TILED=[0x7b4634,S.tile,.82,0,.08],REDB=[0x8d5140,S.brick,.9,0,.42],SAND=[0xb9a582,S.plain,.85,0,.45],VERD=[0x6f9786,S.lead,.7,.1,.22],GLASSD=0x24282a;
+const WHITE=[0xe4e0d4,S.plaster,.88,0,.5],LEAD=[0x6d7375,S.lead,.62,.15,.10],TILE=[0x99583f,S.tile,.82,0,.10],TILED=[0x7b4634,S.tile,.82,0,.08],REDB=[0x8d5140,S.brick,.9,0,.42],SAND=[0xb9a582,S.plain,.85,0,.45],VERD=[0x6f9786,S.lead,.7,.1,.22],GLASSD=0x24282a;
 const LM={
 budolfi(G,W,P){const g=10.5,lan={d:.4,c:3,r:5,lit:.0,fr:0x8d8f8a};
   // nave with a rounded choir
