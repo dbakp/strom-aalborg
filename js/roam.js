@@ -8,7 +8,7 @@ import { Track } from './track.js';
 import { buildRoad, roadMask } from './road.js';
 import { CarView, cones, overCars, clearCars } from './view.js';
 import { Streets, Solid, Decks, UP, LOW } from './streets.js';
-import { Drive, STEP } from './roamsim.js';
+import { Drive, STEP, inWay } from './roamsim.js';
 import { body, size, touch, knock, coast } from './crash.js';
 // cruising speed on a phone by kind of street, m/s: on an ordinary day, and with the police behind you
 const CALM = [27, 21, 16, 11, 9], HOT = [34, 28, 22, 15, 12];
@@ -57,7 +57,7 @@ export class Roam {
   }
   async enter(id, color, tune, li, say, up) {
     const x = this.x, { g, props, L } = x; await this.load(say); if (g.o.lean) x.raceMask?.(); this.build(); this.on = true; this.group.visible = true; this.mask ??= this.mkMask(); L.mask.uMask.value = this.mask.texture; L.mask.uMaskOn.value = 1; x.raceRoad(false);
-    props.fans = []; props.treesA = null; const F = this.fine ??= { lamps: props.lamps.filter(l => this.lanes(l.x, l.z) > -.3), park: (props.park || []).filter(c => this.lanes(c.x, c.z) > -1.1) }; props.lampsA = F.lamps; props.sigA = this.poles || []; for (const k in props.furn) props.furn[k].at = []; props.parkOn = F.park; props.settle?.(null); props.tracked.visible = false; { const a = props.halo.geometry.attributes.aP; const on = new Set(F.lamps); props.lamps.forEach((l, i) => a.setW(i, !on.has(l) ? 0 : l.k === 1 ? .7 : 1)); a.needsUpdate = true; }
+    props.fans = []; props.treesA = null; const F = this.fine ??= { lamps: props.lamps.filter(l => this.lanes(l.x, l.z) > -.3), park: (props.park || []).filter(c => this.lanes(c.x, c.z) > -1.1 && !inWay(this.S, c.x, c.z, c.m.elements[8], c.m.elements[10])) }; props.lampsA = F.lamps; props.sigA = this.poles || []; for (const k in props.furn) props.furn[k].at = []; props.parkOn = F.park; props.settle?.(null); props.tracked.visible = false; { const a = props.halo.geometry.attributes.aP; const on = new Set(F.lamps); props.lamps.forEach((l, i) => a.setW(i, !on.has(l) ? 0 : l.k === 1 ? .7 : 1)); a.needsUpdate = true; }
     const D = this.D = new Drive({ ...new Car(0, id, { human: true, up }).p }, this.S, this.W, this.ground, this.S.J.box); props.yards?.solid(D); for (const t of props.trees) D.post(t.x, t.z, .32, 'tree'); for (const l of F.lamps) D.post(l.x, l.z, .14, 'post'); for (const s of this.poles || []) D.post(s.x, s.z, .16, 'post'); for (const s of this.cams) D.post(s.px, s.pz, .12, 'post'); for (const q of [-1.6, 0, 1.6]) D.post(-340.7 + q * .08, 36.2 + q, 1.2, 'post'); /* Cimbrertyren on its island */ for (const s of this.signs?.list || []) if (s.post) D.post(s.x, s.z, .07, 'post'); for (const c of F.park) { const e = c.m.elements; for (const o of [-1.2, 0, 1.2]) D.post(c.x + e[8] * o, c.z + e[10] * o, .88, 'car'); }
     D.ev = (k, v, w) => this.events.push([k, v, w]); this.parkUp(D, F.park); this.car = D.c; this.tl = { slope: () => D.c.sl }; this.view?.dispose(g.scene); this.view = new CarView(x.cars, id, color, 0, g.scene, !!x.cube(), 0, tune); this.car.len = this.view.dims.l / 2; this.place(this.at || this.spawn()); say?.(.6); this.li = li; this.lt = TRACKS[LIGHTS[li][1]]; await this.life(say); say?.(.85); await this.light(li, true); say?.(.95); await x.wait(); if (x.g.warm) await x.g.warm(this.cam); this.warm(); say?.(1);
     document.body.classList.add('roam'); $('rhud').hidden = false; this.stopped = this.ow = this.lv = null; this.size();

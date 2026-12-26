@@ -7,7 +7,7 @@ export async function world(root = '.') {
   const dir = pathToFileURL(path.resolve(root) + '/').href, M = await Promise.all(['js/roam.js', 'js/roamsim.js', 'js/streets.js', 'js/town.js', 'js/taxi.js', 'js/input.js', 'js/tilt.js', 'js/sim.js', 'lib/three.module.min.js'].map(f => import(dir + f))), [{ Roam }, sim, { Streets, Solid, Decks }, { Town, Net }, { Taxi }, { Input }, T, { DRIVE }, THREE] = M, { Drive, STEP } = sim;
   const J = JSON.parse(fs.readFileSync(root + '/assets/streets.json')), P = png(root + '/assets/solid.png'), S = new Streets(J), DK = new Decks(J.dk, png(root + '/assets/decks.png').data), B = P.ch === 1 ? P.data : P.data.filter((_, i) => i % P.ch === 0), W = new Solid(B, P.w, DK), g = JSON.parse(fs.readFileSync(root + '/data/world.json')).grid, Th = JSON.parse(fs.readFileSync(root + '/data/things.json'));
   const land = (x, z) => { const u = (x - g.x0) / g.s, v = (z - g.z0) / g.s, i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * g.w + i, y = g.y; return (y[k] * (1 - a) + y[k + 1] * a) * (1 - b) + (y[k + g.w] * (1 - a) + y[k + g.w + 1] * a) * b; }, ground = (x, z, ref) => { const k = DK.at(x, z); return k && DK.on(k, ref) ? k.y : land(x, z); }, solid = (a, b, y = -1e9) => W.at(a, b, y); S.close(W); const net = new Net(J, solid, null, DK);
-  const lanes = Roam.prototype.lanes, lamps = Th.lamps.filter(l => lanes.call({ S }, l[0], l[1]) > -.3), park = Th.park.filter(c => lanes.call({ S }, c[0], c[1]) > -1.1), up = new THREE.Vector3(0, 1, 0);
+  const lanes = Roam.prototype.lanes, lamps = Th.lamps.filter(l => lanes.call({ S }, l[0], l[1]) > -.3), park0 = Th.park.filter(c => lanes.call({ S }, c[0], c[1]) > -1.1), park = sim.inWay && !process.env.ALLPARK ? park0.filter(c => !sim.inWay(S, c[0], c[1], Math.sin(-c[2]), Math.cos(-c[2]))) : park0, up = new THREE.Vector3(0, 1, 0);
   // o: { seed, help 0..2, mode 'tilt' | 'sides' | 'keys', cars, people, bikes }
   const make = (o = {}) => {
     globalThis.STROM = { S: { help: o.help ?? 2 } }; now = 0; const R = Object.create(Roam.prototype), D = new Drive({ ...DRIVE.lyn }, S, W, ground, J.box), st = { wall: 0, hard: 0, scrape: 0, car: 0, people: 0, bikes: 0, freed: 0, log: [] };
@@ -20,7 +20,7 @@ export async function world(root = '.') {
       put(X, Z, a) { R.place({ x: X, z: Z, a }); }, go() { inp.go[0] = true; }, brake(v) { inp.btn.drift = v; }, fast(v) { if (v !== !!inp.fast) { if (v && inp.fast !== undefined || v) inp.go[0] = !inp.go[0]; inp.fast = v; } }, tilt(v) { tilt = v; },
       // one picture of the game: a sixtieth of a second
       frame(keys) { const dt = 1 / 60; now += dt; R.tick++; if (keys) inp.k = keys; W.y = D.c.y; const l = !R.cruise; if (inp.look !== l) { inp.look = l; } const I = inp.read()[0], u = R.pedals(I, dt); R.under(); if (u.easy) R.jamd = false; else if (u.auto && Math.abs(u.steer) < .1) R.steerRound(dt); else D.lane = 1; if (R.jamd && u.auto && D.c.v > 7 && u.gas) { u.gas = 0; u.brake = .35; } R.acc = Math.min(R.acc + dt, .1); let n = 0; while (R.acc >= STEP && n++ < 14) { D.step(u); R.acc -= STEP; } R.va = D.c.a; R.world(dt); W.y = D.c.y; return u; } };
-  }; return { make, S, W, J, sim, T, land, taxiPath: Taxi.prototype.path };
+  }; return { make, park, park0, S, W, J, sim, T, land, taxiPath: Taxi.prototype.path };
 }
 // a pair of hands on the phone (as in test/hands.mjs): tremble, drifting wrists, sensor noise, then the real js/tilt.js
 const D2R = Math.PI / 180, cl = (v, a, b) => Math.max(a, Math.min(b, v)); let T = null; export const useTilt = t => { T = t; };
