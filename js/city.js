@@ -2,16 +2,43 @@
 import * as THREE from '../lib/three.module.min.js';
 import { U, attach, ph, PARTS } from './gfx.js';
 import { makeTextures, METRES, L, SHOPW, SHOPF } from './tex.js';
+// assets/city.png is a PNG only so that every web host serves it (data/pngwrap.py). It is read as a stream of bytes, never as a picture: the IDAT chunks are unpacked as they come in,
+// the filter byte of every row of 4096 and the 8 bytes of length are dropped, and what is left is the town, byte for byte
+export async function cityBytes(res, onP) {
+  const total = +res.headers.get('content-length') || 12e6, rd = res.body.getReader(), un = new DecompressionStream('deflate'), wr = un.writable.getWriter(), out = un.readable.getReader(); let got = 0, t1 = 0;
+  const send = (async () => {
+    const head = new Uint8Array(8); let h = 0, skip = 8, data = 0, idat = false, end = false; // the signature, then chunk after chunk: 8 bytes of length and name, the data, 4 of checksum
+    for (; ;) {
+      const { done, value } = await rd.read(); if (done) break; got += value.length; onP?.(Math.min(1, got / total));
+      for (let i = 0; i < value.length && !end;) {
+        if (data) { const n = Math.min(data, value.length - i); if (idat) await wr.write(value.subarray(i, i + n)); i += n; data -= n; }
+        else if (skip) { const n = Math.min(skip, value.length - i); i += n; skip -= n; }
+        else { head[h++] = value[i++]; if (h === 8) { h = 0; const type = String.fromCharCode(...head.subarray(4)); data = new DataView(head.buffer).getUint32(0); idat = type === 'IDAT'; end = type === 'IEND'; skip = 4; } }
+      }
+    }
+    if (!end) throw Error('city.png: cut short'); t1 = performance.now(); await wr.close();
+  })(); send.catch(e => wr.abort(e).catch(() => { }));
+  const size = new Uint8Array(8); let pos = 0, s = 0, o = 0, all = null;
+  for (; ;) {
+    const { done, value } = await out.read(); if (done) break;
+    for (let i = 0; i < value.length;) {
+      const col = pos % 4097; if (!col) { i++; pos++; continue; }
+      let n = Math.min(4097 - col, value.length - i); pos += n;
+      for (; s < 8 && n; n--) size[s++] = value[i++];
+      if (s === 8) { all ??= new Uint8Array(Number(new DataView(size.buffer).getBigUint64(0, true))); const k = Math.min(n, all.length - o); all.set(value.subarray(i, i + k), o); o += k; i += n; }
+    }
+  }
+  await send; if (!all || o < all.length) throw Error('city.png: cut short'); return { all, t1 };
+}
 export async function loadCity(url, onP) {
-  // assets/city.bin: gzip bytes as they are, unpacked as they come in. The page asks for it before its own scripts (index.html)
-  const t0 = performance.now(), early = window.__city; window.__city = null; const res = await (early && early.catch(() => null)) || await fetch(url.replace(/\.json$/, '.bin')), total = +res.headers.get('content-length') || 12e6, rd = res.body.getReader(), un = new DecompressionStream('gzip'), wr = un.writable.getWriter(), out = un.readable.getReader(), ch = []; let got = 0, len = 0, t1 = 0;
-  const send = (async () => { for (; ;) { const { done, value } = await rd.read(); if (done) break; got += value.length; onP?.(Math.min(1, got / total)); await wr.write(value); } t1 = performance.now(); await wr.close(); })(); send.catch(() => { });
-  for (; ;) { const { done, value } = await out.read(); if (done) break; ch.push(value); len += value.length; } await send; const all = new Uint8Array(len), buf = all.buffer; { let o = 0; for (const c of ch) { all.set(c, o); o += c.length; } ch.length = 0; } const t2 = performance.now();
+  // The page asks for the file before its own scripts (index.html)
+  const t0 = performance.now(), early = window.__city; window.__city = null; const res = await (early && early.catch(() => null)) || await fetch(url.replace(/\.json$/, '.png'));
+  const { all, t1 } = await cityBytes(res, onP), buf = all.buffer, t2 = performance.now();
   const n = new DataView(buf).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const A = {};
   // undone here: what data/pack.py did to make the file small. bk: a number as one of the last few, or as a step; rw: rows that are the same as the row before; hi: corners counted down from the highest so far, afresh in every part
   const runs = { i: J.world.cells.map(c => c.c), si: J.world.streets.map(r => r[6]) }; for (const a of J.arrays) {
     const u = new Uint8Array(buf, o, a.n), m = a.c; o += a.n; if (a.t === 'u8') A[a.k] = u; else if (a.t === 'd16') { const n = a.n / 2, r = new Int16Array(n); let s = 0; for (let i = 0; i < n; i++) r[i] = s = s + (u[i] | u[n + i] << 8) << 16 >> 16; A[a.k] = r; }
-    else if (a.t === 'bk') { const r = new Int16Array(m), K = a.K, n = (a.n - m) / 2, h = m + n; let q = m; for (let i = 0; i < m; i++) { const c = u[i]; if (c < K) r[i] = r[i - c - 1]; else { r[i] = (i ? r[i - 1] : 0) + (u[q] | u[q + n] << 8); q++; } } if (q !== h) throw Error('city.bin: ' + a.k); A[a.k] = r; }
+    else if (a.t === 'bk') { const r = new Int16Array(m), K = a.K, n = (a.n - m) / 2, h = m + n; let q = m; for (let i = 0; i < m; i++) { const c = u[i]; if (c < K) r[i] = r[i - c - 1]; else { r[i] = (i ? r[i - 1] : 0) + (u[q] | u[q + n] << 8); q++; } } if (q !== h) throw Error('city.png: ' + a.k); A[a.k] = r; }
     else if (a.t === 'rw') { const w = a.w, f = m + 7 >> 3, n = (a.n - f) / w, r = new Uint8Array(m * 4), l = new Uint32Array(r.buffer); let q = f - 1; for (let i = 0; i < m; i++) if (u[i >> 3] >> (i & 7) & 1) { q++; for (let k = 0; k < w; k++) r[i * 4 + k] = u[q + n * k]; } else l[i] = l[i - 1]; A[a.k] = r; }
     else { const r = new Uint32Array(m), R = runs[a.k], n = (a.n - m) / 4; let i = 0, q = m; for (const l of R) { let hi = 0; for (const e = i + l; i < e; i++) { let d = u[i]; if (d === 255) { d = u[q] | u[q + n] << 8 | u[q + 2 * n] << 16 | u[q + 3 * n] << 24; q++; } const v = r[i] = hi - d; if (v === hi) hi++; } } A[a.k] = r; }
   }

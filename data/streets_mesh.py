@@ -1,4 +1,4 @@
-# The streets as a mesh: data/net.bin cut along the 12 m grid of the land (so that it lies on it), in tiles of 396 m. Writes data/streets_mesh.npz, packed into assets/city.bin by data/pack.py and drawn by js/road.js
+# The streets as a mesh: data/net.bin cut along the 12 m grid of the land (so that it lies on it), in tiles of 396 m. Writes data/streets_mesh.npz, packed into assets/city.png by data/pack.py and drawn by js/road.js
 import pickle,time,math,numpy as np,shapely,mapbox_earcut as ec
 from shapely.geometry import box
 from shapely.strtree import STRtree
