@@ -10,10 +10,10 @@ export const HAS = {}; ['short', 'bob', 'long', 'bun', 'beanie', 'pom', 'nisse',
 // the still figure is 1.76 m, looks to -z, right hand at +x
 export const J = { hx: .092, hy: .92, ky: .495, ay: .085, sx: .185, sy: 1.43, ey: 1.135, wy: .885, l1: .425, l2: .41, nk: 1.50, hz: -.022 };
 export class Clay {
-  constructor(skip = []) { this.no = new Set(skip); this.P = []; this.M = []; this.I = []; } // M: slot + 32 painted face + 64 limb, how open to light, the bit it needs, how far down the joints: 0..3
+  constructor(skip = []) { this.no = new Set(skip); this.P = []; this.M = []; this.I = []; this.F = []; /* where a normal has to lie with another part: vertex, x, y, z, how much */ } // M: slot + 32 painted face + 64 limb, how open to light, the bit it needs, how far down the joints: 0..3
   // rows of rings; o: limb, w(p) -> [w1,w2,w3], slot (number or fn), part, ao(p), cap [first,last], open (ring not closed)
   skin(rows, o = {}) { if (this.no.has(o.part)) return this;
-    const v0 = this.P.length / 3, i0 = this.I.length, n = rows[0].length, put = p => { const w = o.w ? o.w(p) : [1, 1, 1], s = typeof o.slot === 'function' ? o.slot(p) : o.slot ?? 2; this.P.push(p[0], p[1], p[2]); this.M.push(s + (o.tag ?? 0) * 32 + (o.limb ?? 0) * 64, o.ao ? o.ao(p) : 1, PART(o.part), w[0] + (w[1] ?? 0) + (w[2] ?? 0)); return this.P.length / 3 - 1; };
+    const v0 = this.P.length / 3, i0 = this.I.length, n = rows[0].length, put = p => { const w = o.w ? o.w(p) : [1, 1, 1], s = typeof o.slot === 'function' ? o.slot(p) : o.slot ?? 2; this.P.push(p[0], p[1], p[2]); if (o.nf) { const q = o.nf(p); if (q) this.F.push(this.P.length / 3 - 1, ...q); } this.M.push(s + (o.tag ?? 0) * 32 + (o.limb ?? 0) * 64, o.ao ? o.ao(p) : 1, PART(o.part), w[0] + (w[1] ?? 0) + (w[2] ?? 0)); return this.P.length / 3 - 1; };
     for (const r of rows) for (const p of r) put(p); const m = o.open ? n - 1 : n;
     for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < m; k++) { const a = v0 + i * n + k, b = v0 + i * n + (k + 1) % n; this.I.push(a, a + n, b, b, a + n, b + n); }
     const mid = r => r.reduce((a, p) => [a[0] + p[0] / n, a[1] + p[1] / n, a[2] + p[2] / n], [0, 0, 0]);
@@ -32,7 +32,7 @@ export class Clay {
   ball(c, r, seg, n, o = {}) { const R = r.length ? r : [r, r, r], rows = []; for (let i = 1; i < n; i++) { const t = i / n * Math.PI, y = -Math.cos(t), s = Math.sin(t); rows.push(Array.from({ length: seg }, (_, k) => [c[0] + Math.sin(k / seg * TAU) * s * R[0], c[1] + y * R[1], c[2] - Math.cos(k / seg * TAU) * s * R[2]])); } return this.skin(rows, { ...o, cap: [[c[0], c[1] - R[1], c[2]], [c[0], c[1] + R[1], c[2]]] }); }
   get tris() { return this.I.length / 3; }
   geometry() {
-    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setIndex(this.I); g.computeVertexNormals(); const n = g.attributes.normal, q = new Int8Array(n.count * 4); for (let i = 0; i < n.count; i++) { q[i * 4] = n.getX(i) * 127; q[i * 4 + 1] = n.getY(i) * 127; q[i * 4 + 2] = n.getZ(i) * 127; } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true));
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.P, 3)); g.setIndex(this.I); g.computeVertexNormals(); const n = g.attributes.normal, F = this.F; for (let i = 0; i < F.length; i += 5) { const v = F[i], k = F[i + 4], x = mixf(n.getX(v), F[i + 1], k), y = mixf(n.getY(v), F[i + 2], k), z = mixf(n.getZ(v), F[i + 3], k), l = Math.hypot(x, y, z) || 1; n.setXYZ(v, x / l, y / l, z / l); } const q = new Int8Array(n.count * 4); for (let i = 0; i < n.count; i++) { q[i * 4] = n.getX(i) * 127; q[i * 4 + 1] = n.getY(i) * 127; q[i * 4 + 2] = n.getZ(i) * 127; } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true));
     g.setAttribute('aK', new THREE.Float32BufferAttribute(this.M, 4)); g.instanceCount = 0; return g;
   }
 }
@@ -62,16 +62,20 @@ export function headAt(t, y, d = 0, face = 0) { // t: angle from the front, d: h
   let [w, f, b] = headRow(y); w *= 1.045; const s = Math.sin(t), c = Math.cos(t), e = c > 0 ? .92 : 1; let x = Math.sign(s) * Math.abs(s) ** e * (w + d), z = c > 0 ? -c * (f + d) : -c * (b + d);
   if (face && c > 0) z += sculpt(Math.abs(x), y) * sm(0, .3, c); return [x, y, z + J.hz];
 }
-const wLeg = p => [sm(.975, .85, p[1]), sm(.575, .42, p[1]), sm(.125, .075, p[1])], wArm = p => [sm(1.50, 1.40, p[1]), sm(1.215, 1.06, p[1]), 0], wBody = p => [sm(.98, 1.25, p[1]), 0, 0], rigid = () => [1, 1, 1];
-const side = s => p => [p[0] * s, p[1], p[2]];
+const wLeg = p => [sm(.975, .85, p[1]), sm(.555, .435, p[1]), sm(.125, .075, p[1])], wArm = p => [p[3] ?? 1, sm(1.180, 1.088, p[1]), 0], wBody = p => [sm(.98, 1.25, p[1]), 0, 0], rigid = () => [1, 1, 1];
+const side = s => p => p[3] === undefined ? [p[0] * s, p[1], p[2]] : [p[0] * s, p[1], p[2], p[3]];
+// a sleeve is set into the shoulder. Its first rings lie inside the jacket and go with the chest; over the joint they turn from sideways to downwards, and more and more with the arm.
+// middle x and y, turn, half height, half depth, how much it goes with the arm
+const SLEEVE = [[.108, 1.3780, .10, .052, .052, 0], [.146, 1.3740, .22, .0625, .0610, .06], [.174, 1.3640, .52, .0635, .0655, .26], [.1915, 1.3450, .92, .0600, .0670, .56], [.2000, 1.3170, 1.30, .0565, .0650, .83], [.2030, 1.2850, 1.5708, .0535, .0625, .97]];
+const cap = (n, seg) => fine(SLEEVE, n).map(([x, y, f, r, d, w]) => Array.from({ length: seg }, (_, k) => { const t = k / seg * TAU, u = Math.sin(t) * r; return [x + u * Math.sin(f), y + u * Math.cos(f), .004 - Math.cos(t) * d, w]; }));
 const PUFF = .078, P0 = .888; // where the seams of a quilted jacket lie: the rows of the skin fall on them
 // what a person is built from; d: 0 near, 1 middle, 2 far
 export function person(d, c = new Clay(), o = {}) {
-  const N = (a, b, e) => [a, b, e][d], low = d === 2, near = !d, seg = N(16, 8, 5);
+  const N = (a, b, e) => [a, b, e][d], low = d === 2, near = !d, seg = N(20, 10, 6);
   // ---- the jacket, from hem to collar: waist, chest, the slope of the shoulders ----
-  const T = [[.866, 0, .004, .176, .118, .128, 2.3], [.93, 0, .004, .177, .119, .131, 2.3], [1.00, 0, .003, .168, .113, .120, 2.3], [1.09, 0, .001, .158, .108, .107, 2.3], [1.18, 0, 0, .164, .114, .104, 2.4], [1.27, 0, 0, .173, .124, .108, 2.5], [1.345, 0, .003, .178, .120, .114, 2.4], [1.395, 0, .006, .188, .104, .110, 2.1], [1.425, 0, .008, .200, .086, .096, 2.0], [1.447, 0, .010, .186, .072, .086, 2.0], [1.468, 0, .009, .122, .064, .075, 2], [1.488, 0, .005, .080, .061, .069, 2], [1.502, 0, .002, .064, .059, .064, 2]];
+  const T = [[.866, 0, .006, .174, .116, .130, 2.3], [.93, 0, .006, .175, .116, .133, 2.3], [1.00, 0, .003, .163, .111, .121, 2.3], [1.09, 0, -.001, .151, .106, .101, 2.3], [1.18, 0, -.001, .155, .115, .100, 2.4], [1.27, 0, .001, .165, .123, .108, 2.4], [1.335, 0, .004, .169, .119, .116, 2.3], [1.385, 0, .008, .170, .107, .114, 2.2], [1.425, 0, .011, .166, .090, .104, 2.0], [1.4455, 0, .011, .154, .078, .093, 1.9], [1.465, 0, .009, .128, .069, .083, 1.9], [1.485, 0, .005, .093, .062, .073, 2], [1.502, 0, .002, .066, .059, .065, 2]];
   const aoB = p => 1 - .35 * bell(Math.abs(p[0]), .17, .04) * bell(p[1], 1.30, .10) - .25 * sm(.96, .88, p[1]);
-  const ty = N([.866, ...span(P0, P0 + PUFF * 7, 29), 1.447, 1.461, 1.475, 1.488, 1.502], [.866, .95, 1.09, 1.20, 1.30, 1.395, 1.425, 1.447, 1.502], [.866, 1.09, 1.30, 1.425, 1.49]);
+  const ty = N([.866, ...span(P0, P0 + PUFF * 7, 29), 1.447, 1.461, 1.475, 1.488, 1.502], [.866, .95, 1.09, 1.20, 1.30, 1.385, 1.425, 1.452, 1.475, 1.502], [.866, 1.09, 1.30, 1.440, 1.49]);
   c.skin(rows(T, ty, seg), { w: wBody, slot: S.coat, ao: aoB, cap: [low ? 0 : 1, 0] });
   if (!low) c.skin(rows([[.856, 0, .006, .03, .05, .05], [.866, 0, .006, .10, .085, .085], [.91, 0, .006, .155, .108, .108]], [.856, .866, .91], N(12, 7)), { w: () => [0, 0, 0], slot: S.legs, ao: () => .5 });
   // a collar that stands off the neck, open in front, higher behind
@@ -79,20 +83,20 @@ export function person(d, c = new Clay(), o = {}) {
   for (const s of [-1, 1]) {
     const A = side(s), leg = s < 0 ? L.legL : L.legR, arm = s < 0 ? L.armL : L.armR;
     // ---- trousers: thigh, knee, calf, a break over the shoe ----
-    const K = [[.965, .080, .004, .058, .075, .085], [.90, .085, .006, .078, .092, .100], [.84, .088, .004, .0815, .094, .097], [.74, .092, 0, .0755, .086, .087], [.62, .094, -.002, .067, .074, .076], [.53, .094, -.004, .0605, .066, .066], [.495, .093, -.006, .058, .065, .063], [.44, .093, -.002, .0560, .058, .066], [.36, .092, .004, .0560, .054, .071], [.24, .092, .004, .0515, .052, .062], [.13, .092, .002, .0495, .053, .058], [.085, .092, 0, .0515, .060, .060], [.066, .092, -.002, .0530, .066, .061]];
+    const K = [[.965, .080, .004, .066, .084, .100], [.90, .087, .006, .0845, .097, .112], [.84, .0895, .004, .0880, .099, .107], [.74, .0915, 0, .0815, .091, .093], [.62, .0935, -.003, .0700, .078, .078], [.545, .094, -.006, .0625, .071, .067], [.495, .094, -.009, .0605, .071, .062], [.44, .094, -.004, .0585, .061, .069], [.36, .093, .004, .0600, .055, .077], [.24, .092, .004, .0545, .053, .066], [.13, .092, .002, .0510, .054, .060], [.085, .092, 0, .0535, .062, .061], [.062, .092, -.003, .0555, .070, .062]];
     const aoL = p => 1 - .45 * sm(.62, .90, p[1]) - .25 * sm(.05, 0, Math.abs(p[0]) - .03) * sm(.4, .8, p[1]);
-    const ky = N([.955, .92, .88, .84, .79, .73, .67, .61, .56, .52, .485, .45, .41, .36, .30, .23, .16, .11, .08, .066], [.93, .84, .66, .495, .40, .22, .066], [.90, .495, .066]), kr = rows(K, ky, N(10, 6, 4)); if (near) kr.push(sec([.074, .092, -.002, .040, .048, .046], N(10, 6, 4)));
+    const ky = N([.955, .92, .88, .84, .79, .73, .67, .615, .575, .545, .52, .495, .47, .44, .40, .35, .29, .23, .17, .12, .085, .062], [.93, .84, .70, .57, .495, .43, .35, .20, .062], [.90, .495, .062]), kr = rows(K, ky, N(12, 7, 4)); if (near) kr.push(sec([.072, .092, -.002, .040, .048, .046], N(12, 7, 4)));
     c.skin(kr.map(r => r.map(A)), { limb: leg, w: wLeg, slot: S.legs, ao: aoL });
     // shoe: rings one behind the other, flat below, turned out a little
     const Z = [[.084, .020, .012, .050], [.074, .034, .001, .078], [.035, .039, 0, .100], [.0, .040, 0, .100], [-.050, .043, 0, .082], [-.105, .0475, 0, .060], [-.150, .0455, .001, .052], [-.178, .036, .004, .042], [-.192, .020, .010, .030]], zr = low ? [Z[1], Z[5], Z[7]] : d ? [Z[1], Z[3], Z[5], Z[7]] : Z, n = N(10, 6, 4), co = Math.cos(.12), si = Math.sin(.12);
     c.skin(zr.map(([z, w, b, t]) => Array.from({ length: n }, (_, k) => { const a = (k + .5) / n * TAU, x = Math.sin(a), y = Math.cos(a), X = Math.sign(x) * Math.abs(x) ** .7 * w * (y < 0 ? 1 : 1 - .30 * y), Y = y < 0 ? b + (t - b) * .30 * (1 + Math.max(-1, y * 1.7)) : b + (t - b) * (.30 + .70 * y); return A([J.hx + X * co - z * si, Y, z * co + X * si]); })), { limb: leg, w: () => [1, 1, 1], slot: S.shoe, cap: [1, 1] });
     // a boot's shaft lies close round the calf
-    if (!low) c.skin(rows([[.355, .092, .004, .0600, .058, .074], [.345, .092, .004, .0625, .061, .077], [.26, .092, .004, .0575, .058, .069], [.15, .092, .002, .0530, .057, .062], [.08, .092, -.002, .0520, .064, .062]], N([.356, .345, .30, .26, .20, .15, .11, .08], [.352, .345, .22, .08]), N(10, 6)).map(r => r.map(A)), { limb: leg, w: p => [1, sm(.575, .42, p[1]), sm(.13, .075, p[1])], slot: S.shoe, part: 'boots' });
-    // ---- sleeve: the cap of the shoulder lies over the joint, so there is no step; forearm narrows to the cuff ----
-    const R = [[1.4200, .199, .003, .008, .012, .012, 2], [1.4160, .200, .003, .026, .036, .036, 2], [1.405, .2015, .003, .0390, .051, .051, 2], [1.385, .203, .003, .0480, .059, .060, 2], [1.355, .2035, .003, .0520, .062, .063, 2], [1.32, .2035, .004, .0505, .057, .059, 2], [1.25, .203, .003, .0480, .054, .055, 2], [1.135, .2025, .002, .0445, .048, .049, 2], [1.05, .202, 0, .0430, .047, .045, 2], [.96, .2015, -.002, .0385, .041, .041, 2], [.905, .201, -.003, .0360, .039, .039, 2], [.888, .201, -.003, .0365, .0395, .0395, 2]];
-    const aoA = p => 1 - .4 * sm(.19, .13, Math.abs(p[0])) * sm(1.0, 1.3, p[1]);
-    const ry = N([1.4200, 1.4160, 1.4050, ...span(P0 + PUFF * 6.5, P0 + PUFF * .25, 26), .888], [1.419, 1.402, 1.365, 1.25, 1.135, 1.02, .888], [1.417, 1.135, .888]), rr = rows(R, ry, N(10, 6, 3)); if (near) rr.push(sec([.893, .201, -.003, .026, .029, .029, 2], N(10, 6, 3)));
-    c.skin(rr.map(r => r.map(A)), { limb: arm, w: wArm, slot: S.coat, ao: aoA, cap: [!low, 1] });
+    if (!low) c.skin(rows([[.355, .093, .004, .0640, .060, .083], [.345, .093, .004, .0665, .063, .086], [.26, .093, .004, .0620, .061, .077], [.15, .092, .002, .0565, .060, .066], [.08, .092, -.002, .0550, .067, .065]], N([.356, .345, .30, .26, .20, .15, .11, .08], [.352, .345, .22, .08]), N(10, 6)).map(r => r.map(A)), { limb: leg, w: p => [1, sm(.575, .42, p[1]), sm(.13, .075, p[1])], slot: S.shoe, part: 'boots' });
+    // ---- sleeve: set into the shoulder, fuller at the upper arm, an elbow with a point to it, the forearm narrows to the cuff ----
+    const R = [[1.262, .2035, .004, .0525, .060, .061, 2], [1.20, .2030, .003, .0495, .055, .057, 2], [1.160, .2028, .003, .0475, .050, .054, 2], [1.135, .2027, .003, .0470, .048, .055, 2], [1.105, .2025, .002, .0465, .049, .051, 2], [1.04, .2020, 0, .0455, .050, .048, 2], [.96, .2015, -.002, .0410, .045, .043, 2], [.910, .2010, -.003, .0385, .042, .041, 2], [.888, .2010, -.003, .0375, .0405, .0405, 2]];
+    const aoA = p => 1 - .45 * sm(.195, .145, Math.abs(p[0])) * sm(1.0, 1.25, p[1]) * sm(1.42, 1.36, p[1]);
+    const ry = N([...span(P0 + PUFF * 4.75, P0 + PUFF * .25, 19), .888], [1.21, 1.135, 1.06, .97, .888], [1.135, .888]), sg = N(12, 8, 4), rr = [...N(cap(10, sg), cap(5, sg), [0, 2, 4].map(i => cap(6, sg)[i])), ...rows(R, ry, sg).map(r => r.map(p => [...p, 1]))]; if (near) rr.push(sec([.894, .201, -.003, .026, .029, .029, 2], sg).map(p => [...p, 1]));
+    c.skin(rr.map(r => r.map(A)), { limb: arm, w: wArm, slot: S.coat, ao: aoA, cap: [0, 1], nf: p => { const k = p[3] < .6 ? sm(.6, .10, p[3]) * sm(1.30, 1.36, p[1]) : 0; if (!k) return null; const x = p[0] / .030, y = sm(1.33, 1.44, p[1]) * 9, z = p[2] / .0115, l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l, k * .9]; } });
     // ---- the hand: a palm, a thumb and four fingers that curl a little, more towards the little finger ----
     const HO = { limb: arm, w: rigid, slot: S.hand };
     if (near) { c.skin(rows([[.908, .201, -.004, .0190, .0235, .0235, 2.2], [.880, .201, -.005, .0165, .0265, .0265, 2.4], [.855, .2002, -.007, .0150, .0385, .0345, 2.6], [.828, .1992, -.008, .0140, .0420, .0390, 2.8], [.806, .1982, -.009, .0128, .0405, .0385, 2.8]], [.908, .880, .855, .828, .806], 8).map(r => r.map(A)), { ...HO, cap: [0, 1] });
@@ -156,7 +160,7 @@ export function person(d, c = new Clay(), o = {}) {
     c.tube([[J.sx + .004, .785, -.11], [J.sx + .004, .785, -.03], [J.sx + .004, .785, .0]], [.042, .034, .030], N(10, 6), { limb: L.armR, w: rigid, slot: S.paper, part: 'cup', cap: [1, 1] });
   } else { shell(line(1.70, 1.60, 1.53), () => .016, S.hair, 'short', hn); shell(line(1.70, 1.52, 1.42), () => .018, S.hair, 'long', hn); shell(line(1.695, 1.64, 1.62), () => .026, S.wool, 'beanie', hn, .104); }
   // ---- the lower part of a jacket or coat, and a skirt: they swing with the thighs; the hem has a thickness ----
-  const wS = p => [sm(.97, .84, p[1]), 0, 0], tl = rows([[1.02, 0, .003, .160, .108, .112, 2.3], [.95, 0, .004, .172, .117, .125, 2.3], [.84, 0, .006, .182, .127, .138, 2.3], [.72, 0, .007, .190, .138, .148, 2.2], [.60, 0, .006, .196, .147, .156, 2.2], [.52, 0, .006, .200, .152, .161, 2.2]], N([1.02, .985, .95, .895, .84, .78, .72, .66, .60, .52], [1.02, .95, .84, .68, .52], [1.02, .52]), seg); if (near) tl.push(sec([.535, 0, .006, .180, .134, .142, 2.2], seg));
+  const wS = p => [sm(.97, .84, p[1]), 0, 0], tl = rows([[1.02, 0, .003, .152, .103, .110, 2.3], [.95, 0, .005, .174, .117, .132, 2.3], [.84, 0, .006, .181, .126, .141, 2.3], [.72, 0, .007, .186, .135, .149, 2.2], [.60, 0, .006, .191, .143, .156, 2.2], [.52, 0, .006, .194, .147, .160, 2.2]], N([1.02, .985, .95, .895, .84, .78, .72, .66, .60, .52], [1.02, .95, .84, .68, .52], [1.02, .52]), seg); if (near) tl.push(sec([.535, 0, .006, .180, .134, .142, 2.2], seg));
   c.skin(tl, { limb: L.skirt, w: wS, slot: S.coat, part: 'tail', ao: p => 1 - .2 * sm(.7, .5, p[1]) });
   c.skin(rows([[.93, 0, .006, .156, .110, .110, 2.3], [.865, 0, .008, .164, .118, .118, 2.3], [.72, 0, .008, .188, .146, .146, 2.2], [.58, 0, .006, .205, .164, .164, 2.2], [.47, 0, .006, .214, .174, .174, 2.2]], N([.93, .865, .79, .72, .65, .58, .47], [.93, .865, .72, .58, .47], [.93, .47]), seg), { limb: L.skirt, w: wS, slot: S.skirt, part: 'skirt', ao: p => 1 - .2 * sm(.7, .5, p[1]) });
   return c;
