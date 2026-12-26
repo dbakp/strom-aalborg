@@ -244,7 +244,7 @@ void grass(vec2 q,vec2 xz){ vec4 t=gtc(8,q),t2=gts(8,q*.23+.4,.23); vec3 n=gtn(8
  sR=.95; sN=vec3(n.xy*.5,1.); }`;
 export function landMats(T) { if (T.uTc._land) return T.uTc._land; const mask = { uMask: { value: null }, uMaskOn: { value: 0 } };
   const mat = surface({}, { name: 'ground', reflects: true, uniforms: { ...T, ...mask }, fp: 'uniform sampler2D uMask;uniform float uMaskOn;' + GROUND_FN, fs: /* glsl */`
-    vec2 xz=vFogW.xz,u=picUv(xz); vec2 lw=landAt(xz); bool in_=u.x>.002&&u.x<.998&&u.y>.002&&u.y<.998; vec4 a=texture2D(uGA,u),gb4=texture2D(uGB,u); float mk=texture2D(uMask,u).r; if(!in_)a=vec4(0.,1.,step(.5,lw.y),1.); vec3 sd=(a.rgb*2.-1.)*8.; if(!in_)sd=vec3(-8.,lw.y<.5?4.:-4.,lw.y>.5?4.:-4.);
+    vec2 xz=vFogW.xz,u=picUv(xz); vec2 lw=landAt(xz); bool in_=uGrid.w>1.5e5?max(abs(xz.x-cameraPosition.x),abs(xz.y-cameraPosition.z))<uPic.z*.5-134.:u.x>.002&&u.x<.998&&u.y>.002&&u.y<.998; vec4 a=texture2D(uGA,u),gb4=texture2D(uGB,u); float mk=texture2D(uMask,u).r; if(!in_)a=vec4(0.,1.,step(.5,lw.y),1.); vec3 sd=(a.rgb*2.-1.)*8.; if(!in_)sd=vec3(-8.,lw.y<.5?4.:-4.,lw.y>.5?4.:-4.);
     if(sd.b>.0||(uMaskOn>.5&&in_&&mk>.5)) discard;
     sW=normalize(vWN); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); float aa=fwidth(xz.x)+fwidth(xz.y)+.02; float yd=in_?gb4.b:0.; vec2 q=vec2(xz.x,-xz.y); gDx=dFdx(q); gDy=dFdy(q); vec2 dx=dFdx(xz),dy=dFdy(xz),g2=vec2(dFdx(sd.r),dFdy(sd.r)); float mF=in_?(a.a-.5)*3.:1.5,mZ=in_?gb4.a:.5; vec2 g3=vec2(dFdx(mF),dFdy(mF));
 #ifndef LOWQ
