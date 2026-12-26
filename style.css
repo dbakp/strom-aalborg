@@ -172,7 +172,7 @@ body:has(#end:not([hidden])) #savedT{left:auto;right:calc(var(--sr) + 12px)}
 /* the way back to the car: a small dark pill at the edge, brighter only when you stand by the car */
 #rnear{position:fixed;left:50%;bottom:calc(8px + var(--sb));transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 9px;min-height:30px;border-radius:999px;background:#0b111466;color:var(--bone);font-weight:600;font-size:12px;letter-spacing:.02em;opacity:.55;transition:opacity .4s,background .4s}#rnear[hidden]{display:none}#rnear::before{content:'';position:absolute;inset:-9px -10px}#rnear svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}#rnear.near{opacity:.95;background:#0b1114a6}#rnear:active{background:#0b1114d9}
 @media(max-aspect-ratio:1/1){#rnear{left:auto;right:calc(16px + var(--sr));bottom:calc(26px + var(--sb));transform:none}}
-.rfoot #bBoost{display:none!important}.touch.rfoot #rhint{bottom:calc(48px + var(--sb))!important}.rfoot #viewBtn{opacity:.4!important;background:none!important}
+.rfoot #bBoost{display:none!important}.touch.roam.rfoot #rhint{bottom:calc(48px + var(--sb))!important}.rfoot #viewBtn{opacity:.4!important;background:none!important}
 /* tilting, a flick up is the boost: its button steps back while you drive */
 .roam:not(.rstop) #thumbs.tilt #bBoost{opacity:.3;box-shadow:inset 0 0 0 1.5px #f3efe659;background:#0b111440;color:var(--bone)}
 body.roam.rfoot #viewBtn{display:grid!important}.rphoto #rnear,.rphoto #viewBtn{display:none!important}
