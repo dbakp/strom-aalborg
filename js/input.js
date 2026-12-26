@@ -12,10 +12,10 @@ export class Input {
   show() { for (const [i, z, e] of this.pads) { let on = false; for (const t of this.t.values()) if (t.p === i && t.z === z) on = true; e.classList.toggle('on', on); } }
   // tilt: the way the phone is held now is straight ahead. Called at every start and pause, by a double tap, and by a Centre button if there is one
   centre() { this.tilt?.centre?.(); }
-  clear() { this.centre(); this.k = {}; this.t.clear(); this.go = [false, false]; this.show(); this.btn.drift = this.btn.boost = false; for (const b of document.querySelectorAll('#thumbs .on')) b.classList.remove('on'); }
+  clear() { this.centre(); this.k = {}; this.t.clear(); this.go = [false, false]; this.show(); this.btn.drift = this.btn.boost = this.fast = false; for (const b of document.querySelectorAll('#thumbs .on')) b.classList.remove('on'); }
   reach() { return Math.max(38, Math.min(70, innerWidth * (this.two ? .07 : .085))); }
   side(e) { const x = e.clientX / innerWidth, y = e.clientY / innerHeight; const wide = innerWidth >= innerHeight, i = wide ? (x < .5 ? 0 : 1) : (y < .5 ? 0 : 1), f = (this.two && wide ? (x * 2) % 1 : x) - .5; return { x, i, f, z: f < 0 ? -1 : 1 }; }
-  hold(el, name) { const set = v => e => { e.preventDefault(); if (name === 'boost') { if (v) this.go[0] = !this.go[0]; el.classList.toggle('on', v); return; } this.btn[name] = v; el.classList.toggle('on', v); if (v) try { el.setPointerCapture(e.pointerId); } catch { } }; el.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, set(false)); }
+  hold(el, name) { const set = v => e => { e.preventDefault(); if (name === 'boost') { this.fast = v; if (v) this.go[0] = !this.go[0]; el.classList.toggle('on', v); return; } this.btn[name] = v; el.classList.toggle('on', v); if (v) try { el.setPointerCapture(e.pointerId); } catch { } }; el.addEventListener('pointerdown', set(true)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, set(false)); }
   // ana: the steering comes from the tilt, in proportion: small angles are meant, so a slide asks for less of it than a thumb does
   // a finger held down: with the wheel turned it is a slide, with the wheel straight it is the brake. the first instant counts as a tap on Drift, for the timing, and brakes too if the wheel is straight, so that a tap scrubs a little speed.
   // Into a slide above T, out of it only when the wheel has stayed under half of T for 350 ms. hb: the button is down, whatever it is doing
