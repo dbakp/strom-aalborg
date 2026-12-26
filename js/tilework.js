@@ -1,7 +1,10 @@
 // Worker: fetches a piece of the wide town, unpacks it and hands over arrays that go to the chip as they are. Nothing of this runs beside the picture. Written by data/tiles.py and data/wide_pack.py, a PNG only by its shell (data/pngwrap.py)
-const unwrap = async url => { // the bytes inside the PNG, row by row
+const kept = new Map(); // the last files of full houses, still packed: they are asked for a quarter at a time
+const unwrap = async (url, keep) => { // the bytes inside the PNG, row by row
+  { const f = keep && kept.get(url); if (f) { kept.delete(url); kept.set(url, f); return open(f); } }
   let r; for (let k = 0; ; k++) { try { r = await fetch(url); if (r.ok) break; if (r.status === 404 || k > 5) throw Error(url + ' ' + r.status); } catch (e) { if (k > 5 || /404/.test(e.message)) throw e; } await new Promise(f => setTimeout(f, 400 << Math.min(k, 4))); }
-  const b = new Uint8Array(await r.arrayBuffer()), d = new DataView(b.buffer), z = []; let o = 8; for (; o < b.length;) { const n = d.getUint32(o), t = d.getUint32(o + 4); if (t === 0x49444154) z.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; if (t === 0x49454e44) break; }
+  const f = await r.arrayBuffer(); if (keep) { kept.set(url, f); if (kept.size > 14) kept.delete(kept.keys().next().value); } return open(f); };
+const open = async f => { const b = new Uint8Array(f), d = new DataView(b.buffer), z = []; let o = 8; for (; o < b.length;) { const n = d.getUint32(o), t = d.getUint32(o + 4); if (t === 0x49444154) z.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; if (t === 0x49454e44) break; }
   const out = new Uint8Array(await new Response(new Blob(z).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), rows = out.length / 4097 | 0; for (let y = 0; y < rows; y++) out.copyWithin(y * 4096, y * 4097 + 1, y * 4097 + 4097); const n = Number(new DataView(out.buffer).getBigUint64(0, true)); return [out.subarray(8, 8 + n), b.length];
 };
 const parse = b => { const n = new DataView(b.buffer, b.byteOffset).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))); let o = 4 + n; const A = {}; for (const a of J.arrays) { A[a.k] = un(b.subarray(o, o + a.n), a); o += a.n; } delete J.arrays; return [J, A]; };
@@ -19,8 +22,8 @@ function un(u, a) {
   }
 }
 // houses, cell by cell, in the layout of buildCity (js/city.js)
-function houses(cells, A) {
-  let v = 0, o = 0; return cells.map(c => { const n = c.n, pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), mm = A.M.slice(v * 4, (v + n) * 4), N = new Int8Array(A.N.slice(v * 4, (v + n) * 4).buffer), C = A.C.slice(v * 4, (v + n) * 4), ix = n > 65535 ? new Uint32Array(c.c) : new Uint16Array(c.c); const { px, py, pz, u, v: w, i } = A; for (let k = 0, q = v, a = 0, b = 0; k < n; k++, q++) { pos[a++] = px[q]; pos[a++] = py[q]; pos[a++] = pz[q]; uv[b++] = u[q]; uv[b++] = w[q]; } for (let k = 0, q = o; k < c.c; k++) ix[k] = i[q++]; for (let k = c.f; k < c.c; k++) mm[ix[k] * 4] |= 64; v += n; o += c.c; return { ...c, pos, uv, mm, N, C, ix }; });
+function houses(cells, A, want) {
+  let v = 0, o = 0; return cells.map(c => { const n = c.n; if (want && !want.some(q => Math.abs(q[0] - c.x) < 198 && Math.abs(q[1] - c.z) < 198)) { v += n; o += c.c; return null; } const pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), mm = A.M.slice(v * 4, (v + n) * 4), N = new Int8Array(A.N.slice(v * 4, (v + n) * 4).buffer), C = A.C.slice(v * 4, (v + n) * 4), ix = n > 65535 ? new Uint32Array(c.c) : new Uint16Array(c.c); const { px, py, pz, u, v: w, i } = A; for (let k = 0, q = v, a = 0, b = 0; k < n; k++, q++) { pos[a++] = px[q]; pos[a++] = py[q]; pos[a++] = pz[q]; uv[b++] = u[q]; uv[b++] = w[q]; } for (let k = 0, q = o; k < c.c; k++) ix[k] = i[q++]; for (let k = c.f; k < c.c; k++) mm[ix[k] * 4] |= 64; v += n; o += c.c; return { ...c, pos, uv, mm, N, C, ix }; }).filter(Boolean);
 }
 const HX = [], HZ = [], H8 = new Uint8Array(64); for (let d = 0; d < 64; d++) { let x = 0, y = 0, t = d; for (let s = 1; s < 8; s *= 2) { const rx = 1 & t >> 1, ry = 1 & (t ^ rx); if (!ry) { if (rx) { x = s - 1 - x; y = s - 1 - y; } const q = x; x = y; y = q; } x += s * rx; y += s * ry; t >>= 2; } HX.push(x); HZ.push(y); H8[x * 8 + y] = d; } // the line of js/city.js
 // a sheet of land, w x h squares of the grid from (i, j): js/city.js landPiece in blocks of nine squares, with a third of the points for far off
@@ -58,6 +61,6 @@ function tile(J, A) {
 function base(J, A) { const { w, h } = J.grid, H = A.hy, n = w * h, y = A.y = new Float32Array(n), wet = A.wet = new Uint8Array(n), half = A.half = new Uint16Array(n * 2), F = new Float32Array(1), I = new Int32Array(F.buffer), f16 = v => { if (v < 1e-4) return 0; F[0] = v; const f = I[0]; return ((f & 0x7f800000) - 0x38000000 >> 13 & 0x7c00) | f >> 13 & 0x3ff; };
   for (let j = 0, k = 0; j < h; j++) { let s = 0; for (let i = 0; i < w; i++, k++) { s = s + H[k] << 16 >> 16; H[k] = s; } } for (let k = w; k < n; k++) H[k] = H[k] + H[k - w] << 16 >> 16; for (let k = 0; k < n; k++) { y[k] = H[k] / 50; wet[k] = A.hw[k] > 4 ? 1 : 0; half[k * 2] = f16(y[k]); half[k * 2 + 1] = f16(A.hw[k] / 9); } delete A.hy; delete A.hw; G = { ...J.grid, y: y.slice(), wet: wet.slice() }; return { J, A }; }
 const buffers = (o, L = new Set()) => { for (const k in o) { const v = o[k]; if (ArrayBuffer.isView(v)) L.add(v.buffer); else if (v && typeof v === 'object') buffers(v, L); } return L; };
-onmessage = async ({ data: [id, kind, url] }) => {
-  try { const t0 = performance.now(), [b, bytes] = await unwrap(url), t1 = performance.now(), [J, A] = parse(b); let o = kind === 'near' ? { cells: houses(J.cells, A) } : kind === 'tile' ? tile(J, A) : base(J, A); if (kind === 'base') for (const k in A) A[k] = A[k].slice(); o.bytes = bytes; o.ms = [t1 - t0, performance.now() - t1]; postMessage([id, o], [...buffers(o)]); } catch (e) { postMessage([id, null, e.message]); }
+onmessage = async ({ data: [id, kind, url, want] }) => {
+  try { const t0 = performance.now(), [b, bytes] = await unwrap(url, kind === 'near' && !!want), t1 = performance.now(), [J, A] = parse(b); let o = kind === 'near' ? { cells: houses(J.cells, A, want) } : kind === 'tile' ? tile(J, A) : base(J, A); if (kind === 'base') for (const k in A) A[k] = A[k].slice(); o.bytes = bytes; o.ms = [t1 - t0, performance.now() - t1]; postMessage([id, o], [...buffers(o)]); } catch (e) { postMessage([id, null, e.message]); }
 };
