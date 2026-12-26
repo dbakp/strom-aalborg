@@ -13,7 +13,7 @@ ST=STRtree(S);A=np.array(A);cells={};stat={}
 def clip(g,*b):
     try: return shapely.clip_by_rect(g,*b)
     except Exception: return g.buffer(0).intersection(box(*b))
-def pieces(g,b,grid):
+def pieces(g,b,grid,least=.012):
     g=clip(g,*b)
     if g.is_empty: return []
     if not grid: return [p for p in shapely.get_parts(g) if p.geom_type=='Polygon' and p.area>.01]
@@ -25,7 +25,7 @@ def pieces(g,b,grid):
         c0,c1=c.bounds[1],c.bounds[3]
         for j in range(int((GN-c1)//G),int((GN-c0)//G)+1):
             d=clip(c,GX+i*G,GN-(j+1)*G,GX+(i+1)*G,GN-j*G)
-            r+=[p for p in shapely.get_parts(d) if p.geom_type=='Polygon' and p.area>.012]
+            r+=[p for p in shapely.get_parts(d) if p.geom_type=='Polygon' and p.area>least]
     return r
 NB=len(O.get('blue',[]));NS=NB+len(O.get('stud',[]));PNTS=list(O.get('blue',[]))+list(O.get('stud',[]))+list(O['paint']);PT=STRtree(PNTS);n=G*K;NX=math.ceil(4740/n);NY=math.ceil(3996/n);out=[]
 for cy in range(NY):
@@ -34,7 +34,7 @@ for cy in range(NY):
         b=(GX+cx*n,GN-(cy+1)*n,GX+(cx+1)*n,GN-cy*n);X=[];Z=[];TY=[];AN=[];I=[];nb=0
         base=0
         for name,t in KIND.items():
-            if name=='paint': LI=[(q,255 if i<NB else 245 if i<NS else 0) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True)];L=[q for q,_ in LI]
+            if name=='paint': LI=[(q,255 if i<NB else 245 if i<NS else 0) for i in np.sort(PT.query(box(*b))) for q in pieces(PNTS[i],b,True,.0006)];L=[q for q,_ in LI]
             else: L=pieces(TT[name],b,True) if name in TT and not TT[name].is_empty else []
             if t==9: base=len(I)
             if not L: continue
