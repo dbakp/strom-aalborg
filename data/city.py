@@ -190,6 +190,25 @@ for b in B:
     q=np.array(b['p'].exterior.coords);cv2.fillPoly(hr,[(px(q)//2)],float(b['eave']+1.5),cv2.LINE_8,4)
 fpm=np.zeros((M,M),np.uint8)
 for b in B: fill(fpm,np.array(b['p'].exterior.coords),255)
+# how a wall meets the street, for the relief that js/detail.js builds near the eye: 0 nobody passes in front of it, 1 to 5 how far off the carriageway is (WCM), 6 and 7 seen from 25 and 45 m
+WR=.5;WX,WN=-2700.,2300.;WQ=np.zeros((9200,10800),np.uint8);wpx=lambda p:np.round(np.c_[(p[:,0]-WX)/WR,(WN-p[:,1])/WR]*16).astype(np.int32)
+for n_,v_ in(('cycle',2),('slab',2),('square',2),('path',4),('gravel',4),('asphalt',1),('sett',1),('service',1)):
+    for t_ in NET.get(n_,()):
+        for p_ in (t_.geoms if hasattr(t_,'geoms') else [t_]):
+            if p_.geom_type!='Polygon': continue
+            cv2.fillPoly(WQ,[wpx(np.array(p_.exterior.coords)),*[wpx(np.array(i.coords)) for i in p_.interiors]],v_,cv2.LINE_8,4)
+for b in B:
+    if b['min']<=2.2: cv2.fillPoly(WQ,[wpx(np.array(b['p'].exterior.coords))],128,cv2.LINE_8,4)
+def wclass(a_,b_,o,L):
+    st=np.arange(.75,46,WR);best=9;walk=99.;road_=99.
+    for t in (.5,.12,.88) if L>4 else (.5,):
+        p=a_+(b_-a_)*t;q_=WQ[np.clip(((WN-p[1]-o[1]*st)/WR).astype(int),0,9199),np.clip(((p[0]+o[0]*st-WX)/WR).astype(int),0,10799)]
+        h_=np.nonzero(q_[1:]==128)[0];q_=q_[:h_[0]+1] if len(h_) else q_
+        i_=np.nonzero(q_==1)[0];j_=np.nonzero((q_>0)&(q_<128))[0]
+        if len(i_): road_=min(road_,st[i_[0]])
+        if len(j_): walk=min(walk,st[j_[0]])
+    return 1 if road_<1.2 else 2 if road_<2.2 else 3 if road_<3.5 else 4 if road_<6 else 5 if road_<13 or walk<7 else 6 if min(road_,walk)<25 else 7 if min(road_,walk)<46 else 0
+WCN=[0]*8
 fpo=fpm.copy();PO=[b['p'].difference(unary_union([PSC[i_] for i_ in b['pas']])) if b['pas'] else b['p'] for b in B] # as the road sees them: gateways open
 for c_ in PSC: fill(fpo,np.array(c_.exterior.coords),0)
 fill(fpo,np.array(Point(-340.7,-36.2).buffer(1.7).exterior.coords),255) # Cimbrertyren
@@ -461,6 +480,7 @@ for bi,b in enumerate(B):
                     pu=a_+d*min(L,(2*u_+1)*L/nb_);c_+=sum(1./(4+math.hypot(z_[0]-pu[0],z_[1]-pu[1])) for z_ in SHOPS if z_[2]==(t_+5*u_)%16 and abs(z_[0]-pu[0])<34 and abs(z_[1]-pu[1])<34)
                 if best is None or c_<best[0]-1e-9: best=(c_,t_)
             tb=best[1];SHOPS+=[(*(a_+d*min(L,(2*u_+1)*L/nb_)),(tb+5*u_)%16) for u_ in range(math.ceil(nb_/2))]
+        wc_=0 if blank and hit is not None else wclass(a_,b_,o,L);WCN[wc_]+=1
         lowy=ybase if cov is None or cov<0 else max(ybase,ys-.4 if cov>=eave-.3 else y0+.4+cov-.5)
         nr=np.array([o[0],0,-o[1]])
         if not blank and b['d']<75 and b['a']>60:
@@ -472,7 +492,7 @@ for bi,b in enumerate(B):
             lw_=max([lowy]+[zt_ for t0_,t1_,zt_ in cutw if t0_*L-.01<(t0+t1)/2<t1_*L+.01])
             if lw_>=min(h0,h1)-.05: continue
             P3=((p0[0],lw_,-p0[1]),(p1[0],lw_,-p1[1]),(p1[0],h1,-p1[1]),(p0[0],h0,-p0[1]));w0=lw_-y0-.4
-            nb=max(1,round(L/bay));q0,q1=t0/L*nb,t1/L*nb;tri(m,P3,((q0,w0),(q1,w0),(q1,h1-y0-.4),(q0,h0-y0-.4)),nr,(STY[st],seed,min(30,floors),(1 if blank else 0)|(sh<<1)|((tb&7)<<2)|({3.2:0,2.9:1,4.2:2}[b['fh']]<<5)|((tb>>3)<<7)),(*cl,min(255,int(round(L/nb/.02)))),(0,1,2,0,2,3))
+            nb=max(1,round(L/bay));q0,q1=t0/L*nb,t1/L*nb;tri(m,P3,((q0,w0),(q1,w0),(q1,h1-y0-.4),(q0,h0-y0-.4)),nr,(STY[st],seed,min(30,floors)|(wc_<<5),(1 if blank else 0)|(sh<<1)|((tb&7)<<2)|({3.2:0,2.9:1,4.2:2}[b['fh']]<<5)|((tb>>3)<<7)),(*cl,min(255,int(round(L/nb/.02)))),(0,1,2,0,2,3))
         u0+=L
     for cr_,zt_ in gates: # inside a gateway: two walls and a ceiling
         for g_ in shapely.get_parts(cr_.intersection(p)):
@@ -488,18 +508,18 @@ for bi,b in enumerate(B):
         gl_=(harb and seed%3>0) or seed%5==0;bc_=(118,140,150) if gl_ else ((214,212,204),(196,194,188),cl,(150,152,154),(206,200,186))[seed%5];fhb=b['fh'];NB_=0
         for wi_,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
             if L<8.5 or hit is not None or o@np.array([-.45,-.9])<.15: continue
-            nb=max(1,round(L/bay));bw_b=L/nb;W_=min(bw_b*.92,3.3)/2;D_=1.25
+            seen_=wclass(a_,b_,o,L);nb=max(1,round(L/bay));bw_b=L/nb;W_=min(bw_b*.92,3.3)/2;D_=1.25
             for i in range(nb):
                 if (i+seed)%3!=1 or (nb>3 and i in(0,nb-1)): continue
                 ce=a_+d*(i+.5)*bw_b;A_,B_=ce-d*W_,ce+d*W_;A2,B2=A_+o*D_,B_+o*D_
                 for f_i in range(1,floors):
-                    z0=y0+.4+f_i*fhb-.14;z1=z0+1.14;v3=lambda q_,z:(q_[0],z,-q_[1]);mp=(13 if gl_ else 3,seed,1 if gl_ else 0,65);NB_+=1
-                    tri(m,(v3(A2,z0),v3(B2,z0),v3(B2,z1),v3(A2,z1)),((0,0),(1,0),(1,.6),(0,.6)),np.array([o[0],0,-o[1]]),mp,bc_,(0,1,2,0,2,3))
-                    tri(m,(v3(A_,z0),v3(A2,z0),v3(A2,z1),v3(A_,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([-d[0],0,d[1]]),mp,bc_,(0,1,2,0,2,3))
-                    tri(m,(v3(B2,z0),v3(B_,z0),v3(B_,z1),v3(B2,z1)),((0,0),(.5,0),(.5,.6),(0,.6)),np.array([d[0],0,-d[1]]),mp,bc_,(0,1,2,0,2,3))
-                    tri(m,(v3(A_,z0),v3(B_,z0),v3(B2,z0),v3(A2,z0)),((0,0),)*4,np.array([0,-1.,0]),(11,seed,1,0),(150,148,142),(0,1,2,0,2,3))
+                    z0=y0+.4+f_i*fhb-.14;z1=z0+1.14;v3=lambda q_,z:(q_[0],z,-q_[1]);mp=((13 if gl_ else 3)+(32 if seen_ else 0),seed,1 if gl_ else 0,65);ms_b=(11+(32 if seen_ else 0),seed,1,0);rf_=((ce[0]+2700)*.2,(-ce[1]+2700)*.2-2);uvb=lambda *k_:(rf_,)*4 if seen_ else k_;NB_+=1
+                    tri(m,(v3(A2,z0),v3(B2,z0),v3(B2,z1),v3(A2,z1)),uvb((0,0),(1,0),(1,.6),(0,.6)),np.array([o[0],0,-o[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(A_,z0),v3(A2,z0),v3(A2,z1),v3(A_,z1)),uvb((0,0),(.5,0),(.5,.6),(0,.6)),np.array([-d[0],0,d[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(B2,z0),v3(B_,z0),v3(B_,z1),v3(B2,z1)),uvb((0,0),(.5,0),(.5,.6),(0,.6)),np.array([d[0],0,-d[1]]),mp,bc_,(0,1,2,0,2,3))
+                    tri(m,(v3(A_,z0),v3(B_,z0),v3(B2,z0),v3(A2,z0)),uvb((0,0),(0,0),(0,0),(0,0)),np.array([0,-1.,0]),ms_b,(150,148,142),(0,1,2,0,2,3))
         CHK['balc']=CHK.get('balc',0)+NB_
-    if RF is not None and ov>=.3 and near_<330: # boxed eaves with a gutter: the roof stands out over the wall
+    if RF is not None and ov>=.3: # boxed eaves with a gutter: the roof stands out over the wall
         nW=len(wall);trim_=(214,208,196) if st!='red' or seed%3 else (188,180,166);zn_=(92,96,100)
         for i in range(nW):
             a_,b_,L,d,o,hit,cov=wall[i]
@@ -603,7 +623,7 @@ for k,m in sorted(cells.items()):
     a['n'][:,:3]=np.round(np.array([v[5] for v in m.v])*127);a['m']=np.array([v[6] for v in m.v]);a['c']=np.array([(*v[7],140) if len(v[7])==3 else v[7] for v in m.v])
     # share equal corners
     # the small things (chimneys, eaves, dormers, balconies, what stands on flat roofs) go last in the list, so a far cell can be drawn without them
-    ti=np.array(m.i).reshape(-1,3);mm_=a['m'][ti[:,0]];fine=((mm_[:,0]<9)&(mm_[:,2]==0))|((mm_[:,0]>=9)&(mm_[:,2]==1))|(mm_[:,0]==8)|(mm_[:,0]==13);ti=np.vstack([ti[~fine],ti[fine]]);nc0=int((~fine).sum())*3
+    ti=np.array(m.i).reshape(-1,3);mm_=a['m'][ti[:,0]];fine=((mm_[:,0]<9)&(mm_[:,2]==0))|((mm_[:,0]>=9)&(mm_[:,2]==1))|(mm_[:,0]==8)|(mm_[:,0]==13)|(mm_[:,0]>=32);ti=np.vstack([ti[~fine],ti[fine]]);nc0=int((~fine).sum())*3
     u,inv=np.unique(a,return_inverse=True);ix=inv[ti.ravel()].astype(np.uint32)
     lo=P_.min(0);hi=P_.max(0);meta.append({'v':vb,'n':len(u),'i':len(ib)//4,'c':len(ix),'f':nc0,'b':[round(float(x),1) for x in (*lo,*hi)]});buf+=u.tobytes();ib+=ix.tobytes();vb+=len(u)
 log('bytes',len(buf),len(ib),'stride',a.dtype.itemsize,'unique verts',vb);open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)
@@ -786,7 +806,7 @@ from matplotlib.path import Path
 wm=np.zeros(GW*GH,bool);gp=np.c_[gX.ravel(),gN.ravel()]
 for f_ in fjord: wm|=Path(np.array(f_.simplify(2).exterior.coords)).contains_points(gp)
 wm=gaussian_filter(wm.reshape(GH,GW).astype(float),.6)
-log('walls',len(WALLS));json.dump({'walls':WALLS,'cells':meta,'grid':{'wm':np.round(wm*9).astype(int).ravel().tolist(),'x0':GX0,'z0':-GN1,'s':GS,'w':GW,'h':GH,'y':np.round(HG,2).ravel().tolist()},'pic':{'x0':X0,'z0':-N1,'size':SZ},'quay':qq},open('data/world.json','w'),separators=(',',':'));log('quay',len(qq))
+log('walls',len(WALLS));log('walls by what passes in front',WCN);json.dump({'walls':[],'cells':meta,'grid':{'wm':np.round(wm*9).astype(int).ravel().tolist(),'x0':GX0,'z0':-GN1,'s':GS,'w':GW,'h':GH,'y':np.round(HG,2).ravel().tolist()},'pic':{'x0':X0,'z0':-N1,'size':SZ},'quay':qq},open('data/world.json','w'),separators=(',',':'));log('quay',len(qq))
 import os
 for f in ['city_v.bin','city_i.bin','world.json','things.json','tracks.json','ground_a.png','ground_b.png']: print(f,os.path.getsize('data/'+f))
 cv2.imwrite('shots/ga.jpg',cv2.resize(A,(1024,1024),interpolation=cv2.INTER_AREA));cv2.imwrite('shots/gb.jpg',cv2.resize(Bm,(1024,1024)))
