@@ -20,8 +20,8 @@ export const SEEN = {
   'oldtown+-': "ShaderMaterial|barrier|car|city|detail|detail air|fleetnear/i|folk|glass|ground|leaf/i|opaque|opaque/i|overhead|parkfar/i|roadN|skydome",
   'hills-': "ShaderMaterial|barrierH|car|city|fleetnear/i|glass|ground|leaf/i|opaque|opaque/i|parkcar/i|parkfar/i|roadN|skydome",
   'hills+-': "ShaderMaterial|barrierH|car|city|fleetnear/i|glass|ground|leaf/i|opaque|opaque/i|parkcar/i|parkfar/i|roadN|skydome",
-  'vestby-': "ShaderMaterial|barrier|car|city|clear/i|detail|detail air|distant|ground|leaf/i|opaque|opaque/i|overhead|parkfar/i|quay|roadN|skydome|water",
-  'vestby+-': "ShaderMaterial|barrier|car|city|clear/i|detail|detail air|distant|ground|leaf/i|opaque/i|overhead|parkfar/i|quay|roadN|skydome|water",
-  'ostby-': "ShaderMaterial|barrier|car|city|fleetnear/i|folk|ground|leaf/i|opaque|opaque/i|overhead|parkcar/i|parkfar/i|quay|roadN|skydome|water",
-  'ostby+-': "ShaderMaterial|barrier|car|city|fleetnear/i|folk|ground|leaf/i|opaque|opaque/i|overhead|parkcar/i|parkfar/i|quay|roadN|skydome|water",
+  'vestby-': "ShaderMaterial|barrier|car|city|clear/i|detail|detail air|distant|ground|leaf/i|opaque|opaque/i|overhead|parkcar/i|parkfar/i|quay|roadN|skydome|water",
+  'vestby+-': "ShaderMaterial|barrier|car|city|clear/i|detail|detail air|distant|ground|leaf/i|opaque/i|overhead|parkcar/i|parkfar/i|quay|roadN|skydome",
+  'ostby-': "ShaderMaterial|barrier|car|city|detail|fleetnear/i|folk|ground|leaf/i|opaque|opaque/i|overhead|parkcar/i|parkfar/i|quay|roadN|skydome|water",
+  'ostby+-': "ShaderMaterial|barrier|car|city|folk|ground|leaf/i|opaque|opaque/i|overhead|parkcar/i|quay|roadN|skydome|water",
 };
