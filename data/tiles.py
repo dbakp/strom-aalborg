@@ -11,6 +11,7 @@ MT=json.load(open('data/wide/meta.json'));GX,GN,TS=MT['gx'],MT['gn'],MT['ts'];SU
 KEEP=480. # houses of the middle: cells of 300 m whose middle lies nearer than this to a race are drawn from assets/city.png in free drive too, the others come with the tiles, with all their sheds and corners
 ccell=lambda x,n:(int((x+2400)//300),int((2100-n)//300))
 def kept(k): return RP.query((k[0]*300-2250.,1950.-k[1]*300))[0]<KEEP
+INNER=(-1944.,-1548.,2016.,1620.) # as in data/wide.py
 incore=lambda x,n:CORE[0]<=x<CORE[2] and CORE[1]<=n<CORE[3]
 def segment(s,a,b): i=s.index(a);return s[i:s.index(b,i)]
 def patch(s,L):
@@ -249,7 +250,7 @@ def block(bi,bj):
             if lod: far=cells
             else: near=(P_,cells)
         cells=far
-        st=[] if core_ else [c for c in MESH if tx<=c['x']<tx+TS and tn-TS<=-c['z']<tn]
+        st=[c for c in MESH if tx<=c['x']<tx+TS and tn-TS<=-c['z']<tn and not(INNER[0]<c['x']<INNER[2] and INNER[1]<-c['z']<INNER[3])] # the streets of the middle are in assets/city.png
         if st:
             for k in('px','pz'): pk.back('s'+k,np.concatenate([c[k] for c in st]),4)
             for k in('t','a','n'): pk.add('s'+k,np.concatenate([c[k] for c in st]),'u8')

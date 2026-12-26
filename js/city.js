@@ -178,7 +178,7 @@ CITY.read = c => { const W = new Rows(9, 9, 256), B = new Rows(8, 5, 8); fronts(
 export function buildCity(J, T, scene, lean) {
   ph('build: city');
   const A = J.A, mat = cityMat(T), g = new THREE.Group(), drop = function () { this.array = null; }; delete J.A; const w = new Rows(9, 9, 1 << 14), bl = new Rows(8, 5, 1 << 13);
-  for (const c of J.world.cells) {
+  CITY.from = []; for (const c of J.world.cells) { CITY.from.push([w.n, bl.n]); // (from: with which wall and which balcony each part begins)
     const n = c.n, v = c.v, pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), mm = A.M.slice(v * 4, (v + n) * 4), ix = n > 65535 ? new Uint32Array(c.c) : new Uint16Array(c.c); { const { px, py, pz, u, v: w, i } = A; for (let k = 0, q = v, a = 0, b = 0; k < n; k++, q++) { pos[a++] = px[q]; pos[a++] = py[q]; pos[a++] = pz[q]; uv[b++] = u[q]; uv[b++] = w[q]; } for (let k = 0, q = c.i; k < c.c; k++) ix[k] = i[q++]; }
     fronts(c, pos, uv, mm, ix, A, v, w, bl);
     if (c.f) for (let k = c.f; k < c.c; k++) mm[ix[k] * 4] |= 64; // the corners of small parts carry a mark, so that they can go house by house

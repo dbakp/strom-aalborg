@@ -48,9 +48,6 @@ gates=[]
 for f in sorted(os.listdir('data/wide')):
     if f.startswith('o_'): gates+=pickle.load(open('data/wide/'+f,'rb'))['gates']
 have={f[:-4] for f in os.listdir('assets/w') if '_' in f};T=[[i,j,1 if f'{i}_{j}n' in have else 0] for j in range(j0,j1) for i in range(i0,i1) if f'{i}_{j}' in have]
-import tiles;keep=[]
-for i,c in enumerate(json.load(open('data/world.json'))['cells']): # the cells of the middle in the order they lie in assets/city.png: whose square is it?
-    b=c['b'];best=max(((min(b[3],-2400+300*k+300)-max(b[0],-2400+300*k))*(min(b[5],-2100+300*l+300)-max(b[2],-2100+300*l)),k,l) for k in range(17) for l in range(15) if min(b[3],-2100+300*k)>max(b[0],-2400+300*k) and min(b[5],-1800+300*l)>max(b[2],-2100+300*l));keep+=[i] if tiles.kept(best[1:]) else []
 # the houses of the middle once more, nine squares a file: a phone that has driven far away lets them go and fetches them back
 _r=pngunwrap.unwrap('assets/city.png');_n=struct.unpack('<I',_r[:4])[0];_J=json.loads(_r[4:4+_n]);CJ=_J['world']['cells'];_o=4+_n;AR={}
 def undo(b,a,runs): # what data/pack.py did, undone
@@ -74,6 +71,8 @@ def undo(b,a,runs): # what data/pack.py did, undone
 for a in _J['arrays']:
     b=_r[_o:_o+a['n']];_o+=a['n']
     if a['k'] in('px','py','pz','u','v','N','M','C','i'): AR[a['k']]=undo(b,a,[c['c'] for c in CJ])
+# whose square of 300 m a part is: where the middle one of its corners lies, and the parts lie in the order of their squares (data/city.py)
+import tiles;SQ=[tiles.ccell(float(np.median(AR['px'][c['v']:c['v']+c['n']]))*.08,-float(np.median(AR['pz'][c['v']:c['v']+c['n']]))*.08) for c in CJ];bad=[i for i in range(1,len(SQ)) if SQ[i]<=SQ[i-1]];print('squares out of order',bad,[SQ[i-1:i+2] for i in bad]);keep=[i for i,k in enumerate(SQ) if tiles.kept(k)]
 grp={};files=[]
 for k in keep: b=CJ[k]['b'];grp.setdefault((int(((b[0]+b[3])/2+2400)//900),int(((b[2]+b[5])/2+2100)//900)),[]).append(k)
 for f in os.listdir('assets/w'):
