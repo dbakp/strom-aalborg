@@ -5,3 +5,4 @@ data/raw.json
 data/*.png
 data/*.npz
 data/__pycache__
+data/wide/

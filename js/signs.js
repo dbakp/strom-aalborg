@@ -1,15 +1,19 @@
 // Street name signs: the real names of Aalborg on white plates at the corners. One atlas, one draw for the plates near the player.
 import * as THREE from '../lib/three.module.min.js';
 import { U, hook } from './gfx.js';
-const PH = .46, ROW = 46, FONT = 34, PAD = 13, AW = 2048, MAX = 192, FAR = 150, H0 = 2.62, GROW = 1.9; // GROW: plates far away are drawn bigger, so that the name can be read from a car that still has time to turn
-// all names on one grey picture; returns where each one sits [u, v, du, dv] and how wide its plate is
-function atlas(names, K = 1) { // K: a phone gets the sheet at half size (2.7 MB on the chip instead of 10.7, and 16 MB less on the way there)
-  const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), font = `680 ${FONT}px Archivo, "Helvetica Neue", Arial, sans-serif`; g.font = font; const w = names.map(n => Math.ceil(g.measureText(n).width) + PAD * 2), at = []; let x = 0, y = 0;
-  for (let i = 0; i < names.length; i++) { if (x + w[i] > AW) { x = 0; y += ROW; } at.push([x, y]); x += w[i]; } let H = 64; while (H < y + ROW) H *= 2; c.width = AW * K; c.height = H * K; g.scale(K, K); g.fillStyle = '#000'; g.fillRect(0, 0, AW, H); g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center';
-  for (let i = 0; i < names.length; i++) g.fillText(names[i], at[i][0] + w[i] / 2, at[i][1] + ROW * .5 + FONT * .36);
-  const d = g.getImageData(0, 0, AW * K, H * K).data, u = new Uint8Array(AW * K * H * K); for (let i = 0; i < u.length; i++) u[i] = d[i * 4]; c.width = c.height = 0;
-  const t = new THREE.DataTexture(u, AW * K, H * K, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  return { t, r: names.map((n, i) => [at[i][0] / AW, at[i][1] / H, w[i] / AW, ROW / H, w[i] / ROW * PH]) };
+const PH = .46, ROW = 46, FONT = 34, PAD = 13, AW = 2048, SLOT = 512, MAX = 192, FAR = 150, H0 = 2.62, GROW = 1.9; // GROW: plates far away are drawn bigger, so that the name can be read from a car that still has time to turn
+// how wide the plate of a name is, in metres
+export const plateW = (() => { let g = null; return n => { g ??= Object.assign(document.createElement('canvas').getContext('2d'), { font: `680 ${FONT}px Archivo, "Helvetica Neue", Arial, sans-serif` }); return (Math.ceil(g.measureText(n).width) + PAD * 2) / ROW * PH; }; })();
+// the names that hang near the player, on one grey picture with a place for each: a name that comes near is written where the one stood that has been away longest
+class Atlas {
+  constructor(K) { // K: a phone gets the sheet at half size
+    this.K = K; this.cols = AW / SLOT; this.n = this.cols * 44; const W = AW * K, H = 2048 * K, u = new Uint8Array(W * H), t = this.t = new THREE.DataTexture(u, W, H, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true; t.onUpdate = () => { t.onUpdate = null; t.image = { data: null, width: W, height: H }; t.source.data = t.image; };
+    this.at = new Map(); this.use = new Array(this.n).fill(null); this.age = new Float64Array(this.n); this.tick = this.wrote = 0; const c = this.c = document.createElement('canvas'); c.width = SLOT * K; c.height = ROW * K; this.g = c.getContext('2d', { willReadFrequently: true }); this.buf = new Uint8Array(SLOT * K * ROW * K); this.src = new THREE.DataTexture(this.buf, SLOT * K, ROW * K, THREE.RedFormat); this.pos = new THREE.Vector2();
+  }
+  // where a name stands [u, v, du, dv], written there if it is new and r (the renderer) may do it now; null: not yet
+  slot(n, w, r) { let i = this.at.get(n); if (i === undefined) { if (!r) return null; let old = 1e18; for (let k = 0; k < this.n; k++) if (this.age[k] < old) { old = this.age[k]; i = k; } if (this.use[i] !== null) this.at.delete(this.use[i]); this.use[i] = n; this.at.set(n, i); this.write(i, n, w, r); } this.age[i] = ++this.tick; const px = Math.min(SLOT - 4, w / PH * ROW); return [(i % this.cols) * SLOT / AW, (i / this.cols | 0) * ROW / 2048, px / AW, ROW / 2048]; }
+  write(i, n, w, r) { this.wrote++; const K = this.K, g = this.g, px = Math.min(SLOT - 4, w / PH * ROW), full = w / PH * ROW; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, this.c.width, this.c.height); g.setTransform(K * px / full, 0, 0, K, 0, 0); g.font = `680 ${FONT}px Archivo, "Helvetica Neue", Arial, sans-serif`; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic'; g.textAlign = 'center'; g.fillText(n, full / 2, ROW * .5 + FONT * .36);
+    const d = g.getImageData(0, 0, this.c.width, this.c.height).data, u = this.buf; for (let k = 0; k < u.length; k++) u[k] = d[k * 4]; this.pos.set((i % this.cols) * SLOT * K, (i / this.cols | 0) * ROW * K); this.src.needsUpdate = true; r.copyTextureToTexture(this.src, this.t, null, this.pos); }
 }
 // a post (part 0) and a plate that hangs from it like a flag (part 1 the faces with the name, part 2 its rim)
 function shape() {
@@ -21,31 +25,37 @@ function shape() {
 }
 // metres from a spot to the edge of the nearest carriageway (below zero: on it). A pedestrian street is pavement, but for its middle
 export function kerb(S, x, z) { let best = 99; const cx = Math.floor(x / S.G), cz = Math.floor(z / S.G); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = S.g.get((cx + a + 2048) * 4096 + cz + b + 2048); if (!L) continue; for (let q = 0; q < L.length; q += 2) { const e = S.e[L[q]], j = L[q + 1], x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], dx = e.p[j * 2] - x0, dz = e.p[j * 2 + 1] - z0, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)), d = Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - (e.k === 4 ? Math.max(0, e.w / 2 - 1.2) : e.w / 2); if (d < best) best = d; } } return best; }
+// where the plates go. S: Streets (js/streets.js). o: { solid(x,z) metres to a wall, ground(x,z), road(x,z) true on a race route, things(x,z) metres to the nearest parked car, tree, post or fence }. W(name): how wide its plate is.
+// Worked out once for the whole town by data/signs_pre.mjs
+export function placeSigns(S, o, W) {
+  const names = S.names, id = new Map(names.map((n, i) => [n, i])), solid = o.solid || (() => 9), road = o.road || (() => false), L = [], seen = new Map(), q = {}, key = (x, z, c) => (Math.floor(x / c) + 2048) * 4096 + Math.floor(z / c) + 2048;
+  const things = o.things || (() => 2), free = (x, z) => solid(x, z) >= .7 && kerb(S, x, z) >= .45 && !road(x, z) && !road(x + .6, z) && !road(x - .6, z) && !road(x, z + .6) && !road(x, z - .6) && things(x, z) >= .55;
+  // which way a plate may point from its post without running into a wall: along the street away from the corner, else the other way. 0: neither
+  const room = (x, z, hx, hz, len) => { for (const sg of [1, -1]) { let ok = true; for (let t = .34; t <= 1.01 && ok; t += .33) if (solid(x + hx * sg * len * t, z + hz * sg * len * t) < .3) ok = false; if (ok) return sg; } return 0; };
+  // the way the street of that name runs where it passes the post: a plate hangs parallel to that
+  const byNm = new Map(); for (const e of S.e) if (e.nm && e.k < 5) { let a = byNm.get(e.nm); if (!a) byNm.set(e.nm, a = []); a.push(e); } const q1 = {}, q2 = {};
+  const along = (nm, x, z, hx, hz) => { let bd = 1e9, be = null, bs = 0; for (const e of byNm.get(nm)) for (let j = 1; j < e.c; j++) { const x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], dx = e.p[j * 2] - x0, dz = e.p[j * 2 + 1] - z0, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)), d = (x - x0 - dx * t) ** 2 + (z - z0 - dz * t) ** 2; if (d < bd) { bd = d; be = e; bs = e.l[j - 1] + Math.sqrt(l2) * t; q1.sx = dx / Math.sqrt(l2); q1.sz = dz / Math.sqrt(l2); } } S.at(be, bs - 4, q1); S.at(be, bs + 4, q2); let ax = q2.x - q1.x, az = q2.z - q1.z; const l = Math.hypot(ax, az); if (l < 7) { ax = q1.sx; az = q1.sz; } else { ax /= l; az /= l; } const sg = ax * hx + az * hz < 0 ? -1 : 1; return [ax * sg, az * sg]; };
+  const PG = new Map(), crowded = (x, z) => { const kx = Math.floor(x / 18), kz = Math.floor(z / 18); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = PG.get((kx + a + 2048) * 4096 + kz + b + 2048); if (L) for (let i = 0; i < L.length; i += 2) if ((L[i] - x) ** 2 + (L[i + 1] - z) ** 2 < 324) return true; } return false; };
+  for (let n = 0; n < S.out.length; n++) {
+    const out = S.out[n]; if (out.length < 2) continue; const arm = []; for (const [e, d] of out) { S.at(e, d > 0 ? Math.min(7, e.L) : Math.max(0, e.L - 7), q); arm.push({ e, hx: q.hx * d, hz: q.hz * d, a: Math.atan2(q.hx * d, -q.hz * d) }); }
+    const nm = [...new Set(arm.map(a => a.e.nm).filter(Boolean))]; if (nm.length < 2) continue;
+    const [x, z] = S.n[n], tag = nm.slice().sort().join('|'), kk = key(x, z, 26); let dup = false; for (let a = -1; a < 2 && !dup; a++) for (let b = -1; b < 2; b++) if (seen.get(kk + a * 4096 + b)?.has(tag)) { dup = true; break; } if (dup) continue;
+    // every corner of the junction: out along the line between two arms until the spot is pavement (not road, not a route, clear of walls, cars and posts)
+    arm.sort((a, b) => a.a - b.a); const C = []; for (let i = 0; i < arm.length; i++) { const a = arm[i], b = arm[(i + 1) % arm.length]; let da = b.a - a.a; if (da <= 0) da += Math.PI * 2; if (da > Math.PI * 1.02 || da < .5) continue; const m = a.a + da / 2, sx = Math.sin(m), sz = -Math.cos(m), d0 = Math.min(11, (Math.max(a.e.w, b.e.w) / 2 + .9) / Math.max(.34, Math.sin(da / 2))); let px = 0, pz = 0, t = -1;
+      for (let u = 0; u <= 7; u += .5) { const X = x + sx * (d0 + u), Z = z + sz * (d0 + u); if (solid(X, Z) < -.5) break; if (free(X, Z)) { px = X; pz = Z; t = u; break; } } if (t < 0) continue;
+      const two = []; for (const r of [a, b, ...arm]) if (r.e.nm && !two.some(w => w.e.nm === r.e.nm)) two.push(r); two.length = Math.min(2, two.length); if (crowded(px, pz)) continue; const way = two.map(r => along(r.e.nm, px, pz, r.hx, r.hz)), dir = two.map((r, i) => room(px, pz, way[i][0], way[i][1], W(r.e.nm) * GROW + .05)); if (dir.includes(0)) continue;
+      C.push({ sc: (a.e.nm !== b.e.nm && a.e.nm && b.e.nm ? 0 : 6) + t * .5 + d0 * .2 + (a.e.k + b.e.k) * .2 + (dir[0] < 0 ? 1 : 0) + (dir[1] < 0 ? 1 : 0), px, pz, m, two, dir, way }); }
+    if (!C.length) continue; C.sort((a, b) => a.sc - b.sc); let s = seen.get(kk); if (!s) seen.set(kk, s = new Set()); s.add(tag);
+    // a second post across a big junction, so that whoever comes the other way reads it too
+    const P = [C[0]]; if (arm.length > 2 && arm.filter(a => a.e.k < 3).length > 2) { const c = C.find(c => Math.abs(Math.atan2(Math.sin(c.m - C[0].m), Math.cos(c.m - C[0].m))) > 2.2 && c.sc < 7 && Math.hypot(c.px - C[0].px, c.pz - C[0].pz) > 15); if (c) P.push(c); }
+    for (const c of P) { const k = (Math.floor(c.px / 18) + 2048) * 4096 + Math.floor(c.pz / 18) + 2048; let g = PG.get(k); if (!g) PG.set(k, g = []); g.push(c.px, c.pz); } for (const c of P) c.two.forEach((r, i) => { const sg = c.dir[i], w = c.way[i], it = { x: c.px, z: c.pz, y: null, a: Math.atan2(-w[1] * sg, w[0] * sg), h: H0 + i * (PH + .05), post: i ? 0 : H0 + c.two.length * (PH + .05) + .06 , d: 0, nm: r.e.nm, id: id.get(r.e.nm) }; L.push(it); });
+  }
+  return L;
+}
 export class Signs {
-  // S: Streets (js/streets.js). o: { solid(x,z) metres to a wall, ground(x,z), road(x,z) true on a race route, things(x,z) metres to the nearest parked car, tree, post or fence }
-  constructor(scene, S, o = {}) {
-    this.o = o; const names = S.names, A = atlas(names, o.lean ? .5 : 1), id = new Map(names.map((n, i) => [n, i])), solid = o.solid || (() => 9), road = o.road || (() => false), L = this.list = [], G = this.grid = new Map(), seen = new Map(), q = {}, key = (x, z, c) => (Math.floor(x / c) + 2048) * 4096 + Math.floor(z / c) + 2048;
-    const things = o.things || (() => 2), free = (x, z) => solid(x, z) >= .7 && kerb(S, x, z) >= .45 && !road(x, z) && !road(x + .6, z) && !road(x - .6, z) && !road(x, z + .6) && !road(x, z - .6) && things(x, z) >= .55;
-    // which way a plate may point from its post without running into a wall: along the street away from the corner, else the other way. 0: neither
-    const room = (x, z, hx, hz, len) => { for (const sg of [1, -1]) { let ok = true; for (let t = .34; t <= 1.01 && ok; t += .33) if (solid(x + hx * sg * len * t, z + hz * sg * len * t) < .3) ok = false; if (ok) return sg; } return 0; };
-    // the way the street of that name runs where it passes the post: a plate hangs parallel to that
-    const byNm = new Map(); for (const e of S.e) if (e.nm && e.k < 5) { let a = byNm.get(e.nm); if (!a) byNm.set(e.nm, a = []); a.push(e); } const q1 = {}, q2 = {};
-    const along = (nm, x, z, hx, hz) => { let bd = 1e9, be = null, bs = 0; for (const e of byNm.get(nm)) for (let j = 1; j < e.c; j++) { const x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], dx = e.p[j * 2] - x0, dz = e.p[j * 2 + 1] - z0, l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / l2)), d = (x - x0 - dx * t) ** 2 + (z - z0 - dz * t) ** 2; if (d < bd) { bd = d; be = e; bs = e.l[j - 1] + Math.sqrt(l2) * t; q1.sx = dx / Math.sqrt(l2); q1.sz = dz / Math.sqrt(l2); } } S.at(be, bs - 4, q1); S.at(be, bs + 4, q2); let ax = q2.x - q1.x, az = q2.z - q1.z; const l = Math.hypot(ax, az); if (l < 7) { ax = q1.sx; az = q1.sz; } else { ax /= l; az /= l; } const sg = ax * hx + az * hz < 0 ? -1 : 1; return [ax * sg, az * sg]; };
-    const PG = new Map(), crowded = (x, z) => { const kx = Math.floor(x / 18), kz = Math.floor(z / 18); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const L = PG.get((kx + a + 2048) * 4096 + kz + b + 2048); if (L) for (let i = 0; i < L.length; i += 2) if ((L[i] - x) ** 2 + (L[i + 1] - z) ** 2 < 324) return true; } return false; };
-    for (let n = 0; n < S.out.length; n++) {
-      const out = S.out[n]; if (out.length < 2) continue; const arm = []; for (const [e, d] of out) { S.at(e, d > 0 ? Math.min(7, e.L) : Math.max(0, e.L - 7), q); arm.push({ e, hx: q.hx * d, hz: q.hz * d, a: Math.atan2(q.hx * d, -q.hz * d) }); }
-      const nm = [...new Set(arm.map(a => a.e.nm).filter(Boolean))]; if (nm.length < 2) continue;
-      const [x, z] = S.n[n], tag = nm.slice().sort().join('|'), kk = key(x, z, 26); let dup = false; for (let a = -1; a < 2 && !dup; a++) for (let b = -1; b < 2; b++) if (seen.get(kk + a * 4096 + b)?.has(tag)) { dup = true; break; } if (dup) continue;
-      // every corner of the junction: out along the line between two arms until the spot is pavement (not road, not a route, clear of walls, cars and posts)
-      arm.sort((a, b) => a.a - b.a); const C = []; for (let i = 0; i < arm.length; i++) { const a = arm[i], b = arm[(i + 1) % arm.length]; let da = b.a - a.a; if (da <= 0) da += Math.PI * 2; if (da > Math.PI * 1.02 || da < .5) continue; const m = a.a + da / 2, sx = Math.sin(m), sz = -Math.cos(m), d0 = Math.min(11, (Math.max(a.e.w, b.e.w) / 2 + .9) / Math.max(.34, Math.sin(da / 2))); let px = 0, pz = 0, t = -1;
-        for (let u = 0; u <= 7; u += .5) { const X = x + sx * (d0 + u), Z = z + sz * (d0 + u); if (solid(X, Z) < -.5) break; if (free(X, Z)) { px = X; pz = Z; t = u; break; } } if (t < 0) continue;
-        const two = []; for (const r of [a, b, ...arm]) if (r.e.nm && !two.some(w => w.e.nm === r.e.nm)) two.push(r); two.length = Math.min(2, two.length); if (crowded(px, pz)) continue; const way = two.map(r => along(r.e.nm, px, pz, r.hx, r.hz)), dir = two.map((r, i) => room(px, pz, way[i][0], way[i][1], A.r[id.get(r.e.nm)][4] * GROW + .05)); if (dir.includes(0)) continue;
-        C.push({ sc: (a.e.nm !== b.e.nm && a.e.nm && b.e.nm ? 0 : 6) + t * .5 + d0 * .2 + (a.e.k + b.e.k) * .2 + (dir[0] < 0 ? 1 : 0) + (dir[1] < 0 ? 1 : 0), px, pz, m, two, dir, way }); }
-      if (!C.length) continue; C.sort((a, b) => a.sc - b.sc); let s = seen.get(kk); if (!s) seen.set(kk, s = new Set()); s.add(tag);
-      // a second post across a big junction, so that whoever comes the other way reads it too
-      const P = [C[0]]; if (arm.length > 2 && arm.filter(a => a.e.k < 3).length > 2) { const c = C.find(c => Math.abs(Math.atan2(Math.sin(c.m - C[0].m), Math.cos(c.m - C[0].m))) > 2.2 && c.sc < 7 && Math.hypot(c.px - C[0].px, c.pz - C[0].pz) > 15); if (c) P.push(c); }
-      for (const c of P) { const k = (Math.floor(c.px / 18) + 2048) * 4096 + Math.floor(c.pz / 18) + 2048; let g = PG.get(k); if (!g) PG.set(k, g = []); g.push(c.px, c.pz); } for (const c of P) c.two.forEach((r, i) => { const R = A.r[id.get(r.e.nm)], sg = c.dir[i], w = c.way[i], it = { x: c.px, z: c.pz, y: null, a: Math.atan2(-w[1] * sg, w[0] * sg), h: H0 + i * (PH + .05), post: i ? 0 : H0 + c.two.length * (PH + .05) + .06, R, d: 0, nm: r.e.nm, e: r.e }; L.push(it); const k = key(it.x, it.z, 64); let g = G.get(k); if (!g) G.set(k, g = []); g.push(it); });
-    }
+  // list: every plate { x, z, a, h, post, nm, R: [0, 0, 0, 0, width] }; o.r: the renderer
+  constructor(scene, list, o = {}) {
+    this.o = o; const A = this.at = new Atlas(o.lean ? .5 : 1), G = this.grid = new Map(); this.list = list; for (const s of list) { s.y = null; const k = (Math.floor(s.x / 64) + 2048) * 4096 + Math.floor(s.z / 64) + 2048; let g = G.get(k); if (!g) G.set(k, g = []); g.push(s); }
     const g = this.g = shape(); this.A = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.B = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.C = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); for (const a of [this.A, this.B, this.C]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('ia', this.A); g.setAttribute('ib', this.B); g.setAttribute('ic', this.C); g.instanceCount = 0;
     const m = this.mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .62, metalness: 0 }); m.onBeforeCompile = sh => {
       sh.uniforms.uAtlas = { value: A.t }; // uNight is declared by the game's own patch (gfx.js hook)
@@ -58,11 +68,11 @@ export class Signs {
   }
   // called every frame; refills the buffers only when the player has moved on
   update(cams, force) {
-    const c = cams[0]; if (!c) return; if (!force && (c.x - this.ax) ** 2 + (c.z - this.az) ** 2 < 400) return; this.ax = c.x; this.az = c.z; const N = this.near; N.length = 0; const g0 = Math.floor((c.x - FAR) / 64), g1 = Math.floor((c.x + FAR) / 64), h0 = Math.floor((c.z - FAR) / 64), h1 = Math.floor((c.z + FAR) / 64);
+    const c = cams[0]; if (!c) return; if (!force && !this.more && (c.x - this.ax) ** 2 + (c.z - this.az) ** 2 < 400) return; this.ax = c.x; this.az = c.z; const N = this.near; N.length = 0; const g0 = Math.floor((c.x - FAR) / 64), g1 = Math.floor((c.x + FAR) / 64), h0 = Math.floor((c.z - FAR) / 64), h1 = Math.floor((c.z + FAR) / 64);
     for (let i = g0; i <= g1; i++) for (let j = h0; j <= h1; j++) { const L = this.grid.get((i + 2048) * 4096 + j + 2048); if (L) for (const s of L) { let d = 1e9; for (const k of cams) d = Math.min(d, (s.x - k.x) ** 2 + (s.z - k.z) ** 2); if (d < FAR * FAR) { s.d = d; N.push(s); } } }
-    if (N.length > MAX) { N.sort((a, b) => a.d - b.d); N.length = MAX; } const A = this.A.array, B = this.B.array, C = this.C.array, gr = this.o.ground;
-    for (let i = 0; i < N.length; i++) { const s = N[i]; if (s.y === null) s.y = gr ? gr(s.x, s.z) : 0; A[i * 4] = s.x; A[i * 4 + 1] = s.y; A[i * 4 + 2] = s.z; A[i * 4 + 3] = s.a; B[i * 4] = s.R[0]; B[i * 4 + 1] = s.R[1]; B[i * 4 + 2] = s.R[2]; B[i * 4 + 3] = s.R[3]; C[i * 3] = s.R[4]; C[i * 3 + 1] = s.h; C[i * 3 + 2] = s.post; }
-    for (const a of [this.A, this.B, this.C]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(a.itemSize, N.length * a.itemSize)); a.needsUpdate = true; } this.g.instanceCount = N.length; this.mesh.visible = N.length > 0;
+    if (N.length > MAX) { N.sort((a, b) => a.d - b.d); N.length = MAX; } const A = this.A.array, B = this.B.array, C = this.C.array, gr = this.o.ground; let n = 0, left = force ? 40 : 2; this.more = false; N.sort((a, b) => a.d - b.d);
+    for (let q = 0; q < N.length; q++) { const s = N[q], w0 = this.at.wrote, R = this.at.slot(s.nm, s.R[4], left > 0 ? this.o.r : null); left -= this.at.wrote - w0; if (!R) { this.more = true; continue; } const i = n++; s.R[0] = R[0]; s.R[1] = R[1]; s.R[2] = R[2]; s.R[3] = R[3]; if (s.y === null) s.y = gr ? gr(s.x, s.z) : 0; A[i * 4] = s.x; A[i * 4 + 1] = s.y; A[i * 4 + 2] = s.z; A[i * 4 + 3] = s.a; B[i * 4] = s.R[0]; B[i * 4 + 1] = s.R[1]; B[i * 4 + 2] = s.R[2]; B[i * 4 + 3] = s.R[3]; C[i * 3] = s.R[4]; C[i * 3 + 1] = s.h; C[i * 3 + 2] = s.post; }
+    for (const a of [this.A, this.B, this.C]) { a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(a.itemSize, n * a.itemSize)); a.needsUpdate = true; } this.g.instanceCount = n; this.mesh.visible = n > 0;
   }
 }
 
