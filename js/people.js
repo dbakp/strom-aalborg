@@ -28,7 +28,9 @@ void pose(inout vec3 p,inout vec3 n){ rd();
   #ifndef CAST
   if(iX.w>50.){p=vec3(iP.x,iP.y-9.,iP.z);return;}
   #endif
+  #ifndef RIDER
   if(iO.z<0.&&aM.z!=-iO.z){p=vec3(iP.x,iP.y-9.,iP.z);return;}
+  #endif
   float lb=aB.x,g=iS.y,fem=iS.z,k=iS.x,oz=uT2*iO.y+iO.x,sl=aM.x;
   #ifdef RIDER
   if(lb>9.5){ // the bicycle itself
@@ -64,7 +66,15 @@ void pose(inout vec3 p,inout vec3 n){ rd();
   float wc=1.;
   if(lb<.5)wc=aB.y;
   else if(lb<2.5){ vec4 q=lb<1.5?iL:iR; float x0=lb<1.5?-.092:.092; if(sl==4.&&aM.z==0.)rx(p,n,.015,-.13,max(0.,-(q.x-q.y+q.z))*.85*smoothstep(-.10,-.15,p.z)); rx(p,n,.085,0.,q.z*aB.w); rx(p,n,.495,0.,-q.y*aB.z); rx(p,n,.92,0.,q.x*aB.y); rz(p,n,x0,.92,q.w*aB.y); p.z+=x0*sin(iT.z); p.xy+=iT.yx; }
-  else if(lb<4.5){ vec4 q=lb<3.5?iA:iE; if(iO.z<0.)q=vec4(0.); float s=lb<3.5?-1.:1.,sx=s*(.185-.026*fem+(g-1.)*.07),up=smoothstep(1.1,2.3,q.x)*aB.y; if(aM.z==${HAS.phone}.&&q.w>2.)ry(p,n,s*.197,-.02,1.4); if(aM.z==${HAS.shop}.)rx(p,n,.79,-.01,-(q.x+q.w)); if(aM.z==${HAS.phone}.)rx(p,n,.80,-.02,1.0*smoothstep(1.12,1.24,q.x)); q.x+=up*iO.z*sin(oz*(lb<3.5?1.:.93)); q.w+=up*iO.z*.8*sin(oz+1.2); rx(p,n,1.135,0.,q.w*aB.z); ry(p,n,sx+s*.02,0.,-s*q.z*aB.y); rx(p,n,1.43,0.,q.x*aB.y); rz(p,n,sx,1.43,s*q.y*aB.y); p.y+=.045*up; p.x-=s*.025*up; }
+  else if(lb<4.5){ vec4 q=lb<3.5?iA:iE;
+  #ifndef RIDER
+  if(iO.z<0.)q=vec4(0.);
+  #endif
+   float s=lb<3.5?-1.:1.,sx=s*(.185-.026*fem+(g-1.)*.07),up=smoothstep(1.1,2.3,q.x)*aB.y; if(aM.z==${HAS.phone}.&&q.w>2.)ry(p,n,s*.197,-.02,1.4); if(aM.z==${HAS.shop}.)rx(p,n,.79,-.01,-(q.x+q.w)); if(aM.z==${HAS.phone}.)rx(p,n,.80,-.02,1.0*smoothstep(1.12,1.24,q.x)); 
+  #ifndef RIDER
+  q.x+=up*iO.z*sin(oz*(lb<3.5?1.:.93)); q.w+=up*iO.z*.8*sin(oz+1.2);
+  #endif
+   rx(p,n,1.135,0.,q.w*aB.z); ry(p,n,sx+s*.02,0.,-s*q.z*aB.y); rx(p,n,1.43,0.,q.x*aB.y); rz(p,n,sx,1.43,s*q.y*aB.y); p.y+=.045*up; p.x-=s*.025*up; }
   else if(lb<5.5){ float f=mix(iL.x,iR.x,smoothstep(-.10,.10,p.x)),m=p.z<0.?max(iL.x,iR.x):min(iL.x,iR.x),e=mix(f,m,.55*smoothstep(0.,.07,abs(p.z))),si=smoothstep(-.22,-.33,iT.x),mv=max(.10,clamp(abs(iL.x-iR.x)*1.6,0.,1.))*smoothstep(.88,.56,p.y)*(1.-si); if(iT.x>-.25)e=e/(1.+.55*abs(e))*.97;
     p.x+=.008*mv*sin(uT2*6.3+p.z*18.+iX.z*30.); p.z+=.007*mv*cos(uT2*5.1+p.x*16.+iX.z*20.); if(si>0.&&p.z>0.){ float bk=si*smoothstep(0.,.06,p.z); e*=1.-bk; p.y=mix(p.y,max(p.y,.905),bk); p.z=mix(p.z,min(p.z,.115),bk); } rx(p,n,.92,0.,e*aB.y); p.xy+=iT.yx; wc=-1.; }
   else { rx(p,n,1.52,-.005,iU.w*aB.z); ry(p,n,0.,-.005,iU.z*aB.z); }
