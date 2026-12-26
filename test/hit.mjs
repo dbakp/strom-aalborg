@@ -1,6 +1,6 @@
 // knocked over in the real game: the car answers, the police come and say why, the bill, a road block, a pram, a child that is never hit. node test/hit.mjs [w h] [shots]
 import { open } from './roamkit.mjs'; const W = +(process.argv[2] || 844), H = +(process.argv[3] || 390), K = await open({ w: W, h: H, q: process.env.Q }), { ok, run, ev, shot } = K, pics = process.argv.includes('shots');
-await ev(() => STROM.roam.jump(1705, 386)); // where a wide enough street lies: its tiles have to be here
+await ev(async () => { const R = STROM.roam; await R.wd.ready(1705, 386, 2200); await R.jump(1705, 386); }); // where a wide enough street lies: its tiles have to be here
 await ev(() => { const S = STROM, R = S.roam, T = R.town, x = R.x, f = x.sfx; window.snd = []; x.sfx = (n, o) => { snd.push(n); f(n, o); };
   // an empty stretch of a wide street, one person on it, the car n metres before them
   window.stage = (o = {}) => { R.watch.clear(); R.watch.rest = 0; let b = null; for (const e of R.S.e) if (Math.hypot(e.p[0] - 1705, e.p[1] - 386) < 700 && e.k === 1 && e.L > 120 && e.w > 8 && (!b || e.L > b.L)) b = e; const p0 = {}; R.S.at(b, b.L * .5, p0); const a = Math.atan2(p0.hx, -p0.hz), n = o.n ?? 24; R.place({ x: p0.x - p0.hx * n, z: p0.z - p0.hz * n, a }); for (let i = 0; i < 2; i++) S.frame(1 / 60); T.wantPeople = () => { T.wantP = 0; }; T.wantP = 0; T.bear = () => false; for (const m of T.M) m.on = false; for (const p of T.people) p.on = false;
