@@ -120,7 +120,7 @@ float ds(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(dh(i)
 const SOLID = /* glsl */`{ float kd=floor(dC.a*255./8.+.01), lv=floor(dC.a*255.-kd*8.+.5), nt=clamp(uNight*1.6,0.,1.); vec3 wp=vFogW, W=normalize(dW)*((gl_FrontFacing||kd==7.)?1.:-1.); vec3 T=abs(W.y)>.9?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),W)), H=cross(W,T); vec2 q=vec2(dot(wp,T),dot(wp,H)); float aa=fwidth(q.x)+fwidth(q.y), nr=1.-smoothstep(.02,.10,aa); vec2 q0=q; q=mod(q,41.);
  vec3 c=dC.rgb*dC.rgb; sCol=c; sR=.8; sM=0.; sEm=vec3(0.); sN=W; float g=ds(q*1.7)*.6+ds(q*6.3)*.4; vec2 bp=vec2(0.);
  if(kd<.5){ sCol*=.86+.24*g; sR=.72; }
- else if(kd<1.5){ sCol*=.76+.30*g+(ds(q*70.)-.5)*.34*nr; sR=.82; bp=vec2(ds(q*34.)-.5,ds(q*34.+9.)-.5)*.14*nr; }
+ else if(kd<1.5){ sCol*=.76+.30*g+(ds(q*70.)-.5)*.15*nr; sR=.82; bp=vec2(ds(q*34.)-.5,ds(q*34.+9.)-.5)*.07*nr; }
  else if(kd<2.5){ sCol=mix(vec3(dot(c,vec3(.33,.5,.17))),c,.56)*1.10; float row=floor(q0.y/.066); vec2 b=vec2(q0.x/.228+mod(row,2.)*.5,q0.y/.066), f=fract(b); float m=max(smoothstep(.5-.024-aa*2.,.5-.018,abs(f.x-.5)),smoothstep(.5-.09-aa*6.,.5-.06,abs(f.y-.5))); sCol*=mix(.80+.36*dh(floor(b)),.95,1.-nr); sCol=mix(sCol,vec3(.42,.40,.36),m*.55*nr); sR=.9; }
  else if(kd<3.5){ sCol*=.92+.12*g; sR=.38; }
  else if(kd<4.5){ sCol*=.72+.40*g; sR=.40; sM=.55; }
@@ -287,7 +287,7 @@ function house(w, C, env) {
   const [ax, az, bx, bz, y0, eave, nf, fc_, st, seed, r, g, b, nb, shop, td, va, top0, low, room, blank] = w, L = hypot(bx - ax, bz - az); if (L < .6 || eave < 2) return; const dx = (bx - ax) / L, dz = (bz - az) / L;
   ox = ax - C.x; oy = y0 - C.y; oz = az - C.z; Xx = dx; Xy = 0; Xz = dz; Yx = 0; Yy = 1; Yz = 0; Zx = -dz; Zy = 0; Zz = dx; Sc = 1; stack.length = 0; uvR(); R = rngOf((seed * 7919 + round(ax * 13) * 31 + round(az * 17)) | 0);
   const fh = [3.2, 2.9, 4.2][fc_], bw = L / nb, s1 = n1(seed, 1.7), s2 = n1(seed, 5.3), s3 = n1(seed, 9.1), s4 = n1(seed, 12.9), old = (st < 2.5 || st > 7.5) && !va, brick = st < 1.5, base = [r, g, b], dens = env.dens, lod = dens < .6 ? .68 : 1, near = td < 21 * lod, mid = td < 38 * lod, H = { fh, nf, old };
-  const wx = (x, z) => ax + dx * x - dz * z, wz = (x, z) => az + dz * x + dx * z, gy = (x, z = .3) => env.h(wx(x, z), wz(x, z)) - y0, gap = (x, z) => min(room - z, env.gap(wx(x, z), wz(x, z))), tn = env.tn(wx(L / 2, 0), wz(L / 2, 0)), nightW = tn[0] < 48 || tn[5] < 48 ? 1 : tn[1] < 48 || hypot(ax + 100, az - 150) < 480 ? .6 : 0, X = i => (i + .5) * bw, g0 = gy(L / 2);
+  const wx = (x, z) => ax + dx * x - dz * z, wz = (x, z) => az + dz * x + dx * z, gy = (x, z = .3) => env.h(wx(x, z), wz(x, z)) - y0, gap = (x, z) => min(room - z, env.gap(wx(x, z), wz(x, z))), tn = env.tn(wx(L / 2, 0), wz(L / 2, 0)), nightW = tn[0] < 48 || tn[5] < 48 ? 1 : tn[1] < 48 ? .6 : hypot(ax + 100, az - 150) < 480 ? .35 : 0, X = i => (i + .5) * bw, g0 = gy(L / 2);
   const ww0 = old ? min(1.12 * (s1 < .33 ? .9 : s1 > .72 ? 1.12 : 1), bw < 2.1 ? bw * .5 : 9) : 1.12, wh = s2 < .3 ? 1.38 : s2 > .72 ? 1.78 : 1.55, si = s2 > .72 ? .74 : .88, fcol = s2 < .66 ? WHITE : s2 < .80 ? [81, 102, 88] : [77, 77, 81];
   const occ = new Uint8Array(nb * max(nf, 1)), at = (i, f) => i + f * nb, used = (i, f) => i < 0 || i >= nb || f < 0 || f >= nf || occ[at(i, f)], doors = [], trim = st === 2 || st === 8 ? pick([WHITE, CREAM, STO]) : pick([CREAM, STO, STO2]);
   const gable = top0 - eave > .7, xEnd = !gable, raised = low > 1.2;
@@ -322,11 +322,11 @@ function house(w, C, env) {
     if (occ[at(i, f)] || (shop && f === 0) || (f === 0 && doors.includes(i)) || bw < 1.3) continue; const x = X(i), y = f * fh, h = ww0 / 2, lit = nightW && R() < .4; if (f === 0 && gy(x) > si - .1) continue; B = f < 2 ? A : S; K(STO, STONE); box(x - h - .11, x + h + .11, y + si - .10, y + si + .005, 0, .10, td < 15 && f < 2 ? WALL : FR | TP | BT);
     if (near && f < (td < 15 * lod ? 3 : 2)) { B = S; if (!brick || s3 > .7) { if (s4 > .25) { K(trim, st === 2 || st === 8 ? PAINT : STONE); box(x - h - .13, x - h, y + si, y + si + wh, 0, .05, FR | LF | RT); box(x + h, x + h + .13, y + si, y + si + wh, 0, .05, FR | LF | RT); box(x - h - .13, x + h + .13, y + si + wh, y + si + wh + .14, 0, .055); if (f === 1 && s2 < .6 && y + si + wh + .4 < y + fh + .05) { B = A; const q = y + si + wh + .16; prof(x - h - .24, x + h + .24, [.04, q, .10, q + .04, .17, q + .10, .17, q + .13, 0, q + .16]); if (s3 > .5) { K(trim, STONE); quad(x - h - .24, q + .15, .15, x + h + .24, q + .15, .15, x, q + .40, .15, x, q + .40, .15); } } } }
       else { K(s4 < .5 ? trim : base, s4 < .5 ? STONE : BRICK); if (s4 < .5) { box(x - .10, x + .10, y + si + wh, y + si + wh + .26, 0, .055); for (const s of [-1, 1]) box(x + s * (h + .02) - .10, x + s * (h + .02) + .10, y + si + wh, y + si + wh + .22, 0, .04); } else box(x - h - .12, x + h + .12, y + si + wh + .20, y + si + wh + .27, 0, .045); }
-      const q = R(); if (q < .07 * dens && f > 0) casement(x, ww0, si, wh, fcol, y, lit); else if (q < .16 * dens && f < 3 && (f || gap(x, .5) > .3)) windowBox(x, y + si, ww0 * .94); }
+      const q = R(); if (q < .02 * dens && f > 0) casement(x, ww0, si, wh, fcol, y, lit); else if (q < .16 * dens && f < 3 && (f || gap(x, .5) > .3)) windowBox(x, y + si, ww0 * .94); }
   }
   // ---- shops
   if (shop && td < 45) shopFront();
-  else if (nightW && !va && td < 24 && L > 3 && fh > 2.8 && g0 < .4) nightFront();
+  else if (nightW > .5 && !va && td < 24 && L > 3 && fh > 2.8 && g0 < .4) nightFront();
   // ---- small things on the wall
   if (near && dens > .3) {
     B = S; if (nf > 2 && R() < .30 && !hasBay) { const x = bw * floor(1 + R() * (nb - 1)); if (nb > 1) dish(x, fh * (1 + floor(R() * (nf - 1))) + rr(.5, 1.6)); }
@@ -384,7 +384,7 @@ function house(w, C, env) {
             if (q < .7) aboard(min(x1 - .4, xx + .9), gy(min(x1 - .4, xx + .9), zz), zz + .1, [5, 3, 7, 1, 2, 7, 7, 4, 7, 7, 7, 1, 7, 7, 7, 7][rw], rr(.9, 2.1)); } }
       }
       if (nightW) { const o = B; B = G; uvR(); K([255, 196, 124], POOL, 4); const z = min(2.8, 1.5 + g1 + .9), a = x0 + .1, b = x1 - .1; if (z > .8) quad(a, gy(a, z) + .05, z, b, gy(b, z) + .05, z, b, gy(b, .02) + .05, .02, a, gy(a, .02) + .05, .02); B = o; }
-      if (td < 32 && nf > 1 && R() < (nightW ? .52 : .13) && gap(x1 - .3, 1.4) > -.4) { const x = min(L - .3, x1), i = (floor(ax * .11 + az * .07 + 4096) * 5 + k * 7) % 16, h = min(rr(2.5, 4.2), eave - fh - .9); if (h > 1.6 && !blocked(x, h)) blade(i, x, fh + .85, h, .22, nightW); }
+      if (td < 32 && nf > 1 && R() < (nightW > .5 ? .52 : nightW ? .26 : .10) && gap(x1 - .3, 1.4) > -.4) { const x = min(L - .3, x1), i = (floor(ax * .11 + az * .07 + 4096) * 5 + k * 7) % 16, h = min(rr(2.5, 4.2), eave - fh - .9); if (h > 1.6 && !blocked(x, h)) blade(i, x, fh + .85, h, .22, nightW); }
       if (!aw && near) { B = S; for (const x of [x0 + (x1 - x0) * .28, x0 + (x1 - x0) * .72]) { K(IRON, METAL); tube([x, fh - .02, .15, x, fh + .12, .34, x, fh + .04, .48], .012, 3); cyl(x, .48, fh - .06, fh + .05, .075, .02, 6, 0); K([255, 214, 150], LAMP, 4); ball(x, fh - .05, .48, .04, .04, .04, 4, 2); } }
     }
   }

@@ -17,7 +17,7 @@ const roadMat = (tr, T, roam) => {
       bool cy=ty>2.5&&ty<3.5; if(ty<1.5||ty>6.5&&ty<7.5||ty>8.5||cy){ asphalt(q*(cy?1.6:1.),xz); // every kind of asphalt in one place: each surface is translated once
         if(ty<.5||ty>8.5){ driven(xz,max(k,0.),aa,nr); if(in_) sCol*=1.-.40*bx(-.6,.40,k,.12); low=k<1.6?.02+.10*smoothstep(1.6,.2,k):-.05; if(uWet<.5) low-=.05; // the carriageway, dark along the kerb
           if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
-        else if(cy){ sCol*=vec3(.80,.78,.78); sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
+        else if(cy){ sCol*=.79; sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
         else { sCol*=1.13+.16*nf(xz*.12); low=ty>6.?-.08:0.; } } // lanes, yards, car parks and paths: older, paler
       else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&k>-.62&&k<.3&&in_) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
       else if(ty<6.5){ vec4 t=gtc(10,q); sCol=vec3(.30,.265,.21)*t.rgb*2.*(.72+.45*nf(xz*.3)); sR=.95; sN=vec3(gtn(10,q).xy*.5,1.); low=-.12; }
@@ -45,7 +45,7 @@ const roadMat = (tr, T, roam) => {
         float worn=.55+.45*smoothstep(.25,.6,nf(q*.9)), pa=0.; float seg=fract(s/12.);
         if(uWide>.5){ float ln=abs(ad-hw*.5); pa+=smoothstep(.06+ax,.06-ax,ln)*step(seg,.33); pa+=smoothstep(.055+ax,.055-ax,abs(ad-.17)); pa+=smoothstep(.07+ax,.07-ax,abs(ad-hw+.42)); } else { pa+=smoothstep(.055+ax,.055-ax,ad)*step(seg,.36); }
         pa=clamp(pa,0.,1.)*worn; sCol=mix(sCol,vec3(.52,.515,.50),pa*.9); sR=mix(sR,.55,pa); sN.xy*=1.-.6*pa; }
-      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad)+.05*exp(-pow(abs((abs(ad-hw*.42)-.8)*2.),2.))-.03;
+      sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad);
     } else {
       slabs(q,xz);
       float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*gts(2,vec2(d,s)*.7,.7).rgb*2.*(.8+.3*nf(xz*.9))*mix(.62,1.,smoothstep(.0,.03+as,abs(fract(s)-.5)*-1.+.5)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;

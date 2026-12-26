@@ -326,7 +326,7 @@ def addtris(m,v3,ix,meta,c):
         if n[1]<0: Bb,Cc=Cc,Bb;n=-n
         tri(m,(A,Bb,Cc),((0,0),(0,0),(0,0)),n,meta,c,(0,1,2))
 lmout={}
-SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station')
+SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling')
 def nameof(b):
     nm=NAMES.get(b['name'])
     if b['g'].get('building')=='train_station': nm='station'
@@ -342,7 +342,7 @@ for bi,b in enumerate(B):
     if name:
         lmout.setdefault(name,[]).append({'poly':[[round(x,2),round(y,2)] for x,y in ring(p)],'levels':b['lv'],'ground':round(float(H(*b['c'])),2),'tags':{k:v for k,v in g.items() if k!='email'}})
         if b['min']<=2.2: DRAWN.append(b['p'])
-        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station'): continue
+        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling'): continue
     simp=p.simplify(.35);p=simp if simp.is_valid and simp.geom_type=='Polygon' and simp.area>5 else p
     if b['min']<=2.2 and not(name in SKIP): DRAWN.append(p)
     gates=[(PSC[i_],float(H(*PSC[i_].centroid.coords[0]))+PSG[i_]['top']) for i_ in b['pas']]
