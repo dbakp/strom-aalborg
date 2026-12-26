@@ -10,18 +10,18 @@ const roadMat = (tr, T, roam) => {
   const wide = tr.id === 'bridge' || tr.id === 'harbour';
   return surface({ side: THREE.DoubleSide }, { name: 'roadN', reflects: true, uniforms: { ...T, uWide: { value: wide ? 1 : 0 }, uStart: { value: roam ? new THREE.Vector4(-1e5, 1e5, 0, tr.len) : new THREE.Vector4(tr.start, tr.finish, tr.loop ? 1 : 0, tr.len) } }, vn: 'objectNormal=vec3(0.,1.,0.);', wn: 'vec3(0.,1.,0.)', vp: 'attribute vec4 aR;attribute float aZ;varying vec4 vR;varying float vZ;', vs: 'vR=aR;vZ=aZ;', fp: 'varying vec4 vR;varying float vZ;uniform vec4 uStart;uniform float uWide;' + GROUND_FN, fs: /* glsl */`
     vec2 xz=vFogW.xz; sW=vec3(0.,1.,0.); float low=0.;
-    if(vR.w>8.5){ float ty=floor(vR.x+.5),an=vR.y*.012566371,ca=cos(an),sa=sin(an); sT=vec3(ca,0.,-sa); sB=vec3(-sa,0.,-ca); vec2 e=vec2(xz.x,-xz.y),q=vec2(e.x*ca+e.y*sa,e.y*ca-e.x*sa),u=picUv(xz); gDx=dFdx(q); gDy=dFdy(q); bool in_=u.x>.002&&u.x<.998&&u.y>.002&&u.y<.998; float k=in_?(texture2D(uGA,u).r*2.-1.)*8.:3.,aa=fwidth(xz.x)+fwidth(xz.y)+.02,nr=smoothstep(95.,32.,length(vFogW-cameraPosition));
+    if(vR.w>8.5){ float ty=floor(vR.x+.5),an=vR.y*.012566371,ca=cos(an),sa=sin(an); sT=vec3(ca,0.,-sa); sB=vec3(-sa,0.,-ca); vec2 e=vec2(xz.x,-xz.y),q=vec2(e.x*ca+e.y*sa,e.y*ca-e.x*sa),u=picUv(xz); gDx=dFdx(q); gDy=dFdy(q); bool in_=u.x>.002&&u.x<.998&&u.y>.002&&u.y<.998; float k=in_?(texture2D(uGA,u).r*2.-1.)*8.:3.,aa=fwidth(xz.x)+fwidth(xz.y)+.02,nr=smoothstep(95.,32.,length(vFogW-cameraPosition)),fi=smoothstep(.05,.03,aa);
 #ifndef LOWQ
  gCf=gN(xz*.06+19.)-.5; gCw=fwidth(gCf)+1e-5;
 #endif
       bool cy=ty>2.5&&ty<3.5; if(ty<1.5||ty>6.5&&ty<7.5||ty>8.5||cy){ asphalt(q*(cy?1.6:1.),xz); // every kind of asphalt in one place: each surface is translated once
         if(ty<.5||ty>8.5){ driven(xz,max(k,0.),aa,nr); if(in_) sCol*=1.-.40*bx(-.6,.40,k,.12); low=k<1.6?.02+.10*smoothstep(1.6,.2,k):-.05; if(uWet<.5) low-=.05; // the carriageway, dark along the kerb
-          if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); vec2 sd=fract(xz/.06)-.5; sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vR.y>240.?vec3(.34,.33,.30)*(1.2-.5*nr*smoothstep(.3,.4,length(sd))):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
+          if(ty>8.5){ float worn=(.55+.45*smoothstep(.22,.62,nf(xz*.9)))*(.74+.26*smoothstep(.2,.5,gN(xz*.23+41.))); vec2 sd=fract(xz/.06)-.5; sCol=mix(sCol,vR.y>250.?vec3(.05,.14,.34):vR.y>240.?vec3(.34,.33,.30)*(1.2-.5*mix(.5,smoothstep(.3,.4,length(sd)),fi)):vec3(.52,.515,.50),worn*.92); sR=mix(sR,.55,worn); sN.xy*=.5; low-=.02; } }
         else if(cy){ sCol*=.79; sN.xy*=.6; low=-.10; } // cycle track: fine black asphalt
         else { sCol*=1.13+.16*nf(xz*.12); low=ty>6.?-.08:0.; } } // lanes, yards, car parks and paths: older, paler
       else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&(k>-.36&&in_||mod(vR.y,10.)>2.)) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
       else if(ty<6.5){ vec4 t=gtc(10,q); sCol=vec3(.30,.265,.21)*t.rgb*2.*(.72+.45*nf(xz*.3)); sR=.95; sN=vec3(gtn(10,q).xy*.5,1.); low=-.12; }
-      else { vec2 c=floor(xz/1.1); sCol=vec3(.215,.21,.203)*(.76+.40*ih(c,9.))*(.9+.4*nr*(ns(xz*55.)-.5)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
+      else { vec2 c=floor(xz/1.1); sCol=vec3(.215,.21,.203)*(.76+.40*ih(c,9.))*(.9+.5*fi*(gN(xz*40.)-.5)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
     } else {
     vec2 gx=vec2(dFdx(vR.x),dFdy(vR.x)); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); { vec3 px=dFdx(vFogW),py=dFdy(vFogW); float dt=dFdx(vR.x)*dFdy(vR.y)-dFdx(vR.y)*dFdy(vR.x); if(abs(dt)>1e-9){ vec3 t=(px*dFdy(vR.y)-py*dFdx(vR.y))/dt; if(length(t)>.2){ sT=normalize(vec3(t.x,0.,t.z)); sB=cross(sW,sT); if(sT.x!=sT.x){sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);} } } }
     ${GROUND}
@@ -75,7 +75,7 @@ function streetTiles(land) {
 }
 function make(t) {
   if (t.g) return; const { S, land, nv, ni, road, nr, v } = t; let rn = t.rn, ci = t.ci, y0 = 1e9, y1 = -1e9; const h = new Float32Array(nv); for (let k = 0; k < nv; k++) { const y = h[k] = t.yo >= 0 ? S.y[t.yo + k] * .01 - .01 : land.h(t.x + S.x[v + k] * .02, t.z + S.z[v + k] * .02); if (y < y0) y0 = y; if (y > y1) y1 = y; }
-  const P = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); for (let k = 0, o = 0; k < nv; k++, o += 4) { P[o] = S.x[v + k]; P[o + 1] = Math.round((h[k] - y0) * 100); P[o + 2] = S.z[v + k]; A[o] = S.t[v + k]; A[o + 1] = S.a[v + k]; A[o + 3] = 9; }
+  const P = new Int16Array(nv * 4), A = new Uint8Array(nv * 4), I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); for (let k = 0, o = 0; k < nv; k++, o += 4) { P[o] = S.x[v + k]; P[o + 1] = Math.round((h[k] - y0) * 100) + (S.t[v + k] > 8 ? 1 : 0); /* paint a centimetre up: that much the rounding can take from it */ P[o + 2] = S.z[v + k]; A[o] = S.t[v + k]; A[o + 1] = S.a[v + k]; A[o + 3] = 9; }
   // the pieces of a tile lie along the same Hilbert line as the houses of a cell (js/city.js), 8 x 8 blocks of 49.5 m: surfaces first, then kerb stones, then paint. Only the stretch that a camera sees is drawn
   const [HX, HZ] = HILB, H8 = make.h ??= (() => { const a = new Uint8Array(64); for (let d = 0; d < 64; d++) a[HX[d] * 8 + HZ[d]] = d; return a; })(), bk = new Uint8Array(nr), E = t.E = new Uint32Array(192), B8 = v => Math.max(0, Math.min(7, (v * .02 + 198) / 49.5 | 0)), r0 = rn, c0 = ci;
   for (let k = 0, q = ci; k < nr; k++) { const n = S.n[rn + k], a = v + S.i[q], ty = S.t[a], c = (ty > 8 ? 128 : ty > 7 ? 64 : 0) + H8[B8(S.x[a]) * 8 + B8(S.z[a])]; bk[k] = c; E[c] += (n - 2) * 3; q += n; } const at = new Uint32Array(192); for (let c = 1; c < 192; c++) at[c] = E[c] += E[c - 1]; for (let c = 191; c > 0; c--) at[c] = at[c - 1]; at[0] = 0; rn = r0; ci = c0;
