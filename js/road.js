@@ -81,8 +81,10 @@ function make(t) {
   const mk = (a, n) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', pa); g.setAttribute('aR', aa); g.setIndex(ix); g.setDrawRange(a, n); g.boundingSphere = sp; g.dispose = () => { }; return g; }; t.y = y0 + LIFT; t.kb = kb < 0 || kb > road ? road : kb; t.g = mk(0, road); /* the kerb stones come last: far off the tile is drawn without them */ t.p = ni > road ? mk(road, ni - road) : null;
 }
 let SM = null, PM = null;
+function mats(T) { if (!SM || SM.T !== T) { const tr = { id: 'x', start: -1e5, finish: 1e5, loop: 0, len: 1 }; SM = roadMat(tr, T, true); PM = roadMat(tr, T, true); SM.T = T; SM.side = PM.side = THREE.FrontSide; for (const [m, f, u] of [[SM, -1, -4], [PM, -2, -10]]) { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = u; } } return [SM, PM]; }
+export const streetMats = mats; // for the tiles of the wide town (js/tiles.js)
 function streets(T, land, x0, z0) {
-  const G = new THREE.Group(); G.name = 'streets'; if (!SM || SM.T !== T) { const tr = { id: 'x', start: -1e5, finish: 1e5, loop: 0, len: 1 }; SM = roadMat(tr, T, true); PM = roadMat(tr, T, true); SM.T = T; SM.side = PM.side = THREE.FrontSide; for (const [m, f, u] of [[SM, -1, -4], [PM, -2, -10]]) { m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = u; } }
+  const G = new THREE.Group(); G.name = 'streets'; mats(T);
   // tiles far off are not drawn at all: a small thing that is drawn with every picture looks where the eye is and settles it for the next one (two eyes on a split screen: seen lately by either counts)
   const lean = MASK.n < 4096, all = [], F = lean ? [750, 170] : [1700, 300]; let tick = 0; const L = streetTiles(land).map(t => ({ t, m: null, p: null, n: -9 }));
   const lay = o => { const t = o.t; make(t); const put = (g, mat, ro) => { const m = new THREE.Mesh(g, mat); m.scale.set(.02, .01, .02); m.position.set(t.x, t.y, t.z); m.updateMatrix(); m.matrixAutoUpdate = false; m.updateMatrixWorld(true); m.receiveShadow = true; m.renderOrder = ro; G.add(m); return m; }; o.m = put(t.g, SM, 1); if (t.p) o.p = put(t.p, PM, 1.2); };

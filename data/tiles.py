@@ -35,6 +35,7 @@ class Pack:
             if l: H.append(np.maximum.accumulate(np.r_[-1,q])[:-1]+1-q)
         d=np.concatenate(H) if H else np.zeros(0,int);big=d[d>254];s.add(name,np.concatenate([np.minimum(d,255).astype(np.uint8),pl(big.astype('<u4')).ravel()]),'hi',c=len(d),r=[int(r) for r in runs])
     def delta(s,name,a): s.add(name,pl(np.diff(a.astype(np.int64),prepend=0).astype('<i2')),'d16')
+    def delta32(s,name,a): s.add(name,pl(np.diff(a.astype(np.int64),prepend=0).astype('<i4')).ravel(),'d32')
     def write(s,meta,path):
         import pngwrap
         J=json.dumps({'arrays':s.head,**meta},separators=(',',':')).encode();J+=b' '*(-len(J)%4);raw=struct.pack('<I',len(J))+J+b''.join(s.parts);pngwrap.wrap(raw,path);return len(raw)
@@ -45,6 +46,15 @@ def H(x,y):
     B=BS;u=np.clip((np.asarray(x,float)-B['x0'])/B['s'],0,B['w']-1.001);v=np.clip((B['n0']-np.asarray(y,float))/B['s'],0,B['h']-1.001);i=u.astype(int);j=v.astype(int);a=u-i;b=v-j;h=B['y'];return (h[j,i]*(1-a)+h[j,i+1]*a)*(1-b)+(h[j+1,i]*(1-a)+h[j+1,i+1]*a)*b
 pts=lambda p:np.array(p,float).reshape(-1,2)/10
 STONE=('sett','cobblestone','paving_stones','unhewn_cobblestone')
+# a sliver that trips the geometry library: the same cut once more on a grid of two millimetres
+from shapely.geometry.base import BaseGeometry
+def _sure(nm):
+    f=getattr(BaseGeometry,nm)
+    def g(a,b,*k,**o):
+        try: return f(a,b,*k,**o)
+        except shapely.errors.GEOSException: return getattr(shapely,nm)(shapely.make_valid(a),shapely.make_valid(b),grid_size=.002)
+    setattr(BaseGeometry,nm,g)
+for _n in('difference','intersection'): _sure(_n)
 def deck_(D): # streets on stilts are known by hand, in the middle of the town only
     import decks
     if any(e['g'].get('bridge')=='yes' and any(shapely.box(*b).buffer(30).intersects(LineString(pts(e['p']))) for _,b,*_ in decks.SITES) for e in D['h'] if e['t']=='w' and 'p' in e and len(e['p'])>3): return decks.build(D)
@@ -74,11 +84,12 @@ def run_city(D,NET,PS_,bx,bn,mine,pad=150.):
     head=segment(src,'import json,math','# ---------- region of the detailed ground picture')
     head=patch(head,[("D=json.load(open('data/raw.json'));RT={k:np.array(v) for k,v in json.load(open('data/route.json')).items()}",'')])
     px_=segment(src,'def px(p)','# ---------- height of the land')
-    prep=patch(segment(src,'# ---------- buildings ----------','# ---------- tracks: height'),[("b['d']=trT.query(b['c'])[0];d=b['d0']=trO.query(b['c'])[0];","b['d']=d=b['d0']=NEAR_;"),("json.dump({'drawn':len(B)",'(lambda *a:0)({\'drawn\':len(B)'),(",open('data/kept.json','w'))",')'),
-        ("range(int(-2500//150),int(2900//150)+1)","range(int((BX_-400)//150),int((BX_+BLK_+400)//150)+1)"),("i_*150,-2300,i_*150+150,2300)","i_*150,BN_-BLK_-450,i_*150+150,BN_+450)"),("range(int(-2300//150),int(2300//150)+1)","range(int((BN_-BLK_-450)//150),int((BN_+450)//150)+1)")])
+    prep=patch(segment(src,'# ---------- buildings ----------','# ---------- tracks: height'),[("b['d']=trT.query(b['c'])[0];d=b['d0']=trO.query(b['c'])[0];","b['d']=d=b['d0']=NEAR_;"),("WX,WN=-2700.,2300.;WQ=np.zeros((9200,10800),np.uint8)","WX,WN=BX_-200,BN_+200;WQ=np.zeros((3968,3968),np.uint8)"),("0,9199)","0,3967)"),("0,10799)","0,3967)"),("json.dump({'drawn':len(B)",'(lambda *a:0)({\'drawn\':len(B)'),(",open('data/kept.json','w'))",')'),
+        ("KT=cKDTree(np.array(kp));kv=np.array(kv)","KT=cKDTree(np.array(kp+[(1e6,1e6)]*5));kv=np.array(kv+[1.6]*5)"),("range(int(-2500//150),int(2900//150)+1)","range(int((BX_-400)//150),int((BX_+BLK_+400)//150)+1)"),("i_*150,-2300,i_*150+150,2300)","i_*150,BN_-BLK_-450,i_*150+150,BN_+450)"),("range(int(-2300//150),int(2300//150)+1)","range(int((BN_-BLK_-450)//150),int((BN_+450)//150)+1)")])
     wall=patch(segment(src,'# ---------- walls and roofs ----------','# ---------- lamps, trees, signals'),[("    rnd.new(b['new']);p=b['p'];g=b['g']","    if not MINE_(b): continue\n    rnd.new(b['new']);rnd.g.seed(bi*7919+17);p=b['p'];g=b['g']"),
         ("    k=(int((c[0]+2400)//300),int((2100-c[1])//300))","    k=(int((c[0]-BX_)//396),int((BN_-c[1])//396))"),("pickle.dump({'houses':DRAWN,'gates':[p_ for i_,p_ in enumerate(PSC)]},open('data/drawn.bin','wb'));json.dump(CHK,open('data/roofcheck.json','w'))","pass"),
         ("a['p'][:,0]=np.round(P_[:,0]/.08)","a['p'][:,0]=np.round((P_[:,0]-OX_(k))/.08)"),("a['p'][:,2]=np.round(P_[:,2]/.08)","a['p'][:,2]=np.round((P_[:,2]-OZ_(k))/.08)"),("meta.append({'v':vb","meta.append({'k':k,'v':vb"),(";open('data/city_v.bin','wb').write(buf);open('data/city_i.bin','wb').write(ib)",'')])
+    wall=patch(wall,[("if RF is not None and ov>=.3:","if RF is not None and ov>=.3 and 'far' not in b:"),("seen_=wclass(a_,b_,o,L);","seen_=0;")]) # (balconies of the wide town stay plain: where they stand is written in metres from the middle)
     a=wall.index("for k_,p_,l_ in(('spritten'");b=wall.index('buf=bytearray()');wall=wall[:a]+wall[b:]
     SZ=BLK+2*pad;PX=.75;M=int(round(SZ/PX/2))*2;ns={'D':D,'RT':RT,'__name__':'city'};exec(compile(head,'data/city.py (block, head)','exec'),ns)
     ns.update(log=lambda *a:None,X0=bx-pad,N1=bn+pad,SZ=SZ,M=M,PX=PX,H=H,NET=NET,BX_=bx,BN_=bn,BLK_=BLK,NEAR_=150.,MINE_=mine,OX_=lambda k:bx+k[0]*396+198,OZ_=lambda k:-(bn-k[1]*396-198));z=np.zeros((M,M),np.uint8);ns.update(a=np.zeros(0,np.uint8),road=z,pave=z,wat=z,rt=None)

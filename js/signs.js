@@ -100,7 +100,7 @@ export function mapNames(g, S, X, Z, k, u, W, H, keep = []) {
 }
 // pinch or wheel on the map: zoom between the whole town and street level. R: the Roam object (R.bz is the zoom, R.drawBig() redraws)
 export function mapZoom(cv, R) {
-  if (cv._z) return; cv._z = 1; const P = new Map(); let d0 = 0, z0 = 1; const set = z => { z = Math.max(1, Math.min(6, z)); if (Math.abs(z - (R.bz || 1)) > .004) { R.bz = z; R.drawBig(); } }, dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+  if (cv._z) return; cv._z = 1; const P = new Map(); let d0 = 0, z0 = 1; const set = z => { z = Math.max(1, Math.min(14, z)); if (Math.abs(z - (R.bz || 1)) > .004) { R.bz = z; R.drawBig(); } }, dist = () => { const [a, b] = [...P.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
   cv.addEventListener('wheel', e => { e.preventDefault(); set((R.bz || 1) * Math.exp(-e.deltaY * .0016)); }, { passive: false });
   cv.addEventListener('pointerdown', e => { P.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (P.size === 2) { d0 = dist(); z0 = R.bz || 1; } });
   cv.addEventListener('pointermove', e => { const p = P.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY; if (P.size === 2) set(z0 * dist() / d0); });

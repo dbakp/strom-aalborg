@@ -25,20 +25,13 @@ if sys.argv[1]=='walls':
         for t in T[k]: things+=[t[0],t[1],rad]
     U.tofile('data/wide/solid_all.bin');np.array(things,'<f4').tofile('data/wide/things_all.bin');json.dump({'w':W,'h':H,'dx':X0+2400,'dz':-N1+2048},open('data/wide/solid_all.json','w'))
     d=cv2.imread('assets/decks.png',cv2.IMREAD_UNCHANGED);(d if d.ndim==2 else d[:,:,0]).tofile('data/wide/decks.bin');r=cv2.imread('assets/roadline.png',0);r.tofile('data/wide/roadline.bin')
-    # how wide the plate of every name is, by the font of the game
-    from fontTools.ttLib import TTFont
-    from PIL import ImageFont
-    f=TTFont('fonts/archivo.woff2');f.flavor=None;f.save('data/wide/archivo.ttf');F=ImageFont.truetype('data/wide/archivo.ttf',340)
-    try:
-        ax=F.get_variation_axes();F.set_variation_by_axes([680 if b'eight' in (a.get('name') or b'') else a['default'] for a in ax])
-    except Exception as e: print('font axes',e)
-    S=json.load(open('data/wide/streets.json'));json.dump([math.ceil(F.getlength(n)/10)+26 for n in S['names']],open('data/wide/plates.json','w'));print('walls',U.shape,'tiles not there',miss,'things',len(things)//3,'names',len(S['names']));sys.exit()
+    S=json.load(open('data/wide/streets.json'));PW=json.load(open('data/plates.json'));json.dump([PW[n] for n in S['names']],open('data/wide/plates.json','w'));print('walls',U.shape,'tiles not there',miss,'things',len(things)//3,'names',len(S['names']));sys.exit()
 from tiles import Pack,pl
 S=json.load(open('data/wide/streets.json'));B=pickle.load(open('data/wide/base.pkl','rb'));P=Pack()
 h=np.round(B['y']*50).astype(np.int64);d=np.diff(np.diff(h,axis=1,prepend=0),axis=0,prepend=0);P.add('hy',np.frombuffer(d.astype('<i2').tobytes(),np.uint8).reshape(-1,2).T.copy(),'h16') # two centimetres a step, each number less what its neighbours foretell
 wm=np.round(B['wm']*9).astype(np.uint8);P.add('hw',wm,'u8')
-n=np.round(np.array(S['n'])*10).astype(np.int64);E=S['e'];P.delta('nx',n[:,0]);P.delta('nz',n[:,1])
-P.delta('ea',np.array([e[0] for e in E]) if len(n)<32768 else None);P.delta('eb',np.array([e[1]-e[0] for e in E]));P.add('ek',np.array([e[2] for e in E],np.uint8),'u8');P.add('ew',np.array([round(e[3]*10) for e in E],np.uint8),'u8');P.add('ef',np.array([e[4]|e[5]<<1|e[6]<<2|(1<<3 if len(e)>9 else 0) for e in E],np.uint8),'u8');P.delta('en',np.array([e[8] for e in E]));P.add('ec',np.array([len(e[7])//2 for e in E],np.uint8),'u8');assert max(len(e[7])//2 for e in E)<256
+n=np.round(np.array(S['n'])*10).astype(np.int64);E=S['e'];P.delta32('nx',n[:,0]);P.delta32('nz',n[:,1])
+P.delta32('ea',np.array([e[0] for e in E]));P.delta32('eb',np.array([e[1]-e[0] for e in E]));P.add('ek',np.array([e[2] for e in E],np.uint8),'u8');P.add('ew',np.array([round(e[3]*10) for e in E],np.uint8),'u8');P.add('ef',np.array([e[4]|e[5]<<1|e[6]<<2|(1<<3 if len(e)>9 else 0) for e in E],np.uint8),'u8');P.delta('en',np.array([e[8] for e in E]));P.add('ec',np.array([len(e[7])//2 for e in E],np.uint8),'u8');assert max(len(e[7])//2 for e in E)<256
 m=[];q=[]
 for e in E: # the points between, as steps from the one before
     x,z=n[e[0]]
@@ -50,13 +43,15 @@ for k,t,c in N['h']:
     if k=='BD': a=a.copy();ix=np.nonzero(a>=0)[0];N['BD']=[[int(i),int(a[i])] for i in ix];continue
     P.add('_'+k,a.view(np.uint8) if dt!='<i2' else pl(a).ravel(),'u8' if dt=='u1' else 'i8')
 G=json.load(open('data/wide/signs.json'));A=np.array([[s[0]*10,s[1]*10,s[2]*1000,s[3]*100,s[4]*100,s[5]] for s in G]).round().astype(np.int64);A=A[np.lexsort((A[:,1],A[:,0]//640))]
-for c,k in enumerate(('gx','gz','ga','gh','gp','gn')): P.delta(k,A[:,c]) if c<2 else P.add(k,np.frombuffer(A[:,c].astype('<i2').tobytes(),np.uint8).reshape(-1,2).T.copy(),'i16')
+for c,k in enumerate(('gx','gz','ga','gh','gp','gn')): P.delta32(k,A[:,c]) if c<2 else P.add(k,np.frombuffer(A[:,c].astype('<i2').tobytes(),np.uint8).reshape(-1,2).T.copy(),'i16')
 gates=[]
 for f in sorted(os.listdir('data/wide')):
     if f.startswith('o_'): gates+=pickle.load(open('data/wide/'+f,'rb'))['gates']
 have={f[:-4] for f in os.listdir('assets/w')};T=[[i,j,1 if f'{i}_{j}n' in have else 0] for j in range(j0,j1) for i in range(i0,i1) if f'{i}_{j}' in have]
-kept=[[a,b] for a in range(16) for b in range(14)];import tiles;kept=[k for k in kept if tiles.kept(k)]
-meta=dict(names=S['names'],sig=S['sig'],places=S['places'],box=S['box'],dk=S['dk'],gt=gates,plates=json.load(open('data/wide/plates.json')),stops=N['stops'],BD=N['BD'],grid=dict(x0=float(B['x0']),z0=-float(B['n0']),s=B['s'],w=B['w'],h=B['h']),tiles=T,gx=GX,gz=-GN,ts=TS,kept=kept,places2=MT['places'],nn=len(n),ne=len(E))
+import tiles;keep=[]
+for i,c in enumerate(json.load(open('data/world.json'))['cells']): # the cells of the middle in the order they lie in assets/city.png: whose square is it?
+    b=c['b'];best=max(((min(b[3],-2400+300*k+300)-max(b[0],-2400+300*k))*(min(b[5],-2100+300*l+300)-max(b[2],-2100+300*l)),k,l) for k in range(17) for l in range(15) if min(b[3],-2100+300*k)>max(b[0],-2400+300*k) and min(b[5],-1800+300*l)>max(b[2],-2100+300*l));keep+=[i] if tiles.kept(best[1:]) else []
+meta=dict(names=S['names'],sig=S['sig'],places=S['places'],box=S['box'],dk=S['dk'],gt=gates,plates=json.load(open('data/wide/plates.json')),stops=N['stops'],BD=N['BD'],ctl=N['ctl'],heads=N['heads'],lights=N['lights'],grid=dict(x0=float(B['x0']),z0=-float(B['n0']),s=B['s'],w=B['w'],h=B['h']),tiles=T,gx=GX,gz=-GN,ts=TS,keep=keep,places2=MT['places'],nn=len(n),ne=len(E))
 raw_=P.write(meta,'assets/w/base.png');print('base',raw_,'->',os.path.getsize('assets/w/base.png'),'tiles',len(T),'signs',len(G),'gates',len(gates))
 # ---- the overview: eight metres a dot
 px=8.;w,h_=int((i1-i0)*TS/px),int((j1-j0)*TS/px);K=2;im=np.zeros((h_*K,w*K,3),np.uint8);im[:]=(40,36,28);U=np.fromfile('data/wide/solid_all.bin',np.uint8).reshape(H,W)
