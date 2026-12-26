@@ -10,7 +10,7 @@ def land(q):
     return (HY[j,i]*(1-f)+HY[j,i+1]*f)*(1-g)+(HY[j+1,i]*(1-f)+HY[j+1,i+1]*f)*g
 PICK=[('hills',1332,2,4.3),('hills',1710,2,4.4),('vestby',1548,0,4.3),('ostby',630,2,4.6)];out={}
 for id,at,sf,hw in PICK:
-    c=next(k for k in K[id] if k['a']==at);t=TR[id];q=np.c_[t['x'],t['n']];n=len(q);ia=c['a']//2;ib=(c['a']+c['main'])//2;E=24
+    c=next(k for k in K[id] if k['a']==at);t=TR[id];q=np.c_[t['x'],t['n']];n=len(q);kq=cKDTree(q);ia=int(kq.query(c['p'][0])[1]);ib=int(kq.query(c['p'][-1])[1]);E=24;print(id,at,'joins',[round(float(kq.query(c['p'][i])[0]),1) for i in(0,-1)],'main',((ib-ia)%n)*2,'was',c['main'])
     pre=np.array([q[(ia-E+k)%n] for k in range(E)]);post=np.array([q[(ib+k)%n] for k in range(1,E)]);p=np.vstack([pre,np.array(c['p'])[2:-2],post])
     def res(p): s=np.r_[0,np.cumsum(np.hypot(*np.diff(p,axis=0).T))];k=np.r_[True,np.diff(s)>.2];p=p[k];s=s[k];m=int(s[-1]/2);u=np.arange(m+1)*2.;return np.c_[np.interp(u,s,p[:,0]),np.interp(u,s,p[:,1])]
     p=res(p);p=np.c_[gf(p[:,0],2.2,mode='nearest'),gf(p[:,1],2.2,mode='nearest')];p=res(p)

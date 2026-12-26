@@ -4,13 +4,9 @@ import cv2, numpy as np, json, gzip, base64, struct
 B0 = cv2.imread('data/ground_b.png'); A = cv2.imread('assets/ground_b.png'); M = A.shape[0]
 raw = gzip.decompress(open('assets/city.bin','rb').read()); n = struct.unpack('<I', raw[:4])[0]; J = json.loads(raw[4:4 + n]); pic = J['world']['pic']; PX = pic['size'] / M
 lamp = (B0[:, :, 2].astype(np.float32) / 255) ** 2 * 2; shop = np.zeros((M * 2, M * 2), np.float32); k = 0
-# every ground floor with a shop in it, read from the packed house walls themselves (the wall list only knows the race tracks)
-o = 4 + n; Ar = {}
-for a in J['arrays']:
-    u = np.frombuffer(raw, np.uint8, a['n'], o); o += a['n']
-    if a['t'] == 'u8': Ar[a['k']] = u
-    elif a['t'] == 'd16': m = a['n'] // 2; Ar[a['k']] = np.cumsum(u[:m].astype(np.uint16) | (u[m:].astype(np.uint16) << 8), dtype=np.uint16).astype(np.int16)
-    else: m = a['n'] // 4; Ar[a['k']] = np.cumsum(u[:m].astype(np.uint32) | (u[m:2 * m].astype(np.uint32) << 8) | (u[2 * m:3 * m].astype(np.uint32) << 16) | (u[3 * m:].astype(np.uint32) << 24), dtype=np.uint32)
+# every ground floor with a shop in it, read from the house walls themselves (the wall list only knows the race tracks)
+V = np.fromfile('data/city_v.bin', dtype=[('p', '<i2', 3), ('s', '<u2'), ('uv', '<u2', 2), ('n', 'i1', 4), ('m', 'u1', 4), ('c', 'u1', 4)]) # as data/city.py left them, before data/pack.py
+Ar = {'i': np.fromfile('data/city_i.bin', '<u4'), 'm0': V['m'][:, 0], 'm3': V['m'][:, 3], 'px': V['p'][:, 0], 'pz': V['p'][:, 2]}
 ix = Ar['i'].astype(np.int64).copy()
 for c in J['world']['cells']: ix[c['i']:c['i'] + c['c']] += c['v']
 T = ix.reshape(-1, 3); fl = Ar['m3'].astype(np.int32); wall = Ar['m0'] < 9; sh = ((fl // 2) % 2 == 1) & (fl % 2 == 0) & wall; T = T[sh[T].all(1)]; X = (Ar['px'].astype(np.float32) * .08 - pic['x0']) / PX * 2; Z = (Ar['pz'].astype(np.float32) * .08 - pic['z0']) / PX * 2

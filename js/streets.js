@@ -5,8 +5,7 @@ export class Streets {
     this.G = 24; this.g = new Map(); for (const e of this.e) if (e.k < 5) for (let j = 1; j < e.c; j++) { const x0 = e.p[j * 2 - 2], z0 = e.p[j * 2 - 1], x1 = e.p[j * 2], z1 = e.p[j * 2 + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 12)); let last = -1; for (let t = 0; t <= n; t++) { const k = this.key(x0 + (x1 - x0) * t / n, z0 + (z1 - z0) * t / n); if (k === last) continue; last = k; let a = this.g.get(k); if (!a) this.g.set(k, a = []); a.push(e.i, j); } }
     this.r = { e: null, j: 0, t: 0, d: 0, s: 0, dir: 1, x: 0, z: 0, hx: 0, hz: 0 };
   }
-  // streets that run through a house on the map (passages, new buildings) are closed
-  close(W) { const o = {}; let n = 0; const bad = new Set(); for (const e of this.e) { if (e.k > 4) continue; for (let s = 0; s <= e.L; s += 2) { this.at(e, s, o); if (W.at(o.x, o.z) < (e.k === 4 ? .75 : 1.25)) { bad.add(e.i); n++; break; } } } for (let i = 0; i < this.out.length; i++) this.out[i] = this.out[i].filter(([e]) => !bad.has(e.i)); for (const [k, a] of this.g) { const b = []; for (let i = 0; i < a.length; i += 2) if (!bad.has(a[i])) b.push(a[i], a[i + 1]); this.g.set(k, b); } this.bad = bad; return n; }
+  close() { this.bad = new Set(); return 0; } // nothing is closed any more: data/solid.py keeps every street of the map open
   name(x, z, max = 30) { const o = this.rn ??= {}, r = this.near(x, z, 0, 0, max + 14, o); return r && r.e.nm || ''; }
   key(x, z) { return (Math.floor(x / this.G) + 2048) * 4096 + Math.floor(z / this.G) + 2048; }
   // nearest drivable street, preferring one that runs the way you are heading (hx,hz)
@@ -20,9 +19,27 @@ export class Streets {
     this.at(e, s, o); o.hx *= dir; o.hz *= dir; const off = lane * (e.ow || e.k > 2 ? 0 : Math.min(2.6, e.w * .24)); o.x += -o.hz * off; o.z += o.hx * off; o.end = false; o.e = e; return o;
   }
 }
+// Floors above the land: bridges and the ramps up to them. Each is a line of points x, z, y and how far that is above the land, with half the width between its railings (w). Made by data/solid.py, kept in assets/streets.json (dk).
+// Whoever asks says how high they are (ref): a car on the quay is under the bridge, a car on the bridge is on it. Without that, a ramp that is hardly above the land counts as the land, a bridge does not
+export class Decks {
+  // pic: assets/decks.png as bytes, for the viaducts (kind patch): four pictures one under another, two metres a dot: metres to the edge, height (two bytes), height above the land
+  constructor(L, pic) { this.o = { y: 0, up: 0, e: 0, d: 0, p: null, hx: 0, hz: 0 }; this.L = (L || []).filter(k => k.k !== 'patch' || pic).map(k => { if (k.k === 'patch') { const n = k.w * k.h, E = new Float32Array(n), Y = new Float32Array(n), U = new Float32Array(n), G = (b, i, j) => pic[(k.row + b * k.h + j) * k.W + i]; for (let j = 0, a = 0; j < k.h; j++) for (let i = 0; i < k.w; i++, a++) { E[a] = (G(0, i, j) - 128) / 10; Y[a] = k.b + (G(1, i, j) * 256 + G(2, i, j)) / 100; U[a] = G(3, i, j) / 20; } return { k, E, Y, U, nw: k.w, nh: k.h, s: k.s, w: 0, x0: k.x, z0: k.z, x1: k.x + (k.w - 1) * k.s, z1: k.z + (k.h - 1) * k.s }; } const q = k.p, n = q.length / 4, w = k.w; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < q.length; i += 4) { x0 = Math.min(x0, q[i] - w); x1 = Math.max(x1, q[i] + w); z0 = Math.min(z0, q[i + 1] - w); z1 = Math.max(z1, q[i + 1] + w); } return { k, q: Float32Array.from(q), n, w, x0, x1, z0, z1, a: !!k.a, b: !!k.b }; }); }
+  // the floor over or under this spot, the one you are furthest inside of; null: none. e: metres to its edge
+  at(x, z) {
+    let best = -.001; const o = this.o; for (let u = 0; u < this.L.length; u++) { const D = this.L[u]; if (x < D.x0 || x > D.x1 || z < D.z0 || z > D.z1) continue; if (D.E) { const fu = (x - D.x0) / D.s, fv = (z - D.z0) / D.s, i = Math.min(D.nw - 2, fu | 0), j = Math.min(D.nh - 2, fv | 0), a = fu - i, b = fv - j, k = j * D.nw + i, n = D.nw, m = A => (A[k] * (1 - a) + A[k + 1] * a) * (1 - b) + (A[k + n] * (1 - a) + A[k + n + 1] * a) * b, e = m(D.E); if (e > best && m(D.U) > .06) { best = e; o.e = e; o.d = 0; o.p = D; o.y = m(D.Y); o.up = m(D.U); } continue; } const q = D.q; let bd = D.w * D.w, bi = -1, bt = 0; for (let i = 0, e = (D.n - 1) * 4; i < e; i += 4) { const dx = q[i + 4] - q[i], dz = q[i + 5] - q[i + 1], l = dx * dx + dz * dz || 1; let t = ((x - q[i]) * dx + (z - q[i + 1]) * dz) / l; if (t < 0) { if (!i && D.a) continue; t = 0; } else if (t > 1) { if (i + 4 === e && D.b) continue; t = 1; } const ex = q[i] + dx * t - x, ez = q[i + 1] + dz * t - z, d = ex * ex + ez * ez; if (d < bd) { bd = d; bi = i; bt = t; } }
+      if (bi < 0) continue; const d = Math.sqrt(bd), e = D.w - d; if (e > best) { best = e; o.e = e; o.d = d; o.p = D; o.y = q[bi + 2] + (q[bi + 6] - q[bi + 2]) * bt; o.up = q[bi + 3] + (q[bi + 7] - q[bi + 3]) * bt; const dx = q[bi + 4] - q[bi], dz = q[bi + 5] - q[bi + 1], l = Math.hypot(dx, dz) || 1; o.hx = dx / l; o.hz = dz / l; } }
+    return best >= 0 ? o : null;
+  }
+  // is somebody at height ref on it?
+  on(k, ref) { return ref === undefined || ref === LOW ? k.up < 2.2 : ref > k.y - 1.3; }
+  // room for a street below: the deck is about a metre thick
+  over(x, z) { const k = this.at(x, z); return !!k && k.up > 4; }
+}
+export const UP = 99, LOW = -1e9; // ref for: on the bridge, wherever that is; on the land, or below the bridge
 // how far to the nearest house or water, from the picture made by data/solid.py
 export class Solid {
-  constructor(u8, n = 1536) { this.u = u8; this.n = n; }
-  at(x, z) { const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 1649) / 2)), v = Math.max(0, Math.min(n - 1.01, (z + 1121) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10; }
-  grad(x, z, o) { const e = 1.2; let gx = this.at(x + e, z) - this.at(x - e, z), gz = this.at(x, z + e) - this.at(x, z - e); const l = Math.hypot(gx, gz) || 1; o[0] = gx / l; o[1] = gz / l; return o; }
+  constructor(u8, n = 2400, decks = null) { this.u = u8; this.n = n; this.m = u8.length / n | 0; this.D = decks; this.y = undefined; }
+  // y: how high whoever asks is, or the height left in this.y by whoever moves right now. On a bridge the railing is the wall, below it the quay, the water and the piers. Where a ramp has come down to the land the two are one floor
+  at(x, z, y = this.y) { let D = -9; if (this.D) { const k = this.D.at(x, z); if (k && this.D.on(k, y)) { if (k.up > .5) return k.e; D = k.e; } } const n = this.n, u = Math.max(0, Math.min(n - 1.01, (x + 2399) / 2)), v = Math.max(0, Math.min(this.m - 1.01, (z + 2047) / 2)), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * n + i, U = this.u; return Math.max(D, ((U[k] * (1 - a) + U[k + 1] * a) * (1 - b) + (U[k + n] * (1 - a) + U[k + n + 1] * a) * b - 128) / 10); }
+  grad(x, z, o, y = this.y) { const e = 1.2; let gx = this.at(x + e, z, y) - this.at(x - e, z, y), gz = this.at(x, z + e, y) - this.at(x, z - e, y); const l = Math.hypot(gx, gz) || 1; o[0] = gx / l; o[1] = gz / l; return o; }
 }

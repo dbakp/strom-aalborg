@@ -26,7 +26,7 @@ export class Watch {
   // the second car stands across the street a good way ahead of you, where you cannot see it arrive
   block() {
     const R = this.R, c = R.car, u = this.U[1], S = R.S, o = this.bo ??= {}, r = S.near(c.x, c.z, Math.sin(c.a), -Math.cos(c.a), 18, this.r1 ??= { ...S.r }); if (!r || R.foot || c.v < 3 || u.on && u.d < 60) return false;
-    for (let d = 150; d > 84; d -= 11) { S.ahead(r, d, o, 0); if (o.end || R.W.at(o.x, o.z) < 1.6) continue; const l = Math.hypot(o.x - c.x, o.z - c.z); if (l < 74 || l < 112 && this.free(o.x, o.z, c.x, c.z) || R.town.cars.some(q => q.on && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 60)) continue; u.D.put(o.x, o.z, Math.atan2(o.hx, -o.hz) + PI / 2 + .25); u.c.v = 0; u.on = true; u.st = u.bk = u.rt = 0; u.r = null; u.back = 0; u.hold = 16; u.hx = o.hx; u.hz = o.hz; u.v.m.root.visible = true; R.say('Road block ahead', 1.8); return true; } return false;
+    for (let d = 150; d > 84; d -= 11) { S.ahead(r, d, o, 0); if (o.end || R.W.at(o.x, o.z) < 1.6) continue; const l = Math.hypot(o.x - c.x, o.z - c.z); if (l < 74 || l < 112 && this.free(o.x, o.z, c.x, c.z) || R.town.cars.some(q => q.on && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 60)) continue; u.D.put(o.x, o.z, Math.atan2(o.hx, -o.hz) + PI / 2 + .25, o.e?.br ? 99 : undefined); u.c.v = 0; u.on = true; u.st = u.bk = u.rt = 0; u.r = null; u.back = 0; u.hold = 16; u.hx = o.hx; u.hz = o.hz; u.v.m.root.visible = true; R.say('Road block ahead', 1.8); return true; } return false;
   }
   start(why, kind = 'speed') {
     const run = kind === 'run' || kind === 'pram'; if (run) this.rest = 0;
@@ -35,7 +35,7 @@ export class Watch {
   }
   // somewhere behind you or in a side street, out of the picture
   enter(u) {
-    const R = this.R, c = R.foot || R.car, S = R.S; for (let k = 0; k < 26; k++) { const a = c.a + PI + (Math.random() - .5) * (k < 14 ? 1.5 : 4), d = 62 + Math.random() * 60, x = c.x + Math.sin(a) * d, z = c.z - Math.cos(a) * d, r = S.near(x, z, c.x - x, c.z - z, 26, this.r0 ??= { ...S.r }); if (!r || r.e.k > 2) continue; const p = R.fit(r); if (!p) continue; const dx = p.x - c.x, dz = p.z - c.z, al = dx * Math.sin(c.a) - dz * Math.cos(c.a), l = Math.hypot(dx, dz); if (l < 48 || al > 20 && this.free(p.x, p.z, c.x, c.z)) continue; u.D.put(p.x, p.z, p.a); u.c.v = Math.min(24, 8 + c.v * .6); u.c.batt = 1; u.on = true; u.st = u.bk = 0; u.r = null; u.rt = 0; u.v.m.root.visible = true; return true; } return false;
+    const R = this.R, c = R.foot || R.car, S = R.S; for (let k = 0; k < 26; k++) { const a = c.a + PI + (Math.random() - .5) * (k < 14 ? 1.5 : 4), d = 62 + Math.random() * 60, x = c.x + Math.sin(a) * d, z = c.z - Math.cos(a) * d, r = S.near(x, z, c.x - x, c.z - z, 26, this.r0 ??= { ...S.r }); if (!r || r.e.k > 2) continue; const p = R.fit(r); if (!p) continue; const dx = p.x - c.x, dz = p.z - c.z, al = dx * Math.sin(c.a) - dz * Math.cos(c.a), l = Math.hypot(dx, dz); if (l < 48 || al > 20 && this.free(p.x, p.z, c.x, c.z)) continue; u.D.put(p.x, p.z, p.a, p.up); u.c.v = Math.min(24, 8 + c.v * .6); u.c.batt = 1; u.on = true; u.st = u.bk = 0; u.r = null; u.rt = 0; u.v.m.root.visible = true; return true; } return false;
   }
   free(x, z, X, Z) { const l = Math.hypot(X - x, Z - z), W = this.R.W; for (let d = 2; d < l - 1;) { const w = W.at(x + (X - x) * d / l, z + (Z - z) * d / l); if (w < .3) return false; d += Math.max(1.4, w * .8); } return true; }
   step(dt) {
@@ -66,7 +66,7 @@ export class Watch {
     if (u.bk > 0) { u.bk -= dt; I.steer = -Math.sign(e || 1); I.gas = 0; I.brake = 1; I.slide = I.boost = false; if (u.bk <= 0) { o.v = 0; o.stopT = 0; } } else {
       const want = Math.min(ae > 1.2 ? 7 : ae > .6 ? 12 : ae > .32 ? 20 : 60, bend > 1.0 ? 11 : bend > .55 ? 17 : bend > .3 ? 26 : 60, d < 9 ? Math.max(pv + 2.5, 5) : d < 30 ? pv + 5 : d < 80 ? Math.max(23, pv + 6) : Math.max(28, pv + 10)) - (this.soft < 1 ? 2.5 : 0); I.steer = cl(e * 2.4, -1, 1); I.gas = o.v < want ? 1 : 0; I.brake = o.v > want + 3 ? 1 : 0; I.top = 56; I.slide = ae > .5 && o.v > 13; I.boost = d > 70 && ae < .15 && bend < .2; if (d < 6.5 && pv < 2) { I.gas = 0; I.brake = o.v > .4 ? 1 : 0; } }
     // what is in their way: you, the traffic, each other
-    const L = D.dyn; L.length = 0; const body = (q, l, w, off = 260) => { const X = q.x - o.x, Z = q.z - o.z; if (X * X + Z * Z > off) return; for (const k of [-1, 0, 1]) L.push(q.x + Math.sin(q.a) * (l - w) * k, q.z - Math.cos(q.a) * (l - w) * k, w - .06, 'car'); }; for (const q of this.U) if (q !== u && q.on) body(q.c, 2.3, .95); if (R.town) for (const q of R.town.cars) if (q.on) body(q, q.len || 2.2, q.hw || .93, 160);
+    const L = D.dyn; L.length = 0; const body = (q, l, w, off = 260) => { const X = q.x - o.x, Z = q.z - o.z; if (X * X + Z * Z > off || Math.abs(q.y - o.y) > 3) return; for (const k of [-1, 0, 1]) L.push(q.x + Math.sin(q.a) * (l - w) * k, q.z - Math.cos(q.a) * (l - w) * k, w - .06, 'car'); }; for (const q of this.U) if (q !== u && q.on) body(q.c, 2.3, .95); if (R.town) for (const q of R.town.cars) if (q.on) body(q, q.len || 2.2, q.hw || .93, 160);
     const n = Math.max(1, Math.round(dt * 90)); for (let i = 0; i < n; i++) D.step(I, dt / n);
   }
   // the player's car and theirs meet as two bodies with a mass: Roam.bodies hands them to the drive

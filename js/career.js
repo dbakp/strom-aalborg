@@ -53,8 +53,8 @@ export const events = []; CH.forEach((c, ci) => { c.i = ci; c.crew = CREW[ci]; c
 function mk(c, ci, i, [type, rev, alt, laps, lv, track]) { return { id: `${ci}.${i}`, ch: ci, i, type, rev: !!rev, alt, laps, lv, track: track || c.track }; }
 export const steep = e => e.quick || e.ch < 1 ? 1 : 1 + .09 * e.ch; // later districts ask for more style
 // the strength at which an average driver wins half the time, measured with test/career.mjs solve
-const EVEN = { duel: [.12, -.42, -.78, -.18, -.26, -.18, -.68], race: { harbour: .6, oldtown: .85, vestby: .62, hills: 1.25, ostby: .58, bridge: 1.0 } };
-export const chaseLevel = (e, l) => [.14, 0, .1, .28, .24, .14, .55][Math.max(0, e.ch)] + { easy: .1, normal: 0, hard: .3 }[l];
+const EVEN = { duel: [-.1, -.22, -.63, -.72, -1.26, -.28, -.83], race: { harbour: .3, oldtown: 1.1, vestby: .62, hills: 1.1, ostby: -.5, bridge: .5 } };
+export const chaseLevel = (e, l) => [.04, 0, .1, -.05, -.5, .14, -.75][Math.max(0, e.ch)] + { easy: .1, normal: 0, hard: .3 }[l];
 export const NEED = 7; // stars in a district before its boss turns up
 export class Career {
   constructor(S) { this.s = S.cr ??= { st: {}, fail: {}, won: {}, seen: {} }; }
