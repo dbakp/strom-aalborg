@@ -1,8 +1,9 @@
 # The honest audit: what a player sees and drives on, measured against OSM (data/raw.json). python3 data/audit2.py
 # 1 sample points on OSM centre lines: distance to the nearest drivable line of the game. 2 what is drawn there. 3 race lines and widths. 4 houses. 5 landmarks. 6 names.
 import json,math,collections,zlib,struct,os,sys,numpy as np,cv2
+import sys;sys.path.insert(0,'data');import pngunwrap
 from scipy.spatial import cKDTree
-D=json.load(open('data/raw.json'));S=json.load(open('assets/streets.json'));raw=zlib.decompress(open('assets/city.bin','rb').read(),31);n=struct.unpack('<I',raw[:4])[0];J=json.loads(raw[4:4+n]);TR=J['tracks'];pic=J['world']['pic']
+D=json.load(open('data/raw.json'));S=json.load(open('assets/streets.json'));raw=pngunwrap.unwrap('assets/city.png');n=struct.unpack('<I',raw[:4])[0];J=json.loads(raw[4:4+n]);TR=J['tracks'];pic=J['world']['pic']
 GA=cv2.imread('assets/ground_a.png',cv2.IMREAD_UNCHANGED);rd=(GA[...,2].astype(float)/127.5-1)*8;sol=cv2.imread('assets/solid.png',0).astype(np.float32);SX=[-2399,-2047,2] if sol.shape[1]==2400 else [-1649,-1121,2]
 def bil(im,x,z,x0,z0,s):
     u=((x-x0)/s-.5).astype(np.float32);v=((z-z0)/s-.5).astype(np.float32);return cv2.remap(im.astype(np.float32),u[None],v[None],cv2.INTER_LINEAR,borderValue=0)[0]

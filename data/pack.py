@@ -1,4 +1,4 @@
-import json,gzip,numpy as np,struct,shutil,os
+import json,numpy as np,struct,shutil,os
 W=json.load(open('data/world.json'));TH=json.load(open('data/things.json'));TR=json.load(open('data/tracks.json'));LM=json.load(open('data/landmarks.json'))
 v=np.fromfile('data/city_v.bin',dtype=[('p','<i2',3),('s','<u2'),('uv','<u2',2),('n','i1',4),('m','u1',4),('c','u1',4)]);i=np.fromfile('data/city_i.bin','<u4')
 n=len(v);i=i.astype(np.int64);parts=[];head=[]
@@ -34,7 +34,8 @@ import sys;sys.path.insert(0,'data');import decks
 _D=json.load(open('data/raw.json'));_B=decks.build(_D);W['decks']=decks.structure(_B,_D)
 high('si',SM['i'].astype(np.int64),[int(r[6]) for r in SM['head']]);W['streets']=[[float(v) for v in r] for r in SM['head']]
 WL=W.pop('walls');J=json.dumps({'walls':WL,'arrays':head,'nv':n,'ni':len(i),'world':W,'things':TH,'tracks':TR['tracks'],'bridge':TR['bridge'],'landmarks':LM},separators=(',',':')).encode();J+=b' '*(-len(J)%4)
-os.makedirs('assets',exist_ok=True);raw=struct.pack('<I',len(J))+J+b''.join(parts);z=gzip.compress(raw,9);open('assets/city.bin','wb').write(z) # the bytes as they are: a third smaller on the wire than base64 in JSON
-if os.path.exists('assets/city.json'): os.remove('assets/city.json')
+os.makedirs('assets',exist_ok=True);raw=struct.pack('<I',len(J))+J+b''.join(parts);import pngwrap;pngwrap.wrap(raw,'assets/city.png') # the bytes as they are, inside a PNG: a third smaller on the wire than base64 in JSON
+for f in('assets/city.json','assets/city.bin'):
+    if os.path.exists(f): os.remove(f)
 for f in('a','b'): shutil.copy(f'data/ground_{f}.png',f'assets/ground_{f}.png')
-print('city.bin',len(raw),'->',len(z),{f:os.path.getsize('assets/'+f) for f in os.listdir('assets')})
+print('city.png',len(raw),'->',os.path.getsize('assets/city.png'),{f:os.path.getsize('assets/'+f) for f in os.listdir('assets')})

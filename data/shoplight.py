@@ -1,8 +1,8 @@
 # Light from shop windows on the pavement at night: added to the lamp light in assets/ground_b.png (red). Run after data/yards.py.
 # Always starts from the lamp light as data/city.py left it (data/ground_b.png), so running it twice changes nothing.
-import cv2, numpy as np, json, gzip, base64, struct
+import cv2, numpy as np, json, base64, struct, pngunwrap
 B0 = cv2.imread('data/ground_b.png'); A = cv2.imread('assets/ground_b.png'); M = A.shape[0]
-raw = gzip.decompress(open('assets/city.bin','rb').read()); n = struct.unpack('<I', raw[:4])[0]; J = json.loads(raw[4:4 + n]); pic = J['world']['pic']; PX = pic['size'] / M
+raw = pngunwrap.unwrap('assets/city.png'); n = struct.unpack('<I', raw[:4])[0]; J = json.loads(raw[4:4 + n]); pic = J['world']['pic']; PX = pic['size'] / M
 lamp = (B0[:, :, 2].astype(np.float32) / 255) ** 2 * 2; shop = np.zeros((M * 2, M * 2), np.float32); k = 0
 # every ground floor with a shop in it, read from the house walls themselves (the wall list only knows the race tracks)
 V = np.fromfile('data/city_v.bin', dtype=[('p', '<i2', 3), ('s', '<u2'), ('uv', '<u2', 2), ('n', 'i1', 4), ('m', 'u1', 4), ('c', 'u1', 4)]) # as data/city.py left them, before data/pack.py

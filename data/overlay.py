@@ -1,7 +1,8 @@
 # Overlays: what OSM says against what the game builds. python3 data/overlay.py OUT x0 z0 size [px per m]
 # grey: painted asphalt (assets/ground_a.png). orange: race ribbons with their pavements (light) and asphalt (dark). black: houses. blue: OSM car streets. green: OSM foot/cycle. red: street graph of the drive.
 import json,sys,zlib,struct,numpy as np,cv2
-D=json.load(open('data/raw.json'));S=json.load(open('assets/streets.json'));raw=zlib.decompress(open('assets/city.bin','rb').read(),31);n=struct.unpack('<I',raw[:4])[0];J=json.loads(raw[4:4+n])
+import sys;sys.path.insert(0,'data');import pngunwrap
+D=json.load(open('data/raw.json'));S=json.load(open('assets/streets.json'));raw=pngunwrap.unwrap('assets/city.png');n=struct.unpack('<I',raw[:4])[0];J=json.loads(raw[4:4+n])
 CAR={'motorway','motorway_link','primary','secondary','tertiary','primary_link','secondary_link','tertiary_link','residential','unclassified','living_street','busway'}
 GA=cv2.imread('assets/ground_a.png',cv2.IMREAD_UNCHANGED);pic=J['world']['pic'] # bgra: b = houses, g = green, r = road
 def draw(out,x0,z0,size,k=1.,ribbon=True,graph=True,names=False):
