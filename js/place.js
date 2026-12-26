@@ -102,10 +102,10 @@ export const glass=patch(new THREE.MeshStandardMaterial({vertexColors:true,color
     // the room
     vec2 rs=vec2(vSz.x>5.?3.9:max(vSz.x*1.5,2.4),vSz.y>5.?3.4:max(vSz.y*1.25,2.6));vec2 ro=vSz.x>5.?vec2(0):vec2((rs.x-vSz.x)*.5,0.);if(vSz.y<=5.)ro.y=(rs.y-vSz.y)*.6;
     vec2 q=(u+ro)/rs,id=floor(q);vec3 p=vec3(fract(q)*rs,0.);vec3 N=normalize(vWn),T=normalize(vec3(N.z,0.,-N.x)+vec3(1e-5,0,0)),R=normalize(vWp-cameraPosition);
-    vec3 d=vec3(dot(R,T),R.y,-dot(R,N));d.z=max(d.z,.02);float dp=4.2;vec3 t=vec3((d.x>0.?rs.x-p.x:-p.x)/(abs(d.x)<1e-4?1e-4:d.x),(d.y>0.?rs.y-p.y:-p.y)/(abs(d.y)<1e-4?1e-4:d.y),dp/d.z);
+    vec3 d=vec3(dot(R,T),R.y,-dot(R,N));d.z=max(d.z,.02);float dp=4.2;vec3 t=vec3(d.x>0.?(rs.x-p.x)/max(d.x,1e-4):p.x/max(-d.x,1e-4),d.y>0.?(rs.y-p.y)/max(d.y,1e-4):p.y/max(-d.y,1e-4),dp/d.z);
     float tm=min(t.x,min(t.y,t.z));vec3 h=p+d*tm;float r1=pH(id+sd*7.13),r2=pH(id*1.7+sd*3.1+5.);
     vec3 wl=mix(vec3(.80,.70,.55),vec3(.66,.70,.74),step(.72,r2));vec3 col;
-    if(tm==t.y){if(d.y>0.){vec2 g=abs(fract(h.xz/vec2(1.9,1.6))-.5);col=vec3(.75)+1.5*(1.-smoothstep(.10,.13,max(g.x*.45,g.y)));}else col=vec3(.20,.13,.08);}
+    if(tm==t.y){if(d.y>0.){vec2 g=abs(fract(h.xz/vec2(1.9,1.6))-.5);col=vec3(.75)+1.5*mix(1.-smoothstep(.10,.13,max(g.x*.45,g.y)),.1,smoothstep(.008,.03,fw));}else col=vec3(.20,.13,.08);}
     else if(tm==t.z){col=wl*(.55+.45*h.y/rs.y);vec2 b=vec2(h.x/rs.x,h.y/rs.y);if(r1>.35&&abs(b.x-.45)<.16&&abs(b.y-.55)<.13)col=mix(vec3(.12,.16,.2),vec3(.5,.25,.12),r2);if(b.y<.32&&fract(b.x*2.3+r1)>.4)col*=.32;}
     else col=wl*(.42+.4*h.y/rs.y);
     col*=mix(1.,.55,h.z/dp);
