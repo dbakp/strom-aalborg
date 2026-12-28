@@ -21,7 +21,7 @@ export async function world(root = '.') {
     return { R, D, c: D.c, st, town, inp, S, W, sim, T,
       put(X, Z, a) { R.place({ x: X, z: Z, a }); }, go() { inp.go[0] = true; }, brake(v) { inp.btn.drift = v; }, fast(v) { if (v !== !!inp.fast) { if (v && inp.fast !== undefined || v) inp.go[0] = !inp.go[0]; inp.fast = v; } }, tilt(v) { tilt = v; },
       // one picture of the game: a sixtieth of a second
-      frame(keys) { const dt = 1 / 60; now += dt; R.tick++; if (keys) inp.k = keys; W.y = D.c.y; const l = !R.cruise; if (inp.look !== l) { inp.look = l; } const I = inp.read()[0], u = R.pedals(I, dt); R.under(); if (u.easy) R.jamd = false; else if (u.auto && Math.abs(u.steer) < .1) R.steerRound(dt); else D.lane = 1; if (R.jamd && u.auto && D.c.v > 7 && u.gas) { u.gas = 0; u.brake = .35; } R.acc = Math.min(R.acc + dt, .1); let n = 0; while (R.acc >= STEP && n++ < 14) { D.step(u); R.acc -= STEP; } R.va = D.c.a; R.world(dt); W.y = D.c.y; return u; } };
+      frame(keys) { const dt = 1 / 60; now += dt; R.tick++; if (keys) inp.k = keys; W.y = D.c.y; const l = !R.cruise; if (inp.look !== l) { inp.look = l; } const I = inp.read()[0], u = R.pedals(I, dt); R.under(); if (u.easy) R.jamd = false; else if (u.auto && Math.abs(u.steer) < .1) R.steerRound(dt); else D.lane = 1; if (R.jamd && root !== '.' && u.auto && D.c.v > 7 && u.gas) { u.gas = 0; u.brake = .35; } R.acc = Math.min(R.acc + dt, .1); let n = 0; while (R.acc >= STEP && n++ < 14) { D.step(u); R.acc -= STEP; } R.va = D.c.a; R.world(dt); W.y = D.c.y; return u; } };
   }; return { make, park, park0, S, W, J, sim, T, land, taxiPath: Taxi.prototype.path };
 }
 // a pair of hands on the phone (as in test/hands.mjs): tremble, drifting wrists, sensor noise, then the real js/tilt.js
