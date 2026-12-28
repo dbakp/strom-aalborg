@@ -17,7 +17,7 @@ export const ROAM = { brake: 12, bite: .62, rise_b: 3, fall: .09, wait: .6, trai
 // top: cruise by kind of street m/s (big road, main street, ordinary street, lane, yard), hot: with the police behind you; lat, dec: sideways and braking m/s2 it plans a corner with, and with Boost; pull: share of the motor when pulling away without Boost; back: how it eases down to a slower street (share of the motor)
 // stop: braking for something in the way m/s2; slope: how quickly it moves over (metres sideways a metre, by speed); mg: room it leaves beside a car: passing, standing, with Boost
 // lock: tightest circle when creeping; pick, far: tilt that chooses a way, close to the corner and far from it; late: m past a corner that still count; hold: how long full tilt at low speed takes until the wheel is all yours
-export const CALM = { top: [34, 27, 20.5, 12.5, 8], hot: [40, 33, 25, 15, 10], lat: [10.5, 15], dec: [10.5, 14], pull: .66, back: -.2, stop: 9.5, slope: [3.2, .075, .3], mg: [.42, .32, .2], shift: [4.8, 7], lock: 4.3, tight: 3.7, pick: .28, far: .55, late: 9, free: .85, hold: .8, rev: 2.6, sign: -1, wait: 1.3, half: 1.02, side: .3 };
+export const CALM = { top: [34, 27, 20.5, 12.5, 8], hot: [40, 33, 25, 15, 10], lat: [10.5, 15], dec: [10.5, 14], pull: .66, back: -.2, stop: 9.5, slope: [3.2, .075, .3], mg: [.42, .32, .2], shift: [4.8, 7], lock: 4.3, tight: 3.7, pick: .28, far: .55, late: 9, free: .8, hold: .5, rev: 2.6, sign: -1, wait: 1.3, half: 1.02, side: .3 };
 const CN = 112, CS = 1.5;
 // does a car parked at (x, z), nose along (f, g), stand in the way of the traffic? A car needs 1.35 m on each side of the middle of a street, at the real widths that is all there is
 export const BAY = 1.35;
@@ -68,8 +68,8 @@ export class Calm {
   line(H, dt, go) {
     const D = this.D, S = D.S, c = D.c, E = this.ce, F = this.cd, { x, z, tx, tz, vm, kd } = this, L = this.chain(H, dt), n = this.n = Math.max(3, Math.min(CN, Math.floor(L / CS) + 1)), o = this.o; if (this.ce[0] !== this.le) { this.pe = this.le; this.pq = this.lq; this.le = this.ce[0]; this.lq = this.cd[0]; }
     // over in the street: as far as the hands ask, and back to the lane by itself. The body stays on the street unless they really mean it
-    { const e = E[0], w = Math.max(.1, e.w * .5 - 1.0), l = this.lane(e), a = Math.abs(this.es), ask = this.rt || !this.arm && a < .3 || a < .06 ? 0 : sgn(this.es) * ss(.04, .5, a) * (w + l + .9), to = cl(l + ask, -w - (a > .5 ? .6 : 0), Math.max(l, w)) - l, q = (ask ? CALM.shift[go ? 1 : 0] : 2.4) * dt; this.nu += cl(to - this.nu, -q, q); }
-    let i = 0, base = -this.s; const top = D.hot ? CALM.hot : CALM.top; for (let j = 0; j < E.length; j++) { const e = E[j], dir = F[j], l = this.lane(e), w0 = e.w * .5 - .98, nu = cl(l + this.nu, -Math.max(w0 + .6, l), Math.max(w0, l)); let a0 = 0, a1 = 0; // how sharp the corners at both ends are
+    { const e = E[0], w = Math.max(.1, e.w * .5 - 1.0), l = this.lane(e), a = Math.abs(this.es), ask = this.rt || !this.arm && a < .3 || a < .06 ? 0 : sgn(this.es) * ss(.04, .5, a) * (w + l + .9), to = cl(l + ask, -w - (go ? .6 : 0), Math.max(l, w)) - l, q = (ask ? CALM.shift[go ? 1 : 0] : 2.4) * dt; this.nu += cl(to - this.nu, -q, q); }
+    let i = 0, base = -this.s; const top = D.hot ? CALM.hot : CALM.top; for (let j = 0; j < E.length; j++) { const e = E[j], dir = F[j], l = this.lane(e), w0 = e.w * .5 - .98, nu = cl(l + this.nu, -Math.max(w0 + (go ? .6 : 0), l), Math.max(w0, l)); let a0 = 0, a1 = 0; // how sharp the corners at both ends are
       if (j) a0 = this.an(E[j - 1], F[j - 1], e, dir); if (j < E.length - 1) a1 = this.an(e, dir, E[j + 1], F[j + 1]);
       for (; i < n; i++) { const s = i * CS - base; if (s > e.L && j < E.length - 1) break; S.at(e, dir > 0 ? s : e.L - s, o); const hx = o.hx * dir, hz = o.hz * dir; let off = nu; if (a0 > .6) off += (Math.min(off, -.1) - off) * (1 - ss(2, 10, s)); if (a1 > .6) off += (Math.min(off, -.1) - off) * (1 - ss(2, 10, e.L - s));
         x[i] = o.x - hz * off; z[i] = o.z + hx * off; if (this.end && s > e.L) { x[i] += hx * (s - e.L); z[i] += hz * (s - e.L); } vm[i] = go ? 99 : top[e.k] ?? 8; kd[i] = j; this.at[i] = off; tx[i] = hx; tz[i] = hz; this.hw[i] = e.w * .5 + (j < E.length - 1 && e.L - s < 9 || j && s < 9 ? 2 : 0); }
@@ -154,7 +154,7 @@ export class Calm {
   step(u, dt) {
     const D = this.D, c = D.c, go = !!(u.boost || u.fast); D.hot = !!u.hot; if (this.lx < 1e8 && (c.x - this.lx) ** 2 + (c.z - this.lz) ** 2 > 40) this.reset(); this.lx = c.x; this.lz = c.z;
     { const s = u.steer, r = Math.abs(s) === 1 ? (Math.abs(s) > Math.abs(this.es) ? 3.2 : 6) : 16, d = s - this.es; this.es += u.auto && !u.side || Math.abs(s) < 1 && s ? d * Math.min(1, dt * r) : cl(d, -r * dt, r * dt); } const es = this.es, a = Math.abs(es), mv = u.gas > 0;
-    this.full = a > CALM.free && !this.rt && c.v > 1 && c.v < 9.5 && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
+    this.full = a > CALM.free && !this.rt && c.v > 1 && c.v < 4.5 && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
     if ((this.t -= dt) <= 0) { const P = 1 / 30; this.t += P; if (this.t < 0) this.t = 0;
       if (this.tu) { this.near(); this.kt = this.turn(P); if (this.tu && this.folkNear() && !go) { this.v = 0; this.wait = 1; } else this.wait = 0; this.m = 2; this.lim = 'turning round'; }
       else {
