@@ -1,6 +1,6 @@
 // The real city: 7,000 buildings, the ground they stand on, streets, quays and the fjord, all from map data.
 import * as THREE from '../lib/three.module.min.js';
-import { U, attach, ph, PARTS } from './gfx.js';
+import { U, attach, ph, PARTS, WAVES } from './gfx.js';
 import { makeTextures, METRES, L, SHOPW, SHOPF } from './tex.js';
 // assets/city.png is a PNG only so that every web host serves it (data/pngwrap.py). It is read as a stream of bytes, never as a picture: the IDAT chunks are unpacked as they come in,
 // the filter byte of every row of 4096 and the 8 bytes of length are dropped, and what is left is the town, byte for byte
@@ -49,7 +49,7 @@ export function image(url) { const t0 = performance.now(); return fetch(url).the
 // ---------------------------------------------------------------- one way to write surfaces
 const COMMON = /* glsl */`uniform highp sampler2DArray uTc,uTn; uniform float uTime;
 vec3 sCol,sN,sEm; float sR,sM,sRef,sAO=1.,sH=.5; vec3 sT,sB,sW;
-const float MET[12]=float[12](${METRES.map(m => m.toFixed(2)).join(',')});
+const float MET[${METRES.length}]=float[${METRES.length}](${METRES.map(m => m.toFixed(2)).join(',')});
 float n1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float ih(vec2 p,float k){uvec2 q=uvec2(ivec2(floor(p*8.+.5)));uint n=q.x*1597334677u^q.y*3812015801u^uint(k*16.)*2654435769u;n=(n^(n>>16))*2246822519u;n=(n^(n>>13))*3266489917u;n^=n>>16;return float(n>>8)/16777216.;}
 vec3 ware(float h){return h<.25?vec3(.44,.37,.27):h<.42?vec3(.30,.085,.055):h<.57?vec3(.055,.10,.18):h<.70?vec3(.05,.048,.045):h<.86?vec3(.36,.22,.08):vec3(.07,.145,.095);}
@@ -193,7 +193,7 @@ export function buildCity(J, T, scene, lean) {
     const n = c.n, v = c.v, pos = new Int16Array(n * 3), uv = new Uint16Array(n * 2), mm = A.M.slice(v * 4, (v + n) * 4), ix = n > 65535 ? new Uint32Array(c.c) : new Uint16Array(c.c); { const { px, py, pz, u, v: w, i } = A; for (let k = 0, q = v, a = 0, b = 0; k < n; k++, q++) { pos[a++] = px[q]; pos[a++] = py[q]; pos[a++] = pz[q]; uv[b++] = u[q]; uv[b++] = w[q]; } for (let k = 0, q = c.i; k < c.c; k++) ix[k] = i[q++]; }
     fronts(c, pos, uv, mm, ix, A, v, w, bl);
     if (c.f) for (let k = c.f; k < c.c; k++) mm[ix[k] * 4] |= 64; // the corners of small parts carry a mark, so that they can go house by house
-    const ge = new THREE.BufferGeometry(), at = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(new Int8Array(A.N.buffer.slice(v * 4, (v + n) * 4)), 4, true), aU: new THREE.BufferAttribute(uv, 2), aM: new THREE.BufferAttribute(mm, 4), aC: new THREE.BufferAttribute(A.C.slice(v * 4, (v + n) * 4), 4, true) }; for (const k in at) { ge.setAttribute(k, at[k]); if (lean) at[k].onUpload(drop); } ge.setIndex(new THREE.BufferAttribute(ix, 1)); if (lean) ge.index.onUpload(drop); ge.setDrawRange(0, c.c); const b = c.b, ce = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 2; ge.boundingSphere = new THREE.Sphere(new THREE.Vector3(ce[0] / .08, ce[1] / .02, ce[2] / .08), r / .08); const m = new THREE.Mesh(ge, mat); m.scale.set(.08, .02, .08); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.c = ce; m.userData.r = r; cellHooks(m, c, ce, r); g.add(m); } // a far cell is drawn without its chimneys, eaves, dormers and balconies. They go one house after another over 70 m: the share that is gone goes to the shader as a hundredth of that in metres of height
+    const ge = new THREE.BufferGeometry(), at = { position: new THREE.BufferAttribute(pos, 3), normal: new THREE.BufferAttribute(new Int8Array(A.N.buffer.slice(v * 4, (v + n) * 4)), 4, true), aU: new THREE.BufferAttribute(uv, 2), aM: new THREE.BufferAttribute(mm, 4), aC: new THREE.BufferAttribute(A.C.slice(v * 4, (v + n) * 4), 4, true) }; for (const k in at) { ge.setAttribute(k, at[k]); if (lean) at[k].onUpload(drop); } ge.setIndex(new THREE.BufferAttribute(ix, 1)); if (lean) ge.index.onUpload(drop); ge.setDrawRange(0, c.c); const b = c.b, ce = [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2], r = Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2 + 2; ge.boundingSphere = new THREE.Sphere(new THREE.Vector3(ce[0] / .08, ce[1] / .02, ce[2] / .08), r / .08); const m = new THREE.Mesh(ge, mat); m.scale.set(.08, .02, .08); m.layers.enable(6); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.c = ce; m.userData.r = r; cellHooks(m, c, ce, r); g.add(m); } // a far cell is drawn without its chimneys, eaves, dormers and balconies. They go one house after another over 70 m: the share that is gone goes to the shader as a hundredth of that in metres of height
   CITY.W = w.done(); CITY.B = bl.done(); scene.add(g); return { group: g, mat };
 }
 // ---------------------------------------------------------------- ground, quays, water
@@ -275,7 +275,11 @@ export function landMats(T) { if (T.uTc._land) return T.uTc._land; const mask = 
     wetten(xz,gut-(sd.g>(uWet<.5?-.5:.2)||yd>(uWet<.5?.3:.5)?.5:0.),V);
     if((sd.g>-.05&&sd.r<.0)||yd>.45) sRef=0.;` });
   const qm = surface({ side: THREE.DoubleSide }, { name: 'quay', uniforms: T, fs: 'sW=normalize(vWN)*(gl_FrontFacing?1.:-1.);sT=normalize(cross(vec3(0.,1.,0.),sW));sB=vec3(0.,1.,0.);vec2 q=vec2(dot(vFogW,sT),vFogW.y);vec4 t=tc(2,q);sCol=vec3(.25,.245,.235)*t.rgb*2.*mix(.32,1.,smoothstep(.15,1.1,vFogW.y+nf(q)*.5));sCol*=mix(1.,.7,step(.93,fract(q.y*1.4)));sR=.85;sN=vec3(tn(2,q).xy*.5,1.);' });
-  const wm = surface({}, { name: 'water', reflects: true, uniforms: T, fs: /* glsl */`sW=vec3(0.,1.,0.);sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);vec2 p=vFogW.xz;float d=length(vFogW-cameraPosition),f=1./(1.+d*.010);vec2 g=vec2(ns(p*.55+uTime*vec2(.5,.3))-.5,ns(p*.5+7.-uTime*vec2(.4,.5))-.5)*.32+vec2(ns(p*2.3-uTime*1.1)-.5,ns(p*2.3+9.-uTime)-.5)*.22;sN=vec3(g*(.35+.65*f),1.);sCol=vec3(.010,.028,.034)*(1.-.6*uNight);sR=mix(.10,.30,1.-f);float nv=max(dot(V,normalize(vec3(sN.x,1.,-sN.y))),0.);sRef=clamp(.03+.97*pow(1.-nv,4.6),0.,.86);` });
+  const wm = surface({}, { name: 'water', reflects: true, uniforms: T, fp: WAVES, fs: /* glsl */`sW=vec3(0.,1.,0.);sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);vec2 p=vFogW.xz;float d=length(vFogW-cameraPosition);vec2 g=waves(p,d,uTime);sN=vec3(g,1.);
+    vec2 u=picUv(p);vec4 a=texture2D(uGA,u);float in_=step(max(abs(u.x-.5),abs(u.y-.5)),.498),sh=in_>.5?(a.b*2.-1.)*8.:8.; // metres out from the shore or the quay
+    float lap=.35+.25*sin(uTime*.7+p.x*.13+p.y*.17),fo=1.-smoothstep(.0,.55+lap,sh+.7*(ns(p*3.1+uTime*.25)-.5)); fo*=smoothstep(.30,.62,ns(p*7.3-uTime*vec2(.3,.2))*.6+ns(p*17.)*.4)*smoothstep(90.,25.,d);
+    sCol=mix(vec3(.030,.052,.044),vec3(.010,.026,.031),smoothstep(0.,7.,sh))*(1.-.6*uNight);sCol=mix(sCol,vec3(.42,.43,.41)*(1.-.45*uNight),fo*.55);sR=mix(mix(.10,.34,smoothstep(10.,260.,d)),.8,fo);
+    float nv=max(dot(V,normalize(vec3(sN.x,1.,-sN.y))),0.);sRef=clamp(.022+.978*pow(1.-nv,4.8),0.,.88)*(1.-fo*.8);sAO=1.;` });
   return T.uTc._land = { mat, mask, qm, wm }; }
 // one sheet of land from the corner (i, j) of the grid of heights, up to 64 cells a side (72 in blocks of nine), laid out along the Hilbert line in 8 x 8 blocks; null: all of it under water
 const NM = new Array(64).fill(0);
@@ -286,7 +290,7 @@ export function landPiece(land, mat, i, j, cw0 = 64, ch0 = 64) {
     // far off a sixteenth of the squares does: a second sheet a little lower than the lowest point around, so that no street sinks into it
     const n0 = I.length, b0 = P.length / 3, cw = Math.ceil(w / fs), ch = Math.ceil(h / fs); for (let b = 0; b <= ch; b++) for (let a = 0; a <= cw; a++) { const A = Math.min(w, a * fs), B = Math.min(h, b * fs); let y = 1e9; for (let q = -3; q < 4; q++) for (let p = -3; p < 4; p++) y = Math.min(y, land.y[Math.max(0, Math.min(g.h - 1, j + B + q)) * g.w + Math.max(0, Math.min(g.w - 1, i + A + p))]); const k = (B * W + A) * 3; P.push(P[k], y - .1, P[k + 2]); N.push(N[k], N[k + 1], N[k + 2]); }
     for (let d = 0; d < 64; d++) { for (let b = HZ[d] * fb; b < Math.min(ch, HZ[d] * fb + fb); b++) for (let a = HX[d] * fb; a < Math.min(cw, HX[d] * fb + fb); a++) { const o = b0 + b * (cw + 1) + a; I.push(o, o + cw + 1, o + 1, o + 1, o + cw + 1, o + cw + 2); } F.push(I.length); }
-    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setIndex(I); const m = new THREE.Mesh(ge, mat), dr = ge.drawRange, x0 = g.x0 + i * g.s, z0 = g.z0 + j * g.s, hw = w * g.s / 2, hh = h * g.s / 2; m.receiveShadow = true; m.renderOrder = 2;
+    const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); ge.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); ge.setIndex(I); const m = new THREE.Mesh(ge, mat), dr = ge.drawRange, x0 = g.x0 + i * g.s, z0 = g.z0 + j * g.s, hw = w * g.s / 2, hh = h * g.s / 2; m.receiveShadow = true; m.renderOrder = 2; m.layers.enable(6);
     m.onBeforeRender = (_, __, cam) => { if (!stretch(cam, x0, z0, SB, NM, y0, y1)) { dr.start = 0; dr.count = -1; return; } const e = cam.matrixWorld.elements, far = Math.hypot(Math.max(0, Math.abs(e[12] - x0 - hw) - hw), Math.max(0, Math.abs(e[14] - z0 - hh) - hh)) > CITY.landR, T = far ? F : E, a = S[0] ? T[S[0] - 1] : far ? n0 : 0; dr.start = a; dr.count = T[S[1]] - a || -1; };
     return m;
 }
@@ -303,7 +307,7 @@ export function buildLand(J, T, land, scene) {
   // granite quays
   const P = [], N = [], I = []; for (const [x0, z0, x1, z1] of J.world.quay) { const l = Math.hypot(x1 - x0, z1 - z0); if (l < .05) continue; const st = Math.max(1, Math.ceil(l / 24)); for (let k = 0; k < st; k++) { const ax = x0 + (x1 - x0) * k / st, az = z0 + (z1 - z0) * k / st, bx = x0 + (x1 - x0) * (k + 1) / st, bz = z0 + (z1 - z0) * (k + 1) / st, nx = -(bz - az) / l * st, nz = (bx - ax) / l * st, o = P.length / 3; P.push(ax, -2, az, bx, -2, bz, bx, land.h(bx, bz) + .02, bz, ax, land.h(ax, az) + .02, az); for (let q = 0; q < 4; q++) N.push(nx, 0, nz); I.push(o, o + 1, o + 2, o, o + 2, o + 3); } }
   const qg = new THREE.BufferGeometry(); qg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); qg.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); qg.setIndex(I);
-  const qw = new THREE.Mesh(qg, qm); qw.receiveShadow = true; scene.add(qw);
+  const qw = new THREE.Mesh(qg, qm); qw.receiveShadow = true; qw.layers.enable(6); scene.add(qw);
   // the fjord
 
   const wa = new THREE.Mesh(new THREE.PlaneGeometry(9000, 7000).rotateX(-Math.PI / 2), wm); wa.position.y = .15; wa.renderOrder = 3; scene.add(wa);
