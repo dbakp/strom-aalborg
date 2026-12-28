@@ -21,16 +21,16 @@ export class Car {
 }
 export const TRAFFIC = { harbour: [7, 3], bridge: [6, 6], oldtown: [0, 0], hills: [4, 0], vestby: [4, 2], ostby: [5, 2] };
 export const PERF = { lo: .13, hi: .52, batt: .16, kick: 7.5, self: .55 };
-export const EASY = { lat: 8.5, stop: 6, gain: 8, road: 1, grip: 3.1, sharp: .026, lazy: .3, rest: 2.5 };
+export const EASY = { lat: 8.5, stop: 6, gain: 8, road: 1, grip: 3.3, sharp: .026, lazy: .3, rest: 2.5 };
 // any strength between easy (0), normal (1) and hard (2), and a little past it
 export const mixLevel = v => { const K = ['easy', 'normal', 'hard'], i = Math.max(0, Math.min(1, Math.floor(v))), t = v - i, a = LEVEL[K[i]], b = LEVEL[K[i + 1]], o = {}; for (const k in a) o[k] = a[k] + (b[k] - a[k]) * t; o.lo = Math.max(.008, o.lo); return o; };
 // what a turn costs. A clean turn is nearly free: scrub (per m/s2 sideways) within the tyres' grip, over: beyond it, slide: drag of a slide.
-// aid (steering help Easy only, nobody else is ever braked for): where the car would hit the wall whatever the hands do it brakes, late and hard, and only down to what the bend can be taken with (lat: share of its real grip it may use, kw: how much of the street's own bend counts next to the racing line,
+// aid (steering help Easy only, nobody else is ever braked for): where the car would hit the wall whatever the hands do it brakes, late and hard, and only down to what the bend can be taken with (lat: share of its real grip it may use, kw, kt: least and most of the street's own bend that counts, the racing line in between and more where it is narrow,
 // hold: metres before the bend by which it is done, br m/s2 planned, max m/s2 at most). idle: below this much steering nobody is at the wheel. quick: how fast the wheel follows a tilted phone (it is smooth already), nose: how far ahead (s) the nose is matched to the street; more pulls the car to the inside all through a bend, share: part of the tilt that a bend itself asks for (holding the phone into a bend keeps the lane, more goes to the inside). out: a little push at the end of a slide (s)
-export const TURN = { scrub: .012, over: .035, slide: 1.2, lat: 1.1, kw: .45, hold: 4, br: 16, max: 20, early: .06, idle: .06, out: .2, lag: .28, wall: .6, quick: 22, share: .4, nose: .03 };
+export const TURN = { scrub: .012, over: .035, slide: 1.2, lat: .97, kw: .5, kt: .88, hold: 4, br: 16, max: 20, early: .06, idle: .06, out: .2, lag: .28, wall: .6, quick: 22, share: .4, nose: .03 };
 // the fastest the easy steering can hold
-const calm = (T, g, top) => { const n = T.n, e = new Float32Array(n), o = new Float32Array(n), m = Math.round(TURN.hold / T.ds), kw = TURN.kw; for (let i = 0; i < n; i++) e[i] = Math.max(abs(T.rk[i]), abs(T.k[i]) * kw); for (let i = 0; i < n; i++) for (let j = -1; j <= m; j++) o[i] = Math.max(o[i], e[T.i(i + j)]); return Object.create(T, { rk: { value: o } }).profile(g * EASY.grip * TURN.lat, TURN.br, top); };
-export const SPORT = { lat: 11, stop: 10, gain: 6.5, road: .72, grip: 2.75 };
+const calm = (T, g, top) => { const n = T.n, e = new Float32Array(n), o = new Float32Array(n), m = Math.round(TURN.hold / T.ds), kw = TURN.kw; for (let i = 0; i < n; i++) e[i] = Math.max(Math.min(abs(T.rk[i]), abs(T.k[i]) * TURN.kt), abs(T.k[i]) * cl(kw + (8.6 - Math.min(T.lim[0][i], T.lim[1][i])) * .1, kw, TURN.kt)); for (let i = 0; i < n; i++) for (let j = -1; j <= m; j++) o[i] = Math.max(o[i], e[T.i(i + j)]); return Object.create(T, { rk: { value: o } }).profile(g * EASY.grip * TURN.lat, TURN.br, top); };
+export const SPORT = { lat: 11, stop: 10, gain: 6.5, road: .72, grip: 2.9 };
 export class Race {
   constructor(track, cars, o = {}) {
     this.tr = track; this.cars = cars; this.t = -3.9; this.mode = o.mode || 'race'; this.laps = o.laps || track.laps; this.pick = o.pick; this.level = typeof o.level === 'number' ? mixLevel(o.level) : { ...LEVEL[o.level || 'normal'] }; { const f = track.cfg.pace || 1; this.level.t *= f; this.level.a *= f; this.level.g *= f; } if (o.lift) { this.level.g *= 1 + o.lift * .9; this.level.a *= 1 + o.lift; this.level.t *= 1 + o.lift * .45; } this.wet = track.cfg.wet; this.G = this.wet > .5 ? .90 : this.wet > .1 ? .97 : 1; this.order = cars.slice(); this.r = mulberry(o.seed || 7); this.q = {}; this.over = false; this.onEv = () => { };
