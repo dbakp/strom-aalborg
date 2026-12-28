@@ -21,7 +21,7 @@ const roadMat = (tr, T, roam) => {
         else { sCol*=1.13+.16*nf(xz*.12); low=ty>6.?-.08:0.; } } // lanes, yards, car parks and paths: older, paler
       else if(ty<5.5){ float f=fract(q.y/7.2),b=ty>4.5?step(f,.105)+step(.5,f)*step(f,.605)+step(fract(q.x/9.6),.065):0.; if(ty<2.5||b>.5||ty<4.5&&(k>-.36&&in_||mod(vR.y+1.,10.)>3.)) setts(q,xz); else slabs(q*(ty>4.5?.8:1.),xz); low=ty<2.5?.02:-.08; if(ty>4.5) sCol*=vec3(1.12,1.06,.98); } // stone streets, pavements, and streets for walking: large slabs with bands of setts
       else if(ty<6.5){ vec4 t=gtc(10,q); sCol=vec3(.30,.265,.21)*t.rgb*2.*(.72+.45*nf(xz*.3)); sR=.95; sN=vec3(gtn(10,q).xy*.5,1.); low=-.12; }
-      else { vec2 c=floor(xz/1.1); sCol=vec3(.215,.21,.203)*(.76+.40*ih(c,9.))*(.9+.5*fi*(gN(xz*40.)-.5)); sR=.8; sN=vec3(0.,0.,1.); low=-.1; }
+      else { vec2 c=floor(xz/1.1); vec4 t=gtc(2,q*1.7); sCol=vec3(.235,.23,.222)*(.76+.40*ih(c,9.))*t.rgb*2.; sR=.8; sN=vec3(gtn(2,q*1.7).xy*.6,1.); low=-.1; }
     } else {
     vec2 gx=vec2(dFdx(vR.x),dFdy(vR.x)); sT=vec3(1.,0.,0.); sB=vec3(0.,0.,-1.); { vec3 px=dFdx(vFogW),py=dFdy(vFogW); float dt=dFdx(vR.x)*dFdy(vR.y)-dFdx(vR.y)*dFdy(vR.x); if(abs(dt)>1e-9){ vec3 t=(px*dFdy(vR.y)-py*dFdx(vR.y))/dt; if(length(t)>.2){ sT=normalize(vec3(t.x,0.,t.z)); sB=cross(sW,sT); if(sT.x!=sT.x){sT=vec3(1.,0.,0.);sB=vec3(0.,0.,-1.);} } } }
     ${GROUND}
@@ -48,7 +48,7 @@ const roadMat = (tr, T, roam) => {
       sCol*=1.-.30*smoothstep(hw-.7,hw-.05,ad); low+=.13*smoothstep(1.5,.15,hw-ad);
     } else {
       slabs(q,xz);
-      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*(.8+.3*nf(xz*.9)); sCol=mix(sCol,ks,cu); sN.xy*=1.-cu; low-=.05;
+      float cu=smoothstep(hw+.22+ax,hw+.22-ax,ad); vec3 ks=vec3(.255,.25,.243)*(.74+.44*ih(vec2(floor(s),step(0.,d)),9.))*(.8+.3*nf(xz*.9))*gtc(2,q*1.7).rgb*2.; sCol=mix(sCol,ks,cu); sN.xy*=1.-.6*cu; low-=.05;
     }
     if(ad<hw){
       // chequered start and finish, grid boxes
