@@ -33,7 +33,7 @@ export const TURN = { scrub: .012, over: .035, full: 1.5, slide: 1.2, idle: .06,
 // steering by tilt. The tilt turns the car, and level hands let it run straight. easy, sport, raw: sideways pull of a phone turned right over, in grips of the tyres. lat, max: how fast it moves across the road then with Easy (m/s, angle at most), gain: how quickly the nose gets there (1/s).
 // Easy adds two things, and neither ever pushes against the tilt: it finishes a turn the player has begun (tilt into a bend and the car takes the whole bend, at any speed: help from lo to hi of tilt),
 // and with hands that have been level for a while (wait s) it keeps to the street, blended in and out over fade s. near, help: how fast the nose settles along the street (1/s), by itself (calm: rad/s at most, too slow to be seen as a swing back) and with a tilt that wants the same; push, stop, gap: easing off before a wall (m/s2 at most, per metre and per m/s, metres kept). ask: tilt that a bend itself asks for, more goes to the inside
-export const TILTED = { easy: 1.7, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .3, fade: .45, gain: 7, max: .44, lat: 10, near: 1.2, calm: .04, help: 2.6, push: 160, stop: [49, 14], gap: 1.3, turnIn: .02, early: 14, ask: .35, ahead: .14, tired: 1.4 };
+export const TILTED = { easy: 1.25, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .3, fade: .45, gain: 5, max: .44, lat: 10, near: 1.2, calm: .04, help: 2.6, full: .4, push: 160, stop: [49, 14], gap: 1.3, turnIn: .02, early: 14, ask: .35, ahead: .14, tired: 1.4 };
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // held sides (keys, thumbs) with Sporty
 export const SPORT = { lat: 11, stop: 10, gain: 6.5, road: .72, grip: 3.2 };
@@ -168,10 +168,10 @@ export class Race {
     c.sup = cl((c.sup ?? 1) + cl((same ? Math.max(on, c.hold1) : a > .12 ? c.sup ?? 1 : c.hold1) - (c.sup ?? 1), -dt / Q.fade, dt / Q.fade), 0, 1); // into the bend with him. Tilted the other way it is not there at all (w), but it is ready when he comes back
     const h = ss(0, 1, c.hold1), firm = lerp(40, Q.tired, c.lazy || 0) * G / v2, w = same ? c.sup : c.sup * (1 - ss(Q.lo, .12, a)); let kt = cl(kf, -firm, firm) * w;
     // the nose along the street: gently with level hands, and together with a tilt that wants the same
-const ka = -Math.sin(e) / v; kt += ka * st > 0 ? ka * Math.max(h * Q.near, on * Q.help) : cl(ka * Q.near, -Q.calm / v, Q.calm / v) * h * (1 - ss(Q.lo, .12, a));
+const ka = -Math.sin(e) / v; kt += ka * st > 0 ? ka * Math.max(h * Q.near, ss(Q.lo, Q.full, a) * Q.help) : cl(ka * Q.near, -Q.calm / v, Q.calm / v) * h * (1 - ss(Q.lo, .12, a));
     // his own hand
     const s1 = sgn(st), ask = same ? Q.ask * w * Math.min(1, abs(kr) * v2 / (2 * G)) : 0, es = Math.max(0, a - ask) / (1 - ask) * Math.min(Q.max, Q.lat / v); // the tilt sets how far the nose goes over, and it only ever turns towards that: less tilt stops the turning, it does not turn it round
-    kt += s1 * Math.min(Math.max(0, Q.gain * (es - e * s1) / v), Q.easy * (c.D ? c.p.drift : 1) * G / v2) * Math.min(1, c.v / 6);
+    kt += s1 * Math.min(Math.max(0, Q.gain * (es - e * s1) / v), Math.max(0, a - ask) / (1 - ask) * Q.easy * (c.D ? c.p.drift : 1) * G / v2) * Math.min(1, c.v / 6);
     // turned in before the bend is there: it waits for the bend, still turning his way
     if (same) kt = s1 * Math.max(0, kt * s1 - Math.max(0, e * s1 - Q.turnIn) * Q.early / v * w);
     // a wall close by: the car eases off towards it. Tilted that way the tilt is only answered less, never turned round; with level hands it comes and goes like the rest of the help
