@@ -24,7 +24,7 @@ const and = (o, ...l) => l.flat(9).map(p => ({ ...p, o: { ...p.o, ...o } }));   
    lift: level at low and high race intensity, iv: how far the filter opens with intensity */
 export const INS = {
   // low end: always in the middle
-  sub: { v: 'fm', dist: 1.15, a: 0.004, d: 0.3, s: 1, r: 0.04, vol: 0.46, mono: 1, center: 1, sc: 0.92, port: 0.035, gate: 0.96, lift: [0.94, 1] },
+  sub: { v: 'fm', dist: 1.15, a: 0.004, d: 0.3, s: 1, r: 0.04, vol: 0.4, mono: 1, center: 1, sc: 0.92, port: 0.035, gate: 0.96, lift: [0.94, 1] },
   b808: { v: 'fm', m: [[1, 1.3, 0.2, 0.28]], drop: 0.6, dt: 0.02, dist: 2.2, a: 0.002, d: 1.2, s: 0.35, r: 0.09, vol: 0.46, mono: 1, center: 1, sc: 0.85, port: 0.07, gate: 1 },
   // mid basses: the sub carries the weight, these carry the character and are what a phone lets you hear
   reese: { v: 'syn', uni: 4, det: 36, spread: 0.6, cut: 3200, q: 0.6, a: 0.004, d: 0.2, s: 1, r: 0.045, kt: 0, vol: 0.27, hp: 105, drive: 3, post: { f: { t: 'lp', cut: 380, q: 1.5, lfo: 2.7, lb: 0.5 }, cho: 0.3 }, sc: 0.85, port: 0.05, mono: 1, lift: [0.85, 1.05], iv: 0.7 },
@@ -114,7 +114,7 @@ function race(o) {
 const havn = (() => {
   const d = dnb('brB'), ra = ['0-----0-..0-..2-', '0-----0-..4-2-0-', '0-----0-..0-..2-', '0--0--0---7-4-2-'], rb = ['0.0--.0-..0-.0-0', '..0-.0--7-..4-0.', '0.0--.0-..0-.0-0', '0-0-0-..7-4-2-0-'];
   return race({ d, k: 'kD', s: 'sD', pa: ['0', '0', '0', '1'], pb: ['0', '5', '0', '6'], pp: ['1'],
-    song: { vol: 1, bpm: 174, key: 6, scale: 'phrygian', reg: 54, bl: 29, cr: 4, scRel: 0.3, rev: 1.6 },
+    song: { vol: 1, trim: 0.750, bpm: 174, key: 6, scale: 'phrygian', reg: 54, bl: 29, cr: 4, scRel: 0.3, rev: 1.6 },
     bassA: [B('sub', ra), B('reese', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('neuro', rb, 1, { oct: 12 }), B('reese', ROOT2, 0.45, { oct: 12 })],
     chA: [C('stab', ['..x..........x..', '......x.........'], 0.9), C('pad', HOLD2, 0.6)], chB: [C('stab', ['...x..x.........', '..........x..x..'], 0.9), C('gated', ['x.xx.xx.x.xx.xx.'], 0.6, { min: 0.4 })],
     hookA: [M('riff', '0:3 .:3 0:2 1:3 0:5 | .:6 0:2 -2:3 0:5', 1, { oct: 0 })], hookB: [M('riff', '4:2 .:1 4:2 .:1 5:2 4:4 .:4 | .:8 2:2 1:2 0:4', 1)],
@@ -126,7 +126,7 @@ const havn = (() => {
 const bro = (() => {
   const d = floor('cl'), ba = ['..0-..0-..0-..0-', '..0-..0-..0-0.7-'], bb = ['0.0.7.0.0.0.7.0.', '0.0.7.0.0.7.0.70'];
   return race({ d, k: 'kH', s: 'cl', pa: ['0+a', '5', '2', '6'], pb: ['0+a', '6', '5', '5+s'], pp: ['4+s'],
-    song: { vol: 1, bpm: 128, key: 9, scale: 'minor', reg: 55, bl: 29, cr: 2, scRel: 0.62, rev: 2.1, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'bld2', 'A3', 'B3', 'brk2', 'bld2'] },
+    song: { vol: 1, trim: 0.822, bpm: 128, key: 9, scale: 'minor', reg: 55, bl: 29, cr: 2, scRel: 0.62, rev: 2.1, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'bld2', 'A3', 'B3', 'brk2', 'bld2'] },
     bassA: [B('sub', ba, 0.9), B('ebass', ba, 1, { oct: 12 })], bassB: [B('sub', bb, 0.9), B('ebass', bb, 1, { oct: 12 }), B('knock', ['............0.0.', '..........0.00.0'], 0.8, { oct: 12, min: 0.4 })],
     chA: [C('super', ['x--x--x---x--x--', 'x--x--x---x-x-x-'])], chB: [C('super', ['x-----x-----x---', '..x---x---x-x-x-']), C('pad', HOLD2, 0.6)],
     hookA: [M('riff', '7:3 7:3 4:2 7:3 9:5 | 7:3 7:3 4:2 6:3 4:5', 0.8)], hookB: [M('riff', '.:2 7:2 .:2 7:2 .:2 9:2 7:4 | .:2 4:2 .:2 4:2 6:4 4:4', 0.85)],
@@ -140,7 +140,7 @@ const gammelby = (() => {
   const base = dnb('brA', 'kB', 'sB'), d = { ...base, a: [L('brA', ['0-------8-------', 'G-------O-------'], 1.1, N4), L('brA', '0-0-4---8-8-c-cc', 1.1, F4), D('kB', ['X.........X.....', 'X.x.......X.....']), D('sB', '....X.......X...', 0.8), D('hc', 'x.o.x.o.x.o.x.o.', 0.8)], b: [L('brA', ['0---4---0-2-c---', 'G-I-4-4-O---e-e-'], 1.1, N4), L('brA', '4-4-4444c-c-SSSS', 1.1, F4), D('kB', ['X..x......X.....', 'X.....x...X..x..']), D('sB', '....X.......X...', 0.8), D('hc', 'x.o.x.o.x.o.x.o.', 0.8)], cut: [], cut2: [L('brC', ['....4-----..c---', '..........O-e---'], 0.5, { min: 0.4 })] };
   const ra = ['..0-0-..0--.7-0-', '..0-0-..0--.4-2-'], rb = ['0--.0-..0-7-..0-', '..0-..0-4--.2-0.'];
   return race({ d, k: 'kB', s: 'sB', pa: ['0+7', '0+7', '3', '0+7'], pb: ['5', '6', '0+7', '0+7'], pp: ['6'],
-    song: { vol: 1, bpm: 170, key: 11, scale: 'dorian', reg: 54, bl: 30, cr: 2, scRel: 0.3, rev: 1.5, squash: 0.7 },
+    song: { vol: 1, trim: 0.741, bpm: 170, key: 11, scale: 'dorian', reg: 54, bl: 30, cr: 2, scRel: 0.3, rev: 1.5, squash: 0.7 },
     bassA: [B('sub', ra), B('reese', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('reese', rb, 0.95, { oct: 12 }), B('neuro', ['............0-0.', '......0-0.......'], 0.8, { oct: 12, min: 0.4 })],
     chA: [C('stab', ['x..x..x.........', '..........x..x..'], 1.15)], chB: [C('stab', ['x..x..x...x..x..', '................'], 1.15), C('pad', HOLD2, 0.8)],
     hookA: [M('hoov', '0:6 .:2 0:2 3:2 .:4 | 0:6 .:2 -1:4 .:4', 0.8)], hookB: [M('hoov', '4:4 .:2 4:2 5:2 4:2 .:4 | 2:4 .:2 2:2 0:6 .:2', 0.8)],
@@ -152,7 +152,7 @@ const gammelby = (() => {
 const bakker = (() => {
   const d = floor('cl'), ba = ['0..0..0...7.0.0.', '..0..0..4.4.2.0.'], bb = ['0.00..7...0.0..2', '0.00..7.4-4.2-0.'], sa = ['0--0--0---..0-0-', '..0--0--4-4-2-0-'];
   return race({ d: { ...d, cut: [L('brC', ['....4-------c---', '....4-----6-c---'], 0.45)], cut2: [L('brC', ['....4-----6-c-e-', '..2-4-------S---'], 0.5)] }, k: 'kH', s: 'cl', pa: ['0', '0', '0', '5'], pb: ['3', '0', '6', '0'], pp: ['5'],
-    song: { vol: 1, bpm: 126, key: 7, scale: 'minor', reg: 55, bl: 31, cr: 2, scRel: 0.55, rev: 1.5, swing: 0.14, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'A3', 'B3', 'brk2', 'bld2'] },
+    song: { vol: 1, trim: 0.841, bpm: 126, key: 7, scale: 'minor', reg: 55, bl: 31, cr: 2, scRel: 0.55, rev: 1.5, swing: 0.14, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'A3', 'B3', 'brk2', 'bld2'] },
     bassA: [B('sub', sa), B('knock', ba, 1.1, { oct: 12 })], bassB: [B('sub', sa), B('knock', bb, 1.05, { oct: 12 }), B('wob', ['........0-------', '................'], 0.75, { oct: 12, min: 0.35 })],
     chA: [C('stab', ['...x............', '......x..x......'], 1)], chB: [C('super', ['..x--.....x--...', '..x--..x--......'], 0.75), C('pad', HOLD2, 0.5)],
     hookA: [M('riff', '.:12 4:2 3:2 | 0:3 .:3 0:2 .:8', 0.9, { oct: 0 })], hookB: [M('riff', '7:1 .:2 7:1 .:2 6:2 .:4 4:4 | .:16', 0.9)],
@@ -169,7 +169,7 @@ const ostby = (() => {
     half: [D('sH', '........X.......'), D('kT', 'X...............'), D('hc', ['x.x.x.x.x.x.xtx.'])], tom: [D('tH', '........x.......', 0.7, F8), D('tM', '..........x.....', 0.9, F8), D('tL', '............x.x.', 0.9, F8)] };
   const ra = ['0-----0---4-..2-', '0--0------0-..b-'], rb = ['0-------..0---7-', '0---4---..2-0-b-'];
   return race({ d, k: 'kT', s: 'sH', pa: ['0', '5', '0', '4'], pb: ['0', '0', '5', '6'], pp: ['4'],
-    song: { vol: 1, bpm: 146, key: 1, scale: 'minor', reg: 52, bl: 29, cr: 2, scRel: 0.45, rev: 2.2, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'A3', 'brk2', 'bld2', 'B3', 'brg', 'bld2'] },
+    song: { vol: 1, trim: 0.813, bpm: 146, key: 1, scale: 'minor', reg: 52, bl: 29, cr: 2, scRel: 0.45, rev: 2.2, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'A3', 'brk2', 'bld2', 'B3', 'brg', 'bld2'] },
     bassA: [B('b808', ra), B('neuro', ['0---..0---4-..2-', '..0-0-....0-..b-'], 0.75, { oct: 12, min: 0.3 })], bassB: [B('sub', rb), B('wob', rb, 1.15, { oct: 12 })],
     chA: [C('stab', ['x.....x...x.....', '................'], 1), C('pad', HOLD2, 0.7)], chB: [C('super', ['x---..x---..x---', '................'], 0.9), C('gated', ['x.x.x.x.x.x.xxxx'], 0.5, { min: 0.45 })],
     hookA: [M('riff', '0:2 .:4 0:2 .:2 2:2 1:4 | .:6 0:2 -1:4 0:4', 1)], hookB: [M('hoov', '7:4 .:4 .:4 5:2 4:2 | 7:4 .:12', 0.75)],
@@ -183,7 +183,7 @@ const vestby = (() => {
     cut: [], cut2: [], hot: [D('cr', 'x...............', 0.5, { min: 0.6, per: 4, on: [0] }), D('rd', 'x.x.x.x.x.x.x.x.', 0.9, { min: 0.6 }), D('hc2', '.o.o.o.o.o.o.o.o', 1, { min: 0.4 })], tom: [D('tH', '........x.x.....', 0.9, F8), D('tM', '...........xx...', 0.9, F8), D('tL', '.............xxx', 0.9, F8)] };
   const ra = ['00.00.00.00.0070', '00.00.00.00.7.40'], rb = ['0--0--0---..0-2-', '0--0--0-4-..2-0-'];
   return race({ d, k: 'kB', s: 'sB', pa: ['0+p', '0+p', '5+p', '6+p'], pb: ['0+p', '3+p', '5+p', '4+p'], pp: ['4+p'], open: ['grit', 'riff', 'arp'],
-    song: { vol: 1, bpm: 134, key: 2, scale: 'minor', reg: 50, bl: 29, cr: 2, scRel: 0.4, rev: 1.3, squash: 0.8 },
+    song: { vol: 1, trim: 0.759, bpm: 134, key: 2, scale: 'minor', reg: 50, bl: 29, cr: 2, scRel: 0.4, rev: 1.3, squash: 0.8 },
     bassA: [B('sub', ra, 0.9), B('ebass', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('reese', rb, 0.95, { oct: 12 })],
     chA: [C('grit', ['x--x--x---..x-x-', 'x--x--x-........'])], chB: [C('grit', ['x-----x-x-----x-', 'x-----x-x-x-x-x-']), C('super', HOLD2, 0.4, { min: 0.5 })],
     hookA: [M('riff', '.:8 .:4 6:2 7:2 | .:8 3:2 2:2 0:4', 1)], hookB: [M('hoov', '4:6 .:2 3:2 2:2 0:4 | .:12 0:2 2:2', 0.8)],
@@ -195,7 +195,7 @@ const vestby = (() => {
 const jagt = (() => {
   const base = dnb('brC', 'kB', 'sB'), toms = [D('tH', '........x.x.....', 0.9, F4), D('tM', '...........x.x..', 0.9, F4), D('tL', '..............xx', 0.9, F4)], ra = ['0--0--0-1---0---', '0--0--0-..1-0-b-'], rb = ['0-------1-------', '0---..0-4---1---'];
   const o = race({ d: { ...base, tom: toms }, k: 'kB', s: 'sB', pa: ['0', '0', '1', '0'], pb: ['0', '6', '1', '1'], pp: ['0'],
-    song: { vol: 1, bpm: 160, key: 4, scale: 'phrygian', reg: 55, bl: 28, cr: 2, scRel: 0.3, rev: 1.3, floor: 0.7, squash: 0.7, form: ['in', 'A', 'A2', 'B', 'brg', 'bld', 'A3', 'B2', 'brk', 'bld2', 'B3'] },
+    song: { vol: 1, trim: 0.708, bpm: 160, key: 4, scale: 'phrygian', reg: 55, bl: 28, cr: 2, scRel: 0.3, rev: 1.3, floor: 0.7, squash: 0.7, form: ['in', 'A', 'A2', 'B', 'brg', 'bld', 'A3', 'B2', 'brk', 'bld2', 'B3'] },
     bassA: [B('sub', ra), B('reese', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('wob', rb, 1, { oct: 12 })],
     chA: [C('stab', ['X.....x...x.....', '................'], 1)], chB: [C('grit', ['x..x..x.........', '................'], 0.9), C('gated', ['x.xx.xx.x.xx.xx.'], 0.8)],
     hookA: [M('hoov', '0:3 0:3 1:2 0:8 | 0:3 0:3 1:2 -2:8', 0.9)], hookB: [M('hoov', '7:6 8:2 7:8 | 5:6 4:2 1:8', 0.9)],
@@ -210,7 +210,7 @@ const garage = (() => {
   const kick = D('kT', ['X.........x.....', 'X.....x...x..x..'], 0.95), sn = [D('sH', '........X.......', 0.85, N8), D('sH', '........X...x.rr', 0.85, F8)], hats = D('hc', ['x.x.x.x.x.x.xrx.', 'x.x.xtx.x.x.x.x.', 'x.x.x.x.xrx.x.x.', 'x.x.x.x.x.x.ttq.'], 1, { st: 1 }), oh = D('ho', '..............x.', 1, { per: 4, on: [1, 3] });
   const b8 = B('b808', ['0-------..0-..0-', '0-----..4---2-0-'], 0.95), b9 = B('b808', ['0---------0-..2-', '0-----0-....4-2-'], 0.95), arp = A('arp', ['0..1..2..3..2.1.', '0..2..1..3..4.2.'], 1), gate = C('gated', ['x..x..x.x..x..x.'], 0.8), snp = D('snp', ['...x......x.....', '...x..x......x..'], 0.8);
   return {
-    vol: 0.95, bpm: 140, key: 5, scale: 'minor', reg: 53, bl: 29, cr: 2, scRel: 0.5, rev: 2.4, fix: 0.6, loop: 1, form: ['intro', 'v1', 'v2', 'bld', 'drop', 'brk', 'v3', 'bld2', 'drop2', 'out'],
+    vol: 0.95, trim: 0.933, bpm: 140, key: 5, scale: 'minor', reg: 53, bl: 29, cr: 2, scRel: 0.5, rev: 2.4, fix: 0.6, loop: 1, form: ['intro', 'v1', 'v2', 'bld', 'drop', 'brk', 'v3', 'bld2', 'drop2', 'out'],
     sec: {
       intro: S(8, pa, [pad, pump, gate, and(four, arp, hats)], { rev: 0.6, cut: { gated: [0.4, 1.3], arp: [0.4, 1] } }),
       v1: S(16, pa, [kick, sn, hats, oh, b8, pad, and(late, hook, snp)], { imp: 0.6, dn: 0.5, crash: 0.5 }),
@@ -233,7 +233,7 @@ const dag = (() => {
   const bp = ['0..0..0-..0.7.0.', '..0-..0-..4-..2-'], bass = [B('sub', bp, 0.9), B('chug', bp, 1.05, { oct: 12 })], bp2 = ['0.0.7.0.0.7.0.4.', '0.0.7.0.4.4.2.0.'], run = [B('sub', bp2, 0.9), B('ebass', bp2, 0.9, { oct: 12 })];
   const ep = C('keys', ['...x..x...x.....', '..x...x..x......'], 1.2), stab = C('stab', ['...x..x...x.....', '..x...x..x......'], 0.8), pad = C('pad', HOLD2), arp = A('arp', ['0.2.1.3.0.2.1.3.', '0.2.1.3.4.3.2.1.'], 0.9), sup = C('super', ['x--x--x---x--x--', 'x--x--x-........'], 0.9), hook = M('riff', '4:2 .:1 4:2 .:3 6:2 4:2 .:4 | .:16', 0.7), rim = D('rim', ['...x..x.....x...', '...x..x...x..x..'], 0.8);
   return {
-    vol: 0.97, bpm: 124, key: 4, scale: 'minor', reg: 55, bl: 28, cr: 2, scRel: 0.55, rev: 1.9, swing: 0.1, loop: 1, floor: 0.5, form: ['intro', 'v1', 'v2', 'bld', 'drop', 'brk', 'v3', 'bld2', 'drop2', 'out'],
+    vol: 0.97, trim: 0.851, bpm: 124, key: 4, scale: 'minor', reg: 55, bl: 28, cr: 2, scRel: 0.55, rev: 1.9, swing: 0.1, loop: 1, floor: 0.5, form: ['intro', 'v1', 'v2', 'bld', 'drop', 'brk', 'v3', 'bld2', 'drop2', 'out'],
     sec: {
       intro: S(8, pa, [pad, kick, D('sh', 'x.xxx.xxx.xxx.xx', 0.7), and(four, ep, d.a.slice(4))], { hpf: [260, 25], rev: 0.5, crash: 0.5 }),
       v1: S(16, pa, [kick, cl, hats, bass, ep, pad, and(late, arp)], { crash: 0.7, imp: 0.5 }),
@@ -255,7 +255,7 @@ const nat = (() => {
   const pa = ['0', '5+7', '2', '6'], pb = ['3+7', '5+7', '0+a', '0+a'], kick = D('kH', 'X...X...X...X...', 0.95), kick2 = D('kH', ['X.....X...X.....', 'X.....X...X..x..'], 0.95), sn = [D('sH', '....X.......X...', 0.9, N8), D('sH', '....X.......X.xx', 0.9, F8)], hh = D('hc', 'x.o.x.o.x.o.x.o.', 1), h16 = D('hc2', '.i.o.i.o.i.o.i.o', 1), oh = D('ho', '..x...x...x...x.', 0.7);
   const run = ['0.00000.0.000070', '0.00000.0.007.4.'], bass = [B('sub', ['0---0---0---0---'], 0.8), B('chug', run, 1.1, { oct: 12 })], pad = C('pad', HOLD2, 1.25), arp = A('arp', ['0.1.2.3.4.3.2.1.', '0.2.1.3.2.4.3.5.'], 1.2), arp2 = A('pluck', ['0123210301232103', '0123432112343210'], 0.9, { oct: 12 }), sup = C('super', ['x---------------', '------x---------'], 0.8), toms = [D('tH', '........x.x.....', 1, F8), D('tM', '...........x.x..', 1, F8), D('tL', '..............xx', 1, F8)], hook = M('riff', '7:6 .:2 4:4 .:4 | .:16 | 7:6 .:2 6:4 .:4 | .:16', 0.7);
   return {
-    vol: 0.97, bpm: 104, key: 0, scale: 'minor', reg: 55, bl: 29, cr: 2, scRel: 0.5, rev: 3, damp: 4600, dfb: 0.5, loop: 1, floor: 0.5, form: ['intro', 'a', 'a2', 'brk', 'b', 'b2', 'brk2', 'a3', 'out'],
+    vol: 0.97, trim: 0.902, bpm: 104, key: 0, scale: 'minor', reg: 55, bl: 29, cr: 2, scRel: 0.5, rev: 3, damp: 4600, dfb: 0.5, loop: 1, floor: 0.5, form: ['intro', 'a', 'a2', 'brk', 'b', 'b2', 'brk2', 'a3', 'out'],
     sec: {
       intro: S(8, pa, [pad, arp, and(four, B('chug', run, 0.8, { oct: 12 }))], { rev: 0.5, cut: { chug: [0.4, 1], arp: [0.5, 1.2] }, crash: 0.4 }),
       a: S(16, pa, [kick, sn, hh, bass, pad, and(late, arp)], { imp: 0.7, crash: 0.6, dn: 0.4 }),
@@ -276,7 +276,7 @@ const maal = (() => {
   const pa = ['5+7', '6', '0+9', '0+9'], pb = ['3+7', '5+7', '2', '6'], pad = C('pad', HOLD2, 1.2), ep = C('keys', ['x-----..x-------', '................', '..x-----....x---', '................'], 1.2), kick = D('kD', ['X...............', '..........x.....'], 0.9), sn = D('sH', ['................', 'X...............'].map((x, i) => i ? 'X...............' : x), 0.8), sn2 = D('sH', '........X.......', 0.75);
   const hh = D('hc', ['x...x...x...x.x.', 'x...x...x..rx...'], 1.1), sh = D('sh', 'x.xxx.xxx.xxx.xx', 0.6), bass = [B('sub', ['0-------------..', '......0---4---..']), B('reese', ['0-------------..', '......0---4---..'], 0.6, { oct: 12 })], far = L('brA', ['0-------8-------', 'G-------O-------'], 0.4), arp = A('pluck', ['0...2...1...3...', '..4...2...1.....'], 1, { oct: 12 }), bell = A('bell', ['0.....2.......4.', '................'], 1), pump = D('gk', 'X.........X.....');
   void sn; return {
-    vol: 0.9, bpm: 172, key: 7, scale: 'minor', reg: 57, bl: 29, cr: 4, scRel: 0.5, rev: 2.8, fix: 0.6, loop: 1, form: ['fA', 'fB', 'fC', 'fD', 'fB2', 'fC2', 'fE'],
+    vol: 0.9, trim: 0.977, bpm: 172, key: 7, scale: 'minor', reg: 57, bl: 29, cr: 4, scRel: 0.5, rev: 2.8, fix: 0.6, loop: 1, form: ['fA', 'fB', 'fC', 'fD', 'fB2', 'fC2', 'fE'],
     sec: {
       fA: S(16, pa, [pad, ep, pump, B('sub', ROOT2, 0.8), and(late, arp, sh)], { crash: 0.6, imp: 0.8, rev: 0.5 }),
       fB: S(32, pa, [kick, sn2, hh, sh, bass, pad, ep, and({ per: 32, on: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31] }, arp, far)], { crash: 0.5, imp: 0.5 }),

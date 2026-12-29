@@ -16,7 +16,7 @@ const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 export function rng(s) { s = (s * 2654435761) >>> 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const SIN = new Float32Array(4098); for (let i = 0; i < 4098; i++) SIN[i] = Math.sin(i / 4096 * TAU);
 const BL = 64, tL = new Float32Array(BL), tR = new Float32Array(BL);
-const CEIL = 0.84;   // -1.5 dBFS sample peak, leaves room for peaks between samples
+const CEIL = 0.82;   // -1.7 dBFS sample peak, leaves room for peaks between samples
 
 /* ------------------------------------------------------------------ voices */
 // attack, decay to sustain, release after the note length; "off" is a quick choke for stolen voices
@@ -223,7 +223,7 @@ function drumKit(sr) {
   const K = {};
   // kicks: drum and bass (short, knocky), house (round, long), half-time (deep thump), breaks (dry)
   K.kD = () => kick(230, 53, 0.026, 0.105, 0.55, 3.2, 0.34, 900);
-  K.kH = () => kick(200, 48, 0.036, 0.16, 0.5, 2.8, 0.42, 800, 0.2);
+  K.kH = () => kick(210, 50, 0.032, 0.13, 0.6, 3, 0.38, 900, 0.1);
   K.kT = () => kick(190, 43, 0.045, 0.22, 0.45, 3, 0.6, 700, 0.3);
   K.kB = () => kick(200, 60, 0.026, 0.11, 0.7, 3.4, 0.34, 800);
   K.kS = () => kick(150, 50, 0.05, 0.16, 0.1, 1.4, 0.42, 150);                       // soft, for night and results
@@ -314,7 +314,7 @@ export class Band {
     this.pd = new Float32Array(Math.round(sr * 0.022)); this.pi = 0; this.ap = [0.0047, 0.0113].map(t => ({ b: new Float32Array(Math.round(t * sr)), i: 0 })); this.rh = 0; this.rt = 0;
     // master state
     this.hp = [0, 0, 0, 0]; this.lo = [0, 0]; this.env = 0; this.cg = 1; this.cgT = 1; this.lb = [new Float32Array(BL), new Float32Array(BL)]; this.lq = [new Float32Array(BL), new Float32Array(BL)]; this.lo2 = [new Float32Array(BL), new Float32Array(BL)]; this.ln = 0; this.lg = 1; this.lpk = 0; this.pk1 = 0;
-    this.T3 = [0.26, 0.2, 0.09]; this.G3 = [1, 1, 1];
+    this.T3 = [0.26, 0.2, 0.09]; this.G3 = [0.82, 1.08, 0.74]; this.trim = 1;
     this.air = [0, 0]; this.mb = new Float64Array(12); this.me = [0.05, 0.05, 0.05]; this.mg = [1, 1, 1];
     for (const k of ['bL', 'bR', 'fL', 'fR']) this[k] = new Float32Array(M); this.be = 0;   // drum bus, effects bus
     this.sw = new Float64Array(8); this.gg = 1; this.tn = Math.ceil(sr * 2); this.tl = new Float32Array(this.tn); this.tr2 = new Float32Array(this.tn); this.tw = 0; this.tp = -1;   // sweeps over the whole mix, gaps, the tape
@@ -386,7 +386,7 @@ export class Band {
   start(nx) {
     for (const k in this.ch) for (const v of this.ch[k].vo) if (v.off < 0) v.off = v.t === undefined ? 0 : v.t;
     if (this.hard) { this.wipe(); this.frac = 0; }
-    const s = this.song = nx.s, o = nx.o; this.form = o.form || s.form; this.loop = o.loop === undefined ? s.loop || 0 : o.loop; this.tr = o.tr || 0; this.vol = (s.vol || 1) * (o.vol || 1); this.floor = o.floor === undefined ? s.floor || 0 : o.floor; this.fix = o.fix === undefined ? s.fix : o.fix;
+    const s = this.song = nx.s, o = nx.o; this.form = o.form || s.form; this.loop = o.loop === undefined ? s.loop || 0 : o.loop; this.tr = o.tr || 0; this.vol = s.vol || 1; this.trim = (s.trim || 1) * (o.vol || 1); this.floor = o.floor === undefined ? s.floor || 0 : o.floor; this.fix = o.fix === undefined ? s.fix : o.fix;
     this.step = this.bar = this.si = 0; this.pre = 0; this.next = null; this.hard = false; if (nx.skip && this.form.length > 1) this.si = 1;   // straight into the drop
     this.dT = Math.min(this.dn - 2, Math.round(this.sr * 60 / s.bpm * (s.dly || 0.75)));
     const rt = s.rev || 1.8; if (rt !== this.rt) { this.rt = rt; for (let k = 0; k < 8; k++) this.fg[k] = Math.pow(10, -3 * this.rl[k] / this.sr / rt); }
@@ -458,8 +458,8 @@ export class Band {
   }
   // subsonics out, bass to the middle, glue, a rounded top and a limiter that knows what is coming
   master(L, R, n, vol) {
-    const sr = this.sr, hp = this.hp, lo = this.lo, kh = 1 - Math.exp(-TAU * 24 / sr), kl = 1 - Math.exp(-TAU * 120 / sr), ka = 1 - Math.exp(-1 / (0.012 * sr)), kr = 1 - Math.exp(-1 / (0.16 * sr)), air = this.air, kair = 1 - Math.exp(-TAU * 2400 / sr);
-    const { mb, me, mg } = this, tg = this.tg ??= [1, 1, 1], k1 = 1 - Math.exp(-TAU * 150 / sr), k2 = 1 - Math.exp(-TAU * 2600 / sr), kA = 1 - Math.exp(-1 / (0.006 * sr)), kR = 1 - Math.exp(-1 / (0.09 * sr)), kR0 = 1 - Math.exp(-1 / (0.14 * sr)), T3 = this.T3, G3 = this.G3;
+    const sr = this.sr, hp = this.hp, lo = this.lo, kh = 1 - Math.exp(-TAU * 24 / sr), kl = 1 - Math.exp(-TAU * 160 / sr), ka = 1 - Math.exp(-1 / (0.012 * sr)), kr = 1 - Math.exp(-1 / (0.16 * sr)), air = this.air, kair = 1 - Math.exp(-TAU * 2400 / sr);
+    const { mb, me, mg } = this, tg = this.tg ??= [1, 1, 1], k1 = 1 - Math.exp(-TAU * 150 / sr), k2 = 1 - Math.exp(-TAU * 2600 / sr), k3 = TAU * 450 / sr, trim = this.trim * 1.12, kA = 1 - Math.exp(-1 / (0.006 * sr)), kR = 1 - Math.exp(-1 / (0.09 * sr)), kR0 = 1 - Math.exp(-1 / (0.14 * sr)), T3 = this.T3, G3 = this.G3;
     const thr = 0.42, [pv0, pv1] = this.lb, [cu0, cu1] = this.lq, [oL, oR] = this.lo2; let env = this.env, cg = this.cg, cgT = this.cgT, ln = this.ln, lg = this.lg, pk = this.lpk, pk1 = this.pk1;
     for (let i = 0; i < n; i++) {
       let x = L[i] * vol * 0.5, y = R[i] * vol * 0.5;
@@ -467,13 +467,14 @@ export class Band {
       const sd = (x - y) * 0.5; lo[0] += (sd - lo[0]) * kl; lo[1] += (lo[0] - lo[1]) * kl; x -= lo[1]; y += lo[1];
       air[0] += (x - air[0]) * kair; x += (x - air[0]) * 0.4; air[1] += (y - air[1]) * kair; y += (y - air[1]) * 0.4;   // presence and air: a 3 dB shelf from 2.4 kHz
       { // three bands, split at 150 Hz and 2.6 kHz; each is pushed towards its own level, up as well as down, and mixed back at a part
-        mb[0] += (x - mb[0]) * k1; mb[1] += (mb[0] - mb[1]) * k1; mb[2] += (y - mb[2]) * k1; mb[3] += (mb[2] - mb[3]) * k1; const l0 = mb[1], l1 = mb[3]; let hx = x, hy = y; mb[4] += (hx - mb[4]) * k2; hx -= mb[4]; mb[5] += (hy - mb[5]) * k2; hy -= mb[5]; const mx = x - l0 - hx, my = y - l1 - hy;
+        mb[0] += (x - mb[0]) * k1; mb[1] += (mb[0] - mb[1]) * k1; mb[2] += (y - mb[2]) * k1; mb[3] += (mb[2] - mb[3]) * k1; const l0 = mb[1], l1 = mb[3]; let hx = x, hy = y; mb[4] += (hx - mb[4]) * k2; hx -= mb[4]; mb[5] += (hy - mb[5]) * k2; hy -= mb[5]; const wd = (hx - hy) * 0.3; hx += wd; hy -= wd; let mx = x - l0 - hx + wd, my = y - l1 - hy - wd; const wm = (mx - my) * 0.16; mx += wm; my -= wm;   // a little wider the higher it gets
+        mb[6] += (mx - mb[6] - mb[7]) * k3; mb[7] += mb[6] * k3; mb[8] += (my - mb[8] - mb[9]) * k3; mb[9] += mb[8] * k3; mx += mb[6] * 0.32; my += mb[8] * 0.32;   // body: a broad bell round 450 Hz
         const p0 = Math.abs(l0 + l1) * 0.5, p1 = Math.max(Math.abs(mx), Math.abs(my)), p2 = Math.max(Math.abs(hx), Math.abs(hy)); me[0] += (p0 - me[0]) * (p0 > me[0] ? kA : kR0); me[1] += (p1 - me[1]) * (p1 > me[1] ? kA : kR); me[2] += (p2 - me[2]) * (p2 > me[2] ? kA : kR);
         if ((i & 15) === 0) for (let q = 0; q < 3; q++) { const u = me[q] / T3[q]; tg[q] = clamp(Math.pow(u + 0.02, u > 1 ? -0.4 : -0.26), 0.5, 1.75); } for (let q = 0; q < 3; q++) mg[q] += (tg[q] - mg[q]) * 0.02; x = l0 * mg[0] * G3[0] + mx * mg[1] * G3[1] + hx * mg[2] * G3[2]; y = l1 * mg[0] * G3[0] + my * mg[1] * G3[1] + hy * mg[2] * G3[2]; }
       const m = Math.max(Math.abs(x), Math.abs(y)); env += (m - env) * (m > env ? ka : kr);
       if ((i & 15) === 0) cgT = env > thr ? Math.pow(env / thr, -0.45) : 1;   // about 1.8 to 1 above -7.5 dB
       cg += (cgT - cg) * 0.05;
-      x *= cg * 1.12; y *= cg * 1.12;
+      x *= cg * trim; y *= cg * trim;
       let ax = Math.abs(x), ay = Math.abs(y); if (ax > 0.6) { ax = 0.6 + 0.4 * Math.tanh((ax - 0.6) / 0.4); x = x < 0 ? -ax : ax; } if (ay > 0.6) { ay = 0.6 + 0.4 * Math.tanh((ay - 0.6) / 0.4); y = y < 0 ? -ay : ay; }
       // limiter with two blocks of look-ahead. Block k leaves with a gain that ramps from G(k-1) to G(k); both allow for the peaks of k and k+1,
       // so nothing ever passes the ceiling and the gain never jumps
