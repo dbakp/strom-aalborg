@@ -264,18 +264,34 @@ export function createAudio(opt = {}) {
     if (wk) { if (!wkInit) { wkInit = true; wk.postMessage({ q: 'init', sr: ctx.sampleRate }); } wk.postMessage({ q: 'play', state, track: trk, hard: true, id: song.id, opt }); } else band().play(state, trk, true, opt);
     pump(t + LOOK);
   }
-  // What the game asked for, and what that means right now. Until the game names them itself, free drive and the police are recognised by what
-  // they do: "menu" while a car is being driven is free drive, sirens there or in a race mean the chase piece until somebody wins or loses.
-  let playing = '', drove = -9, siren = -9, sirenRace = false, held = false, cdown = 0, pausedAt = 0;
-  const effective = () => { if (!G) return want; const t = now(); if ((want === 'menu' && t - drove < 1.5) || want === 'roam') return t - siren < 8 ? 'chase' : want === 'menu' ? 'roam' : want; if ((want === 'race' || want === 'final') && sirenRace) return 'chase'; return want; };
+  // What the game asked for, and what that means right now: sirens in free drive or in a race mean the chase piece until somebody wins or loses.
+  let playing = '', siren = -9, sirenRace = false, held = false, cdown = 0, pausedAt = 0;
+  const effective = () => { if (!G) return want; if (want === 'roam') return now() - siren < 8 ? 'chase' : want; if ((want === 'race' || want === 'final') && sirenRace) return 'chase'; return want; };
   const follow = () => { if (!G || held || !want) return; const e = effective(); if (e === 'off' ? song : sig(e, track) !== playing || !song) { const cd = e === 'race' ? cdown : 0; cdown = 0; if (e === 'off') { playing = ''; switchTo('off', track); } else switchTo(e, track, cd); } };
-  const tick = safe(() => { if (G && (offline || ctx.state === 'running')) { if (!offline) follow(); pump(now() + LOOK); } });
+  const tick = safe(() => {
+    if (!G) return; if (!offline && ctx.state !== 'running') { if (!asleep && !document.hidden && ++nap % 16 === 0) wake(); return; }   // a phone call or an alarm took the sound: ask for it back, about once a second
+    if (!offline) { follow(); if (now() - lastUp > 0.3) hush(); } pump(now() + LOOK);
+  });
+
+  /* ---- the street falls silent. Motors, tyres, wind and rivals only know their level from update(), sixty times a second: when nobody drives any more
+     (a menu, a curtain, a pause, a page put away) no update comes, and whatever sounded last would sound for ever. So every sustained voice is let go
+     here: a short fade, and its oscillator or loop is stopped for good. The next race makes new ones. */
+  const dying = new Set(), shots = new Set(), KEEP = /^(ui|garage|win|lose|newCar|rankUp|finish|shot)/;
+  let asleep = false, nap = 0, lastUp = -9, shut = false, shutTill = -9;
+  function letGo(key, o, quick) {
+    if (!o || !o.s) return; const t = now(), d = { k: key, s: o.s, g: o.g, p: o.p, n: o.n, out: o.out }; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, quick ? 0.004 : 0.05); dying.add(d);
+    d.s.onended = () => { if (!dying.delete(d)) return; nLive -= d.n; d.s.disconnect(); d.g.disconnect(); if (d.p) d.p.disconnect(); }; d.s.stop(t + (quick ? 0.03 : 0.32)); o.s = o.g = o.p = o.par = null; o.v = 0; o.quiet = 0;
+  }
+  function hush(quick) { for (let i = 0; i < 2; i++) motorOff(i, quick); for (const k in vs) letGo(k, vs[k], quick); }
+  // effects that belong to the street (sirens, squeals, rain) end too; the sounds of the menus go on
+  function endShots() { const t = now(); for (const q of shots) if (!KEEP.test(q.name)) { q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0, t, 0.05); try { q.s.stop(t + 0.32); } catch (e) { } } }
+  function close() { shut = true; if (G) { hush(); endShots(); } }
 
   /* ---- continuous sounds: the nodes exist only while they can be heard */
   const vs = {};
   function voice(key, make, g, rate, dest, pan) {
     let o = vs[key]; const t = now(), on = g >= 0.0025; if (!o) { if (!on) return; o = vs[key] = { s: null, g: null, p: null, v: 0, r: 0, pv: 0, quiet: 0, n: 0, par: null }; }
-    if (on && !o.s && nLive + G.base > 55) return; if (on && !o.s) { o.p = pan === undefined ? null : panner(pan, dest); o.g = gain(0, o.p || dest); o.s = make(rate); o.par = o.s.frequency || o.s.playbackRate; o.par.value = o.r = rate; o.s.connect(o.g); if (o.s.loop) o.s.start(t, rand() * 1.5); else o.s.start(t); o.n = o.p ? 3 : 2; nLive += o.n; o.v = 0; o.pv = pan || 0; }
+    if (on && !o.s && nLive + G.base > 55) return; if (on && !o.s) { o.out = dest; o.p = pan === undefined ? null : panner(pan, dest); o.g = gain(0, o.p || dest); o.s = make(rate); o.par = o.s.frequency || o.s.playbackRate; o.par.value = o.r = rate; o.s.connect(o.g); if (o.s.loop) o.s.start(t, rand() * 1.5); else o.s.start(t); o.n = o.p ? 3 : 2; nLive += o.n; o.v = 0; o.pv = pan || 0; }
     if (!o.s) return;
     if (!on) { g = 0; if (!o.quiet) o.quiet = t; else if (t - o.quiet > 0.4) { o.s.stop(); o.s.disconnect(); o.g.disconnect(); if (o.p) o.p.disconnect(); nLive -= o.n; o.s = o.g = o.p = o.par = null; o.quiet = 0; return; } } else o.quiet = 0;
     if (Math.abs(g - o.v) > 0.001 + o.v * 0.01 || (g === 0 && o.v)) { o.g.gain.setTargetAtTime(g, t, 0.045); o.v = g; }
@@ -288,11 +304,14 @@ export function createAudio(opt = {}) {
   const cars = ['lyn', 'fjord'], KEY = [0, 1].map(i => Object.fromEntries(['w', 'l', 'r', 'd', 'e', 'roll', 'wet', 'spray', 'cobble', 'deck', 'grass', 'skid', 'boost'].map(k => [k, k + i]))), RK = [0, 1, 2].map(i => 'rival' + (i + 1));
   const M = [0, 1].map(() => ({ out: null, filt: null, idle: 0, cut: 0, load: 0, slip: 0, boost: 0, road: 0, joint: 0 })), RV = [0, 1, 2].map(() => ({ d: null, dv: 0, was: 0 })), SF = { asphalt: 1, cobble: 1, bridge: 1, grass: 1 };
   function motor(i, two) { const m = M[i]; if (m.out) return m; m.pan = two ? panner(i ? 0.4 : -0.4, G.drive) : null; m.two = two; m.out = gain(1, m.pan || G.drive); m.filt = ctx.createBiquadFilter(); m.filt.type = 'lowpass'; m.filt.frequency.value = 200; m.filt.Q.value = CAR[cars[i]].q; m.filt.connect(m.out); m.cut = 200; m.n = m.pan ? 3 : 2; nLive += m.n; return m; }
-  function motorOff(i) { const m = M[i]; if (!m.out) return; for (const k in KEY[i]) { const o = vs[KEY[i][k]]; if (o && o.s) { o.g.gain.cancelScheduledValues(now()); o.s.stop(); o.s.disconnect(); o.g.disconnect(); nLive -= o.n; o.s = o.g = o.p = o.par = null; o.quiet = 0; } } m.filt.disconnect(); m.out.disconnect(); if (m.pan) m.pan.disconnect(); nLive -= m.n; m.out = m.filt = m.pan = null; }
+  function motorOff(i, quick) {
+    const m = M[i]; if (!m.out) return; for (const k in KEY[i]) letGo(KEY[i][k], vs[KEY[i][k]], quick); m.out.gain.setTargetAtTime(0, now(), 0.05); const q = [m.filt, m.out, m.pan], n = m.n; m.out = m.filt = m.pan = null; m.idle = m.load = m.slip = m.boost = 0;
+    if (!offline) setTimeout(() => { nLive -= n; for (const x of q) if (x) x.disconnect(); }, 700); else nLive -= n;
+  }
   const single = [null]; let acc = 1, tunnel = 0;
   function update(dt, st) {
-    if (!G) return; tick(); dt = clamp(num(dt, 0.016), 0, 0.2); acc += dt; if (acc < 0.032 || muted) return; const e = Math.min(acc, 0.12), t = now(); acc = 0;
-    if (!Array.isArray(st)) { single[0] = st || null; st = single; } if (st[0]) drove = t; const two = !!(st[0] && st[1]), share = two ? 0.72 : 1; let vMax = 0, tun = 0;
+    if (!G) return; lastUp = now(); tick(); if (shut || held || lastUp < shutTill) return; dt = clamp(num(dt, 0.016), 0, 0.2); acc += dt; if (acc < 0.032 || muted) return; const e = Math.min(acc, 0.12), t = now(); acc = 0;
+    if (!Array.isArray(st)) { single[0] = st || null; st = single; } const two = !!(st[0] && st[1]), share = two ? 0.72 : 1; let vMax = 0, tun = 0;
     for (let i = 0; i < 2; i++) {
       const s = st[i], m = M[i], K = KEY[i]; if (m.out && m.two !== two && s) motorOff(i);
       if (!s) { if (m.out) { m.idle += e; m.out.gain.setTargetAtTime(0, t, 0.08); if (m.idle > 0.7) motorOff(i); } continue; }
@@ -329,14 +348,14 @@ export function createAudio(opt = {}) {
 
   /* ---- effects */
   function sfx(name, o) {
-    if (!G || muted || !FX[name]) return; if (typeof o === 'number') o = { n: o }; o = o || {}; if (nLive + G.base > (DUCK[name] ? 55 : 51)) return; const t = now() + Math.max(0, num(o.delay)), last = lastAt[name]; if (!o.twin && last !== undefined && Math.abs(t - last) < (REPEAT[name] || 0.02)) return; lastAt[name] = t;
+    if (!G || muted || !FX[name] || ((shut || now() < shutTill) && !KEEP.test(name))) return; if (typeof o === 'number') o = { n: o }; o = o || {}; if (nLive + G.base > (DUCK[name] ? 55 : 51)) return; const t = now() + Math.max(0, num(o.delay)), last = lastAt[name]; if (!o.twin && last !== undefined && Math.abs(t - last) < (REPEAT[name] || 0.02)) return; lastAt[name] = t;
     // "go" is the truth: if the countdown took longer or shorter than planned (a slow frame), the drop is started again right here, under the horn
     if (name === 'go' && song && song.state === 'race' && song.dropAt && Math.abs(song.dropAt - now()) > 0.12 && effective() === 'race') switchTo('race', song.track, 0, true);
     if (name === 'siren') { siren = now(); if (want === 'race' || want === 'final') sirenRace = true; } else if ((name === 'win' || name === 'lose') && want !== 'race' && want !== 'final') siren = -9;
     const v = fx(name); let i = Math.floor(rand() * v.length); if (v.length > 1 && i === lastVar[name]) i = (i + 1) % v.length; lastVar[name] = i;
     let rate = 0.96 + rand() * 0.08; if (TUNED.has(name)) { const k = song ? song.key : 2; rate = semi((((k - 2) % 12) + 18) % 12 - 6); } if (o.rate) rate *= clamp(num(o.rate, 1), 0.25, 4); const vol = clamp(num(o.vol, 1), 0, 1.5), pan = num(o.pan);
     const s = ctx.createBufferSource(), g = gain(vol); s.buffer = bufferOf(v[i]); s.playbackRate.value = rate; s.connect(g); const p = pan ? panner(pan, G.fx) : null; if (p && (name === 'pass' || name === 'overtaken')) { p.pan.setValueAtTime(clamp(pan * 0.3, -1, 1), t); p.pan.linearRampToValueAtTime(clamp(pan, -1, 1), t + 0.5); } g.connect(p || G.fx); s.start(t);
-    const k = p ? 3 : 2; nLive += k; s.onended = () => { nLive -= k; s.disconnect(); g.disconnect(); if (p) p.disconnect(); };
+    const k = p ? 3 : 2, q = { name, g, s }; shots.add(q); nLive += k; s.onended = () => { shots.delete(q); nLive -= k; s.disconnect(); g.disconnect(); if (p) p.disconnect(); };
     if (DUCK[name] && vol > 0.6) { const q = G.duck.gain, d = v[i].length / SR / rate; q.cancelScheduledValues(t); q.setTargetAtTime(DUCK[name], t, 0.02); q.setTargetAtTime(1, t + Math.min(d * 0.55, 2.2), 0.3); }
   }
   const wake = () => { if (ctx && !offline && ctx.state !== 'running' && ctx.state !== 'closed') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } };
@@ -346,24 +365,28 @@ export function createAudio(opt = {}) {
     start: safe(() => {
       if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; try { ctx = new C({ latencyHint: 'interactive' }); } catch (e) { ctx = new C(); } }
       if (!G) { build(); if (!offline) { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); setInterval(tick, 60); } }
-      wake(); follow();
+      asleep = false; wake(); follow();
     }),
     setMuted: safe(m => { muted = !!m; if (G) { const g = G.master.gain, t = now(); g.cancelScheduledValues(t); g.setTargetAtTime(muted ? 0 : 1, t, 0.03); } }),
     setMusic: safe(v => { musicVol = clamp(num(v, 1), 0, 1); if (G) G.music.gain.setTargetAtTime(0.75 * musicVol * (held ? 0.6 : 1), now(), 0.05); }),
     setCar: safe((i, id) => { if (!CAR[id] || (i !== 0 && i !== 1) || cars[i] === id) return; motorOff(i); cars[i] = id; }),
-    suspend: safe(() => { if (ctx && !offline && ctx.state === 'running') { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } }),
-    resume: safe(wake), update: safe(update), sfx: safe(sfx),
+    suspend: safe(() => { asleep = true; if (G) { hush(true); G.drive.gain.cancelScheduledValues(now()); G.drive.gain.setValueAtTime(held ? 0 : 0.58, now()); } if (ctx && !offline && ctx.state === 'running') { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } }),
+    resume: safe(() => { asleep = false; wake(); }), update: safe(update), sfx: safe(sfx),
     // state: menu, race, final, finish, roam (free drive; track is the light: harbour and ostby are night), chase (police), off.
     // { track, intensity 0..1, countdown: seconds until "go" (restarts a race piece so that its drop lands there) }
     music: safe((state, o) => {
       if (o && o.intensity !== undefined) inten = clamp(num(o.intensity, 0.5), 0, 1); const trk = o && TRACK_IDS.includes(o.track) ? o.track : track; if (!STATES.includes(state)) state = 'off';
       if (state !== 'race' && state !== 'final') sirenRace = false; if (state !== want && (state === 'menu' || state === 'finish' || state === 'off')) siren = -9;
       const cd = state === 'race' ? num(o && o.countdown, want === 'race' ? 0 : GRID) : 0; if (cd > 1) { cdown = cd; if (o && o.countdown) playing = ''; }
-      want = state; track = trk; follow();
+      want = state; track = trk; if (state === 'menu' || state === 'finish') { if (!shut) close(); } else if (state !== 'off') { if (shut) shutTill = -9; shut = false; if (cd > 1) shutTill = -9; } follow();
     }),
     // the pause menu: the music stays, far away behind a low-pass; the car falls silent. Use instead of suspend/resume
-    pause: safe(on => { on = !!on; if (on === held) return; held = on; if (!G) return; const t = now(); if (on) pausedAt = t; else { drove += t - pausedAt; siren += t - pausedAt; } G.lp.frequency.cancelScheduledValues(t); G.lp.frequency.setTargetAtTime(on ? 380 : 18000, t, on ? 0.12 : 0.2); G.music.gain.setTargetAtTime(0.75 * musicVol * (on ? 0.6 : 1), t, 0.15); G.drive.gain.setTargetAtTime(on ? 0 : 0.58, t, 0.06); if (!on) wake(); }),
+    pause: safe(on => { on = !!on; if (on === held) return; held = on; if (!G) return; const t = now(); if (on) pausedAt = t; else siren += t - pausedAt; if (on) endShots(); G.lp.frequency.cancelScheduledValues(t); G.lp.frequency.setTargetAtTime(on ? 380 : 18000, t, on ? 0.12 : 0.2); G.music.gain.setTargetAtTime(0.75 * musicVol * (on ? 0.6 : 1), t, 0.15); G.drive.gain.setTargetAtTime(on ? 0 : 0.58, t, 0.06); if (!on) wake(); }),
+    // somebody leaves by a button: the street is silent at once and stays so while the curtain falls (or until the next race or drive begins)
+    leave: safe(() => { if (G) { shutTill = now() + 1.5; hush(); endShots(); } }),
     titles: TITLES,
+    // for tests: every sustained voice and street effect that still exists, with the gain it has right now all the way to the master
+    voices: () => { const l = [], a = (k, g, out) => l.push({ k, g: g.gain.value * (out && out !== G.drive ? out.gain.value : 1) * G.drive.gain.value }); if (!G) return l; for (const k in vs) if (vs[k].s) a(k, vs[k].g, vs[k].out && vs[k].out.gain ? vs[k].out : null); for (const d of dying) a('~' + d.k, d.g, null); for (const q of shots) if (!KEEP.test(q.name)) l.push({ k: 'fx ' + q.name, g: q.g.gain.value }); return l; }, get buses() { return G; },
     // for tests: pump(time) fills an offline render
     pump: safe(pump), stats: () => ({ live: nLive + (G ? G.base : 0) + (song ? 1 : 0), music: song ? song.state : 'off', want, song: song ? songFor(song.state, song.track).song : '', key: song ? song.key : -1, paused: held, track, section: song ? song.section : '', intensity: inten, ready, worker: wkOk, samples: fxBank.size + loopBank.size, state: ctx ? ctx.state : 'none' }),
     get ctx() { return ctx; }, get muted() { return muted; },

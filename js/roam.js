@@ -257,7 +257,7 @@ export class Roam {
   }
   // stone, grass or asphalt
   under() { if (this.tick % 6) return; const c = this.car, r = this.S.near(c.x, c.z, Math.sin(c.a), -Math.cos(c.a), 22, this.ur ??= { ...this.S.r }), on = r && Math.abs(r.d) < r.e.w / 2 + 1.2; c.surf = on && r.e.st ? 1 : 0; let gr = 0; if (!on) for (const P of this.parks) if (inside(P, c.x, c.z)) { gr = 1; break; } c.green = gr; }
-  sound(dt) { const a = this.x.audio(), c = this.car; if (!a) return; const w = Math.max(0, this.W.at(c.x + Math.cos(c.a) * 5, c.z + Math.sin(c.a) * 5)) + Math.max(0, this.W.at(c.x - Math.cos(c.a) * 5, c.z - Math.sin(c.a) * 5)); a.update(dt, [{ speed: Math.abs(c.v), rpm: Math.min(1, Math.abs(c.v) / (c.p.top * 1.15)), load: c.load, slip: c.slip, wet: this.lt.wet, surface: c.green ? 'grass' : c.surf ? 'cobble' : 'asphalt', boost: c.boost, air: c.h > .1 ? 1 : 0, tunnel: cl((7 - w) / 9, 0, .7), rivals: this.near() }]); }
+  sound(dt) { const a = this.x.audio(), c = this.car; if (!a) return; if (this.foot && !this.foot.an) { a.update(dt, null); return; } const w = Math.max(0, this.W.at(c.x + Math.cos(c.a) * 5, c.z + Math.sin(c.a) * 5)) + Math.max(0, this.W.at(c.x - Math.cos(c.a) * 5, c.z - Math.sin(c.a) * 5)); a.update(dt, [{ speed: Math.abs(c.v), rpm: Math.min(1, Math.abs(c.v) / (c.p.top * 1.15)), load: c.load, slip: c.slip, wet: this.lt.wet, surface: c.green ? 'grass' : c.surf ? 'cobble' : 'asphalt', boost: c.boost, air: c.h > .1 ? 1 : 0, tunnel: cl((7 - w) / 9, 0, .7), rivals: this.near() }]); }
   // behind the car while driving; standing still, drag to look around, and after a while the camera strolls by itself
   // (spun by a knock, the camera does not whip round with the car)
   camera(dt, asp) {
