@@ -1,8 +1,8 @@
 // Does the street fall silent when it should? Drives every way out of a race and out of free drive, and half a second after the change
 // looks at every sustained voice and street effect (STROM_AUDIO.voices(): its gain all the way to the master) and listens on the two street buses.
 // Then goes back in and checks that the motor is there again.
-// flock /tmp/browser2.lock timeout 550 node test/audiostate.mjs [name ...]   (PORT=8184)   BUG=1: with the silencing taken out, to see that the test finds the fault
-import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright'), only = process.argv.slice(2);
+// flock /tmp/browser2.lock timeout 550 node test/audiostate.mjs 1   and then 2 (the two halves, five minutes each), or by name: countdown quit again photo siren two hidden roam lost   (PORT=8184)   BUG=1: with the silencing taken out, to see that the test finds the fault
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/npm-tools/node_modules/')('playwright'), SETS = { 1: ['countdown', 'quit', 'again', 'photo', 'siren'], 2: ['two', 'hidden', 'roam', 'lost'] }, only = process.argv.slice(2).flatMap(a => SETS[a] || a);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const cx = await b.newContext({ viewport: { width: 480, height: 270 }, deviceScaleFactor: 1 }), p = await cx.newPage(); let errs = 0, fails = 0; const T0 = Date.now();
 if (process.env.BUG) await p.route('**/js/audio.js', async r => { const q = await r.fetch(); let s = await q.text(); s = s.replace('function hush(quick) {', 'function hush(quick) { return;').replace('if (shut || held || lastUp < shutTill) return;', '').replace('function close() {', 'function close() { return;'); await r.fulfill({ response: q, body: s }); });

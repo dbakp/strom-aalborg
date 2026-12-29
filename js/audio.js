@@ -5,7 +5,7 @@
 //  - The powertrain is live: oscillators whose waves are built from motor and gear-mesh orders.
 // The same code runs in an OfflineAudioContext for the tests: createAudio({context}).
 // All tunes are original.
-import { Band, SONGS, TITLES, TRACK_IDS, DRUMS, songFor, drumOf } from './band.js';
+import { Band, SONGS, TITLES, TRACK_IDS, DRUMS, songFor, drumOf, breakOf, breakList } from './band.js';
 const SR = 44100, TAU = Math.PI * 2, STATES = ['menu', 'race', 'final', 'finish', 'roam', 'chase'], GRID = 3.9;   // GRID: seconds from the start of a race to "go" (sim.js)
 const SIN = new Float32Array(4097); for (let i = 0; i <= 4096; i++) SIN[i] = Math.sin(i / 4096 * TAU);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -226,21 +226,22 @@ export function createAudio(opt = {}) {
     const lim = c.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.18;
     const ws = c.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, a = Math.abs(x); cv[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.19 * Math.tanh((a - 0.7) / 0.19)); } ws.curve = cv;
     const trim = gain(0.8, ws); lim.connect(trim); ws.connect(c.destination);
-    G.master = gain(muted ? 0 : 1, lim); G.duck = gain(1, G.master); G.lp = c.createBiquadFilter(); G.lp.type = 'lowpass'; G.lp.frequency.value = 18000; G.lp.Q.value = 0.5; G.lp.connect(G.duck); G.music = gain(0.75 * musicVol, G.lp); G.fx = gain(1, G.master); G.drive = gain(0.58, G.master);
+    G.master = gain(muted ? 0 : 1, lim); G.duck = gain(1, G.master); G.lp = c.createBiquadFilter(); G.lp.type = 'lowpass'; G.lp.frequency.value = 18000; G.lp.Q.value = 0.5; G.lp.connect(G.duck); G.hs = c.createBiquadFilter(); G.hs.type = 'highshelf'; G.hs.frequency.value = 2400; G.hs.gain.value = 0; G.hs.connect(G.lp); G.music = gain(0.68 * musicVol, G.hs); G.fx = gain(1, G.master); G.drive = gain(0.58, G.master);
     if (opt.small ?? globalThis.STROM_SMALL) { // phone speakers cannot play bass: let its overtones carry the line, the ear fills in the rest
-      const lo = c.createBiquadFilter(), sh = c.createWaveShaper(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), k = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; k[i] = Math.tanh(x * 7 + 0.5) - Math.tanh(0.5); } sh.curve = k; sh.oversample = '2x';
-      lo.type = 'lowpass'; lo.frequency.value = 170; hp.type = 'highpass'; hp.frequency.value = 330; hp.Q.value = 0.8; lp.type = 'lowpass'; lp.frequency.value = 1500; G.lp.connect(lo); lo.connect(sh); sh.connect(hp); hp.connect(lp); lp.connect(gain(0.30, G.duck));
-      const pr = c.createBiquadFilter(); pr.type = 'highpass'; pr.frequency.value = 500; G.lp.connect(pr); pr.connect(gain(0.45, G.duck));
+      const lo = c.createBiquadFilter(), sh = c.createWaveShaper(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), k = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; k[i] = Math.tanh(x * 2.4 + 0.4) - Math.tanh(0.4); } sh.curve = k; sh.oversample = '2x';
+      lo.type = 'lowpass'; lo.frequency.value = 140; hp.type = 'highpass'; hp.frequency.value = 230; hp.Q.value = 0.7; lp.type = 'lowpass'; lp.frequency.value = 800; G.lp.connect(lo); lo.connect(sh); sh.connect(hp); hp.connect(lp); lp.connect(gain(0.34, G.duck));
+      const pr = c.createBiquadFilter(); pr.type = 'highpass'; pr.frequency.value = 500; G.lp.connect(pr); pr.connect(gain(0.12, G.duck));
     }
     // the street: hard early slaps from the house fronts, then a short dark tail
     const n = Math.round(c.sampleRate * 1.25), ir = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch), r = rng(500 + ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; lp += ((r() * 2 - 1) - lp) * (0.6 - 0.36 * t); d[i] = lp * Math.exp(-t / 0.24) * Math.min(1, t / 0.03) * 0.5; } for (let k = 0; k < 9; k++) { const p = Math.round((0.012 + 0.021 * k + 0.012 * r()) * c.sampleRate); for (let j = 0; j < 12; j++) d[p + j] += (k & 1 ? -1 : 1) * 0.16 * Math.exp(-k * 0.28) * (1 - j / 12); } }
-    const rev = c.createConvolver(); rev.buffer = ir; rev.connect(G.master); G.tun = gain(0, rev); G.drive.connect(G.tun); G.fx.connect(gain(0.16, rev)); G.base = 12;
+    const rev = c.createConvolver(); rev.buffer = ir; rev.connect(G.master); G.tun = gain(0, rev); G.drive.connect(G.tun); G.fx.connect(gain(0.16, rev)); G.base = 13;
   }
 
   /* ---- music: chunks glued sample to sample */
   const LOOK = 0.7;   // the worker sends a beat at a time, the page itself works in single sixteenths
-  function chunkFrom(b) { const k = b.render(inten); return ['m', 0, b.oL.slice(0, k), b.oR.slice(0, k)]; }
+  let boost = 0; const heat = () => Math.min(1, inten + 0.25 * boost);   // full power brings the last layers in
+  function chunkFrom(b) { const k = b.render(heat()); return ['m', 0, b.oL.slice(0, k), b.oR.slice(0, k)]; }
   function gotChunk(d) {
     const p = song; if (!p || d[1] !== p.id) return; if (p.pending) p.pending--; const n = d[2].length, sr = ctx.sampleRate; if (!n) return; p.len = n;
     if (d[4]) p.section = d[4];
@@ -249,14 +250,16 @@ export function createAudio(opt = {}) {
   }
   function pump(until) {
     const p = song; if (!p) return; const sr = ctx.sampleRate; let guard = offline ? 1e9 : wk ? 3 : 2;
-    while (guard-- > 0 && (p.end + p.pending * p.len) / sr < until) { p.pending++; if (wk) wk.postMessage({ q: 'need', id: p.id, inten }); else { const c = chunkFrom(band()); c[1] = p.id; c[4] = own.section; gotChunk(c); } }
+    while (guard-- > 0 && (p.end + p.pending * p.len) / sr < until) { p.pending++; if (wk) wk.postMessage({ q: 'need', id: p.id, inten: heat() }); else { const c = chunkFrom(band()); c[1] = p.id; c[4] = own.section; gotChunk(c); } }
   }
   let ids = 0;
   // which piece a state means, as one string: asking for the piece that already plays changes nothing
   const keyOf = s => ((SONGS[s.song].key + (s.tr || 0)) % 12 + 12) % 12, sig = (state, trk) => { const s = songFor(state, trk); return s ? s.song + (s.tr || 0) + (state === 'final' ? 'f' : '') : ''; };
   function switchTo(state, trk, cd, skip) {
     const s = songFor(state, trk); playing = sig(state, trk);
-    if (song && s && state === 'final' && song.track === trk && song.state === 'race') { song.state = state; song.key = keyOf(s); if (wk) wk.postMessage({ q: 'play', state, track: trk, hard: false, id: song.id }); else band().play(state, trk, false); return; }   // the band turns the page on the next beat
+    const drive = x => x === 'roam' || x === 'chase'; if (song && s && ((state === 'final' && song.track === trk && song.state === 'race') || (state === 'chase' && song.state !== 'menu' && song.state !== 'finish') || (drive(state) && drive(song.state)))) {   // the band turns the page itself, on the next bar line
+      const opt = { bar: 1, skip: state === 'roam' ? 1 : 0 }; song.state = state; song.track = trk; song.key = keyOf(s); song.dropAt = 0; if (wk) wk.postMessage({ q: 'play', state, track: trk, hard: false, id: song.id, opt }); else band().play(state, trk, false, opt); return;
+    }
     const t = now(); if (song) { const b = song.bus, f = skip ? 0.03 : state === 'off' ? 0.25 : state === 'finish' || state === 'chase' ? 0.05 : 0.14; b.gain.setValueAtTime(1, t); b.gain.setTargetAtTime(0, t, f); if (!offline) setTimeout(() => b.disconnect(), 1600); song = null; }
     if (!s) return;
     const lead = offline ? 0 : 0.06, opt = skip ? { skip: 1 } : cd > 1 ? { countdown: cd - lead } : undefined;   // the drop of a race piece lands on "go"
@@ -282,7 +285,7 @@ export function createAudio(opt = {}) {
     if (!o || !o.s) return; const t = now(), d = { k: key, s: o.s, g: o.g, p: o.p, n: o.n, out: o.out }; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, quick ? 0.004 : 0.05); dying.add(d);
     d.s.onended = () => { if (!dying.delete(d)) return; nLive -= d.n; d.s.disconnect(); d.g.disconnect(); if (d.p) d.p.disconnect(); }; d.s.stop(t + (quick ? 0.03 : 0.32)); o.s = o.g = o.p = o.par = null; o.v = 0; o.quiet = 0;
   }
-  function hush(quick) { for (let i = 0; i < 2; i++) motorOff(i, quick); for (const k in vs) letGo(k, vs[k], quick); }
+  function hush(quick) { if (boost) { boost = 0; G.hs.gain.setTargetAtTime(0, now(), 0.1); } for (let i = 0; i < 2; i++) motorOff(i, quick); for (const k in vs) letGo(k, vs[k], quick); }
   // effects that belong to the street (sirens, squeals, rain) end too; the sounds of the menus go on
   function endShots() { const t = now(); for (const q of shots) if (!KEEP.test(q.name)) { q.g.gain.cancelScheduledValues(t); q.g.gain.setTargetAtTime(0, t, 0.05); try { q.s.stop(t + 0.32); } catch (e) { } } }
   function close() { shut = true; if (G) { hush(); endShots(); } }
@@ -334,6 +337,7 @@ export function createAudio(opt = {}) {
       // expansion joints: front axle, rear axle
       if (sf === 'bridge' && !air && v > 2) { m.joint += v * e; if (m.joint > 13.5) { m.joint %= 13.5; const g = share * clamp(0.35 + v / 90, 0, 0.85), pan = two ? (i ? 0.4 : -0.4) : 0; sfx('joint', { vol: g, pan }); sfx('joint', { vol: g * 0.8, pan, delay: Math.min(0.3, 2.8 / v), rate: 1.07, twin: 1 }); } } else m.joint = 12;
     }
+    { const b = Math.max(st[0] ? M[0].boost : 0, st[1] ? M[1].boost : 0); if (Math.abs(b - boost) > 0.04 || (b < 0.01 && boost)) { boost = b < 0.01 ? 0 : b; G.hs.gain.setTargetAtTime(4 * boost, t, 0.09); } }   // and opens the top of the music at once
     if (Math.abs(tun - tunnel) > 0.02) { tunnel = tun; G.tun.gain.setTargetAtTime(tun * 0.75, t, 0.12); }
     const w = clamp((vMax - 22) / 45, 0, 1); voice('wind', loop('wind'), vMax > 25 ? w * w * 0.5 + 0.05 * w : 0, 0.75 + vMax * 0.007, G.drive);
     // the others: nearest ones only, doppler from how fast the gap changes, and air when they go by
@@ -368,7 +372,7 @@ export function createAudio(opt = {}) {
       asleep = false; wake(); follow();
     }),
     setMuted: safe(m => { muted = !!m; if (G) { const g = G.master.gain, t = now(); g.cancelScheduledValues(t); g.setTargetAtTime(muted ? 0 : 1, t, 0.03); } }),
-    setMusic: safe(v => { musicVol = clamp(num(v, 1), 0, 1); if (G) G.music.gain.setTargetAtTime(0.75 * musicVol * (held ? 0.6 : 1), now(), 0.05); }),
+    setMusic: safe(v => { musicVol = clamp(num(v, 1), 0, 1); if (G) G.music.gain.setTargetAtTime(0.68 * musicVol * (held ? 0.6 : 1), now(), 0.05); }),
     setCar: safe((i, id) => { if (!CAR[id] || (i !== 0 && i !== 1) || cars[i] === id) return; motorOff(i); cars[i] = id; }),
     suspend: safe(() => { asleep = true; if (G) { hush(true); G.drive.gain.cancelScheduledValues(now()); G.drive.gain.setValueAtTime(held ? 0 : 0.58, now()); } if (ctx && !offline && ctx.state === 'running') { const p = ctx.suspend(); if (p && p.catch) p.catch(() => {}); } }),
     resume: safe(() => { asleep = false; wake(); }), update: safe(update), sfx: safe(sfx),
@@ -381,7 +385,7 @@ export function createAudio(opt = {}) {
       want = state; track = trk; if (state === 'menu' || state === 'finish') { if (!shut) close(); } else if (state !== 'off') { if (shut) shutTill = -9; shut = false; if (cd > 1) shutTill = -9; } follow();
     }),
     // the pause menu: the music stays, far away behind a low-pass; the car falls silent. Use instead of suspend/resume
-    pause: safe(on => { on = !!on; if (on === held) return; held = on; if (!G) return; const t = now(); if (on) pausedAt = t; else siren += t - pausedAt; if (on) endShots(); G.lp.frequency.cancelScheduledValues(t); G.lp.frequency.setTargetAtTime(on ? 380 : 18000, t, on ? 0.12 : 0.2); G.music.gain.setTargetAtTime(0.75 * musicVol * (on ? 0.6 : 1), t, 0.15); G.drive.gain.setTargetAtTime(on ? 0 : 0.58, t, 0.06); if (!on) wake(); }),
+    pause: safe(on => { on = !!on; if (on === held) return; held = on; if (!G) return; const t = now(); if (on) pausedAt = t; else siren += t - pausedAt; if (on) endShots(); G.lp.frequency.cancelScheduledValues(t); G.lp.frequency.setTargetAtTime(on ? 380 : 18000, t, on ? 0.12 : 0.2); G.music.gain.setTargetAtTime(0.68 * musicVol * (on ? 0.6 : 1), t, 0.15); G.drive.gain.setTargetAtTime(on ? 0 : 0.58, t, 0.06); if (!on) wake(); }),
     // somebody leaves by a button: the street is silent at once and stays so while the curtain falls (or until the next race or drive begins)
     leave: safe(() => { if (G) { shutTill = now() + 1.5; hush(); endShots(); } }),
     titles: TITLES,
@@ -401,7 +405,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   const flush = (m, tag) => { for (const [k, v] of m) if (!sent.has(tag + k)) { sent.add(tag + k); postMessage([tag, k, v]); } };
   const work = () => { try { jobs[j](); } catch (e) { /* the page tries again when it needs it */ } j++; flush(fxBank, 'fx'); flush(loopBank, 'loop'); if (j < jobs.length) setTimeout(work, 0); else postMessage(['ready']); };
   self.onmessage = e => {
-    const d = e.data; if (d.q === 'init') { b = new Band(d.sr); let k = 0; const more = () => { try { drumOf(DRUMS[k], d.sr); } catch (e) { } if (++k < DRUMS.length) setTimeout(more, 0); }; setTimeout(more, 0); }   // the drum kit is made between two chunks, long before a race needs it
+    const d = e.data; if (d.q === 'init') { b = new Band(d.sr); let k = 0; const br = breakList(), more = () => { try { if (k < DRUMS.length) drumOf(DRUMS[k], d.sr); else breakOf(br[k - DRUMS.length][0], d.sr, +br[k - DRUMS.length][1]); } catch (e) { } if (++k < DRUMS.length + br.length) setTimeout(more, 4); }; setTimeout(more, 0); }   // the drum kit and the breaks are made between two chunks, long before a race needs it
     else if (d.q === 'play') b.play(d.state, d.track, d.hard, d.opt);
     else if (d.q === 'need') { const p = []; let n = 0; for (let i = 0; i < 4; i++) { const k = b.render(d.inten); p.push([b.oL.slice(0, k), b.oR.slice(0, k)]); n += k; } const l = new Float32Array(n), r = new Float32Array(n); let o = 0; for (const [x, y] of p) { l.set(x, o); r.set(y, o); o += x.length; } postMessage(['m', d.id, l, r, b.section], [l.buffer, r.buffer]); }
   };

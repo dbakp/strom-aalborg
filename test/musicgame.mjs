@@ -28,16 +28,16 @@ check('last lap: final, a tone higher', s, s.music === 'final' && s.song === rac
 await p.evaluate(() => { const R = STROM.race; for (const c of R.cars) if (c.human) c.prog = Math.max(c.prog, R.mode === 'knockout' ? 1e5 : R.total - 20); }); s = await until(s => s.game === 'end' && s.music === 'finish', 40000);
 check('results', s, s.game === 'end' && s.music === 'finish' && s.song === 'maal');
 await p.click('#eGar', { force: true }); s = await until(s => s.game === 'garage' && s.music === 'menu', 30000); check('back in the garage', s, s.game === 'garage' && s.music === 'menu' && s.song === 'garage');
-// free drive: the game still says "menu"; the audio hears that somebody drives
+// free drive
 await p.evaluate(() => { STROM.S.rh = 9; STROM.free(); }); s = await until(s => s.game === 'roam' && s.music === 'roam', 280000); check('free drive', s, s.game === 'roam' && s.music === 'roam' && (s.song === 'dag' || s.song === 'nat'));
 await p.evaluate(() => STROM_AUDIO.music('roam', { track: 'harbour' })); s = await until(s => s.song === 'nat', 5000); check('free drive at night (explicit)', s, s.song === 'nat');
-await p.evaluate(() => STROM_AUDIO.music('menu', { track: 'oldtown' })); s = await until(s => s.song === 'dag', 5000); check('free drive by day (as the game calls)', s, s.music === 'roam' && s.song === 'dag');
+await p.evaluate(() => STROM_AUDIO.music('roam', { track: 'oldtown' })); s = await until(s => s.song === 'dag', 5000); check('free drive by day', s, s.music === 'roam' && s.song === 'dag');
 // the police
 await p.evaluate(() => { const W = STROM.roam.watch; W.rest = 0; W.start('test'); }); s = await until(s => s.music === 'chase', 8000); check('police chase', s, s.music === 'chase' && s.song === 'jagt');
 await w(2500); s = await st(); check('chase holds', s, s.music === 'chase');
 await p.evaluate(() => STROM.roam.watch.end(true)); s = await until(s => s.music === 'roam', 8000); check('got away: back to free drive', s, s.music === 'roam');
 // music off and on
 await p.evaluate(() => STROM_AUDIO.music('off')); s = await until(s => s.music === 'off', 4000); check('music off', s, s.music === 'off');
-await p.evaluate(() => STROM_AUDIO.music('menu')); s = await until(s => s.music === 'roam', 4000); check('music on again', s, s.music === 'roam' && s.live < 60);
+await p.evaluate(() => STROM_AUDIO.music('roam')); s = await until(s => s.music === 'roam', 4000); check('music on again', s, s.music === 'roam' && s.live < 60);
 for (const n of ['newCar', 'rankUp', 'win', 'lose', 'go', 'count']) await p.evaluate(n => STROM_AUDIO.sfx(n), n); await w(400); s = await st(); check('stingers play', s, s.live < 60);
 console.log('errors', errs, 'failed checks', fails); await b.close(); process.exit(errs || fails ? 1 : 0);

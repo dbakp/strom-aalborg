@@ -16,7 +16,7 @@ const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 export function rng(s) { s = (s * 2654435761) >>> 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const SIN = new Float32Array(4098); for (let i = 0; i < 4098; i++) SIN[i] = Math.sin(i / 4096 * TAU);
 const BL = 64, tL = new Float32Array(BL), tR = new Float32Array(BL);
-const CEIL = 0.82;   // -1.7 dBFS sample peak, leaves room for peaks between samples
+const CEIL = 0.8;   // -1.9 dBFS sample peak, leaves room for peaks between samples
 
 /* ------------------------------------------------------------------ voices */
 // attack, decay to sustain, release after the note length; "off" is a quick choke for stolen voices
@@ -219,7 +219,7 @@ function drumKit(sr) {
     drive(o, dr); return tail(norm(drive(svf(gate(o, 0.09, room, 14, 7500), sr, 'lp', 14000), 1.3)), 0.02);
   };
   const clap = (sec, dec) => { const o = N(sec); for (const [at, g] of [[0, 0.75], [0.0085, 0.7], [0.0175, 0.85], [0.028, 1]]) { const last = at === 0.028; mix(o, env(svf(noise(0.4, 20 + at * 1000), sr, 'bp', 1250, 0.85), t => Math.exp(-t / (last ? dec : 0.005))), g, at); mix(o, env(svf(noise(0.4, 60 + at * 1000), sr, 'bp', 3400, 0.8), t => Math.exp(-t / (last ? dec * 0.55 : 0.003))), g * 0.6, at); } svf(o, sr, 'hp', 560); return tail(norm(drive(gate(drive(o, 1.8), 0.1, 0.5, 15, 6000), 1.4)), 0.03); };
-  const hat = (sec, dec, seed) => { const o = metal(sec, 22, 4200, 15500, dec, seed); const nz = env(svf(noise(sec, seed + 1), sr, 'hp', 7500), t => Math.exp(-t / (dec * 0.8))); mix(o, nz, 2.2); svf(o, sr, 'hp', 6200, 0.9); for (let i = 0; i < 24 && i < o.length; i++) o[i] *= i / 24; return tail(norm(o), 0.01); };
+  const hat = (sec, dec, seed) => { const o = metal(sec, 34, 4200, 15500, dec, seed); const nz = env(svf(noise(sec, seed + 1), sr, 'hp', 7500), t => Math.exp(-t / (dec * 0.8))); mix(o, nz, 4.5); svf(o, sr, 'hp', 6200, 0.9); for (let i = 0; i < 24 && i < o.length; i++) o[i] *= i / 24; return tail(norm(o), 0.01); };
   const K = {};
   // kicks: drum and bass (short, knocky), house (round, long), half-time (deep thump), breaks (dry)
   K.kD = () => kick(230, 53, 0.026, 0.105, 0.55, 3.2, 0.34, 900);
@@ -238,7 +238,7 @@ function drumKit(sr) {
   K.hc2 = () => hat(0.1, 0.014, 37);
   K.ho = () => hat(0.5, 0.16, 41);
   K.sh = () => { const o = svf(svf(noise(0.14, 51), sr, 'hp', 5200), sr, 'lp', 11500); env(o, t => Math.min(1, t / 0.012) * Math.exp(-Math.max(0, t - 0.012) / 0.03)); return tail(norm(o), 0.01); };
-  K.rd = () => { const o = metal(1.5, 26, 2900, 13000, 0.5, 61); mix(o, env(svf(noise(0.05, 62), sr, 'hp', 6000), t => Math.exp(-t / 0.005)), 2.5); svf(o, sr, 'hp', 3200); return tail(norm(o), 0.2); };
+  K.rd = () => { const o = metal(1.5, 44, 2900, 14000, 0.4, 61); mix(o, env(svf(noise(1.5, 63), sr, 'hp', 5000), t => Math.exp(-t / 0.3)), 1.2); mix(o, env(svf(noise(0.05, 62), sr, 'hp', 6000), t => Math.exp(-t / 0.005)), 2.5); svf(o, sr, 'hp', 3200); return tail(norm(o), 0.2); };
   K.cr = () => { const o = metal(2.6, 44, 2300, 15000, 0.85, 71); mix(o, env(svf(noise(2.6, 72), sr, 'hp', 4200), t => Math.exp(-t / 0.5)), 5); svf(o, sr, 'hp', 2400); for (let i = 0; i < 40; i++) o[i] *= i / 40; return tail(norm(o), 0.5); };
   K.tH = () => tail(norm(drive(mix(sweep(0.4, 290, 185, 0.03, 0.13, 0.005, 200), click(0.3, 1500)), 1.5)), 0.03);
   K.tM = () => tail(norm(drive(mix(sweep(0.5, 215, 132, 0.035, 0.16, 0.005, 200), click(0.3, 1500)), 1.5)), 0.03);
@@ -266,6 +266,8 @@ const BREAKS = {
   brC: { k: 'X..x..X...x..x..X..x..x..x..x...', s: '....X.......X...x...X.....x.X...', g: '.i...i.o.i.....o.....i.o...i...o', h: 'x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.', o: '......x...............x.........', push: 0.2, kit: ['kB', 'sB'], rate: 1.06 },
 };
 const breaks = new Map();
+// which breaks the pieces use, at which speed: the worker records them ahead of time
+export const breakList = () => { const l = new Set(); for (const k in SONGS) for (const q in SONGS[k].sec) for (const p of SONGS[k].sec[q].parts) if (p.k === 'L') l.add(p.i + ':' + SONGS[k].bpm); return [...l].map(x => x.split(':')); };
 export function breakOf(name, sr, bpm) {
   const id = name + sr + ':' + bpm; let b = breaks.get(id); if (b) return b; const P = BREAKS[name], st = sr * 15 / bpm, n = Math.round(st * 32), T = Math.round(sr * 0.3), l = new Float32Array(n + T), r = new Float32Array(n + T), rnd = rng(77 + name.charCodeAt(2)), V = { X: 1, x: 0.72, o: 0.42, i: 0.22 };
   const put = (d, at, g, pan) => { const x = drumOf(d, sr), rate = P.rate * (0.985 + 0.03 * rnd()), gl = g * (1 - pan), gr = g * (1 + pan); for (let i = 0, p = 0; p < x.length - 1 && at + i < l.length; i++, p += rate) { if (at + i < 0) continue; const k = p | 0, v = x[k] + (x[k + 1] - x[k]) * (p - k); l[at + i] += v * gl; r[at + i] += v * gr; } };
@@ -276,7 +278,7 @@ export function breakOf(name, sr, bpm) {
   let e = 0; const ka = 1 - Math.exp(-1 / (0.002 * sr)), kr = 1 - Math.exp(-1 / (0.07 * sr)); for (let i = 0; i < l.length; i++) { const m = Math.max(Math.abs(l[i]), Math.abs(r[i])); e += (m - e) * (m > e ? ka : kr); const g = 2.6 / (0.35 + e * 2.2); l[i] = Math.tanh(l[i] * g * 0.62); r[i] = Math.tanh(r[i] * g * 0.62); }
   for (let i = 0; i < T; i++) { const q = 1 - i / T; l[i] += l[n + i] * q; r[i] += r[n + i] * q; }   // what rings over the end belongs to the beginning
   let m = 1e-9; for (let i = 0; i < n; i++) m = Math.max(m, Math.abs(l[i]), Math.abs(r[i])); const L = new Float32Array(n + 1), R = new Float32Array(n + 1); for (let i = 0; i <= n; i++) { L[i] = l[i % n] / m; R[i] = r[i % n] / m; }
-  if (breaks.size > 5) breaks.delete(breaks.keys().next().value); breaks.set(id, b = { l: L, r: R, st }); return b;
+  if (breaks.size > 11) breaks.delete(breaks.keys().next().value); breaks.set(id, b = { l: L, r: R, st }); return b;
 }
 
 /* ------------------------------------------------------------------ harmony helpers: everything is written in scale degrees */
@@ -317,17 +319,17 @@ export class Band {
     this.T3 = [0.26, 0.2, 0.09]; this.G3 = [0.82, 1.08, 0.74]; this.trim = 1;
     this.air = [0, 0]; this.mb = new Float64Array(12); this.me = [0.05, 0.05, 0.05]; this.mg = [1, 1, 1];
     for (const k of ['bL', 'bR', 'fL', 'fR']) this[k] = new Float32Array(M); this.be = 0;   // drum bus, effects bus
-    this.sw = new Float64Array(8); this.gg = 1; this.tn = Math.ceil(sr * 2); this.tl = new Float32Array(this.tn); this.tr2 = new Float32Array(this.tn); this.tw = 0; this.tp = -1;   // sweeps over the whole mix, gaps, the tape
+    this.sw = new Float64Array(8); this.tn = Math.ceil(sr * 2); this.tl = new Float32Array(this.tn); this.tr2 = new Float32Array(this.tn); this.tw = 0; this.tp = -1;   // sweeps over the whole mix, gaps, the tape
   }
   // state: menu, race, final, finish, roam, chase. opt.countdown: seconds until the race starts, the drop lands there
   play(state, track, hard, opt) { const s = songFor(state, track); this.turn = opt && opt.bar ? 16 : 4; this.next = s ? { s: prep(SONGS[s.song]), o: s, cd: opt && opt.countdown, skip: opt && opt.skip } : null; this.hard = !!hard; if (!s) this.stop(); }
   stop() { this.song = null; this.next = null; this.wipe(); }
-  wipe() { for (const k in this.ch) this.ch[k].vo.length = 0; this.dl.fill(0); this.dr.fill(0); this.rb.fill(0); this.fs.fill(0); this.pd.fill(0); for (const a of this.ap) a.b.fill(0); this.sc.length = 0; this.sw.fill(0); this.gg = 1; this.tp = -1; }
+  wipe() { for (const k in this.ch) this.ch[k].vo.length = 0; this.dl.fill(0); this.dr.fill(0); this.rb.fill(0); this.fs.fill(0); this.pd.fill(0); for (const a of this.ap) a.b.fill(0); this.sc.length = 0; this.sw.fill(0); for (const k in this.ch) this.ch[k].gg = 1; this.tp = -1; }
   get key() { return this.song ? (this.song.key + this.tr + 120) % 12 : 2; }
   get section() { return this.song ? this.form[this.si] : ''; }
   chan(n) {
     let c = this.ch[n]; if (c) return c; const P0 = INS[n] || KIT.chan[n]; if (!P0) throw new Error('no instrument ' + n); const P = shapeOf(P0);
-    return this.ch[n] = { n, P, cut: 1, last: 0, lastEnd: -9, vo: [], z: [0, 0, 0, 0], grp: P.grp || 'music', drum: n === 'snare' || n === 'hats' || n === 'perc' || n === 'brk', q: new Float64Array(16), w: 0, dl: P.post && P.post.cho ? [new Float32Array(2048), new Float32Array(2048)] : null };
+    return this.ch[n] = { n, P, cut: 1, gg: 1, last: 0, lastEnd: -9, vo: [], z: [0, 0, 0, 0], grp: P.grp || 'music', drum: n === 'snare' || n === 'hats' || n === 'perc' || n === 'brk', q: new Float64Array(16), w: 0, dl: P.post && P.post.cho ? [new Float32Array(2048), new Float32Array(2048)] : null };
   }
   note(inst, m, len, vel, delay, who) {
     const c = this.chan(inst), P = c.P, spb = this.sl / this.sr, now = this.clock + delay / this.sr; let from = 0;
@@ -401,12 +403,12 @@ export class Band {
     this.frac += this.sl; const n = this.n = Math.floor(this.frac); this.frac -= n; this.spb = this.sl * 4; this.beat0 = this.bar * 4 + this.step / 4;
     this.events();
     const { oL, oR, cL, cR, rI, dI, duck } = this; oL.fill(0, 0, n); oR.fill(0, 0, n); rI.fill(0, 0, n); dI.fill(0, 0, n); const { bL, bR, fL, fR } = this; bL.fill(0, 0, n); bR.fill(0, 0, n); fL.fill(0, 0, n); fR.fill(0, 0, n);
-    const sect = s.sec[this.form[this.si]], left = sect.bars * 16 - (this.bar * 16 + this.step), hush = sect.gap && left <= sect.gap ? 0 : 1; let gg = this.gg;
+    const sect = s.sec[this.form[this.si]], left = sect.bars * 16 - (this.bar * 16 + this.step), quiet = sect.gap && left <= sect.gap; let holeM = quiet, holeD = quiet; if (sect.holes) for (const [b, from, to, who] of sect.holes) if (b === this.bar && this.step >= from && this.step < to) { if (who === 'd') holeD = true; else holeM = true; }   // moments when the band or the drummer holds its breath
     // sidechain: every kick pushes the music down for a moment
     { let q = this.since; const Q = this.sc, p0 = this.pos, rel = (s.scRel || 0.4) * this.spb / sr; let j = 0; for (let i = 0; i < n; i++) { while (j < Q.length && Q[j] <= p0 + i) { q = 0; j++; } duck[i] = q < 0.004 ? q / 0.004 : q < 0.03 ? 1 : q < rel ? (z => z * z * (3 - 2 * z))(1 - (q - 0.03) / (rel - 0.03)) : 0; q += 1 / sr; } Q.splice(0, j); this.since = q; }
     const race = this.fix === undefined;
     for (const k in this.ch) {
-      const c = this.ch[k], P = c.P; if (!c.vo.length) continue; cL.fill(0, 0, n); cR.fill(0, 0, n);
+      const c = this.ch[k], P = c.P; if (!c.vo.length) { c.gg = 1; continue; } cL.fill(0, 0, n); cR.fill(0, 0, n);
       let w = 0; for (let i = 0; i < c.vo.length; i++) if (c.vo[i].render(cL, cR, n)) c.vo[w++] = c.vo[i]; c.vo.length = w;
       if (this.stem && !this.stem.includes(k)) continue;
       const lift = P.lift && race ? P.lift[0] + (P.lift[1] - P.lift[0]) * this.it : 1, vol = P.vol * lift, scA = P.sc || 0, rev = P.rev || 0, dly = P.dly || 0, dr = P.drive || 0, dn = dr ? 1 / Math.tanh(dr) : 1, hp = P.hp ? 1 - Math.exp(-TAU * P.hp / sr) : 0, mono = !!P.center; const z = c.z;
@@ -414,10 +416,10 @@ export class Band {
       if (hp) { let [a, b, d, e] = z; for (let i = 0; i < n; i++) { let x = cL[i], y = cR[i]; a += (x - a) * hp; x -= a; b += (y - b) * hp; y -= b; d += (x - d) * hp; x -= d; e += (y - e) * hp; y -= e; cL[i] = x; cR[i] = y; } z[0] = a; z[1] = b; z[2] = d; z[3] = e; }
       if (dr) for (let i = 0; i < n; i++) { cL[i] = Math.tanh(cL[i] * dr) * dn; cR[i] = Math.tanh(cR[i] * dr) * dn; }
       if (P.post) this.insert(c, P.post, cL, cR, n);
-      const A = k === 'fx' ? fL : c.drum ? bL : oL, B = k === 'fx' ? fR : c.drum ? bR : oR; let h = k === 'fx' ? 1 : gg; const hs = k === 'fx' ? 0 : 1 / (0.004 * sr);
+      const A = k === 'fx' ? fL : c.drum ? bL : oL, B = k === 'fx' ? fR : c.drum ? bR : oR; let h = c.gg; const hush = k === 'fx' ? 1 : (c.drum || k === 'kick' ? holeD : holeM) ? 0 : 1, hs = k === 'fx' ? 0 : 1 / (0.004 * sr);
       for (let i = 0; i < n; i++) { if (hs && h !== hush) h = hush ? Math.min(1, h + hs) : Math.max(0, h - hs); const g = vol * (1 - scA * duck[i]) * h, x = cL[i] * g, y = cR[i] * g; A[i] += x; B[i] += y; if (rev || dly) { const m = (x + y) * 0.5; rI[i] += m * rev; dI[i] += m * dly; } }
+      c.gg = h;
     }
-    this.gg = hush ? Math.min(1, gg + n / (0.004 * sr)) : Math.max(0, gg - n / (0.004 * sr));
     // drum bus: the drums as they are, plus the same drums squeezed flat underneath: loud between the hits, not louder on them
     { let e = this.be; const ka = 1 - Math.exp(-1 / (0.0015 * sr)), kr = 1 - Math.exp(-1 / (0.06 * sr)), am = (s.squash === undefined ? 0.5 : s.squash) * 0.34; for (let i = 0; i < n; i++) { const x = bL[i], y = bR[i], ax = Math.abs(x), ay = Math.abs(y), m = ax > ay ? ax : ay; e += (m - e) * (m > e ? ka : kr); const g = 3.2 / (0.16 + e * 3.2) * am; oL[i] += x + Math.tanh(x * g); oR[i] += y + Math.tanh(y * g); } this.be = e < 1e-9 ? 0 : e; }
     // delay: dotted eighths bouncing left and right, band-limited in the loop

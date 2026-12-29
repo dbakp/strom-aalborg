@@ -37,7 +37,7 @@ export const INS = {
   grit: { v: 'syn', uni: 3, det: 11, spread: 0.5, cut: 2600, q: 0.7, env: 0.8, fd: 0.06, fs: 0.4, noise: 0.05, a: 0.002, d: 0.35, s: 0.8, r: 0.03, vol: 0.155, hp: 120, drive: 4.2, post: { f: { t: 'lp', cut: 3600, q: 0.9, lfo: 0.4, lb: 0.125 }, cho: 0.5 }, sc: 0.7, rev: 0.06, poly: 5, lift: [0.75, 1.08], iv: 0.4 },
   // harmony
   super: { v: 'syn', uni: 7, det: 24, spread: 1, cut: 5200, q: 0.55, env: 0.9, fd: 0.3, fs: 0.5, a: 0.004, d: 0.4, s: 0.8, r: 0.1, vol: 0.15, hp: 170, drive: 1.1, sc: 0.95, rev: 0.22, dly: 0.05, iv: 0.8, poly: 5, lift: [0.75, 1.05] },
-  pad: { v: 'syn', uni: 5, det: 19, spread: 1, cut: 900, q: 0.5, lfo: 0.7, lb: 0.0625, a: 0.25, d: 1, s: 0.9, r: 0.6, vol: 0.15, hp: 180, post: { cho: 0.45 }, sc: 0.8, rev: 0.4, poly: 5 },
+  pad: { v: 'syn', uni: 5, det: 19, spread: 1, cut: 900, q: 0.5, lfo: 0.7, lb: 0.0625, a: 0.25, d: 1, s: 0.9, r: 0.6, vol: 0.15, hp: 180, post: { cho: 0.2 }, sc: 0.8, rev: 0.4, poly: 5 },
   gated: { v: 'syn', uni: 5, det: 21, spread: 1, cut: 2200, q: 0.8, a: 0.003, d: 0.1, s: 0.85, r: 0.03, vol: 0.13, hp: 220, post: { f: { t: 'lp', cut: 900, q: 1.2, lfo: 2.4, lb: 0.0625 } }, sc: 0.8, rev: 0.25, dly: 0.1, poly: 5, iv: 0.9, lift: [0.7, 1.1] },
   stab: { v: 'syn', uni: 5, det: 22, spread: 0.9, cut: 900, q: 1.3, env: 3.2, fd: 0.085, a: 0.002, d: 0.17, s: 0, r: 0.08, vol: 0.2, hp: 210, drive: 1.5, sc: 0.6, rev: 0.32, dly: 0.24, iv: 0.8, poly: 5, lift: [0.75, 1.1] },
   // the old warehouse sound: five wide saws whose pitch falls into place
@@ -83,23 +83,25 @@ const floor = (sn = 'cl') => ({
 // what a build is made of: a kick that doubles, a roll that tightens, everything thins out from below, then nothing, then the drop
 const build = (k, s, n = 8) => [D(k, 'X...X...X...X...', 0.9, { per: 8, on: n > 4 ? [0, 1, 2, 3] : [0, 1] }), n > 4 && D(k, 'X.X.X.X.X.X.X.X.', 0.75, { per: 8, on: [4, 5] }), R(s, Math.min(4, n), 0.75)];
 const RISE = n => ({ rise: Math.min(4, n), rev: 0.7, hpf: [22, 330], gap: 2 }), DROP = { crash: 1, imp: 0.9, dn: 0.8, fall: 2 };
+// where in sixteen bars the band stops for a beat and leaves the drums alone (m), or the drums stop and leave the bass alone (d)
+const HOLE = [[7, 12, 16, 'm'], [11, 12, 16, 'd'], [15, 8, 16, 'm']], HOLE2 = [[3, 14, 16, 'd'], [7, 8, 16, 'm'], [15, 12, 16, 'd']], OPEN = ['reese', 'neuro', 'wob', 'ebass', 'knock', 'grit'];
 
 /* the shape of a race. pre is the countdown: its last sixteenth ends on "go" and the first drop lands there */
 function race(o) {
-  const { d, pa, pb = pa, k, s, bassA, bassB, chA = [], chB = [], hookA, hookB, pads = [], arp = [], soft = [], pp = [pb[pb.length - 1]], x = {} } = o, cl = m => ({ cut: Object.fromEntries((o.open || ['riff', 'gated', 'arp', 'pluck']).map(i => [i, m])) });
+  const { d, pa, pb = pa, k, s, bassA, bassB, chA = [], chB = [], hookA, hookB, pads = [], arp = [], soft = [], pp = [pb[pb.length - 1]], x = {} } = o, op = (a, b) => ({ cut: Object.fromEntries(OPEN.map(i => [i, [a, b]])) }), ho = o.holes || HOLE, ho2 = o.holes2 || HOLE2, cl = m => ({ cut: Object.fromEntries((o.open || ['riff', 'gated', 'arp', 'pluck']).map(i => [i, m])) });
   return {
     fix: undefined, loop: 1, swing: 0, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'A3', 'B3', 'brk2', 'bld2'], fin: ['fin', 'B2', 'A3', 'B3', 'A2'], ...o.song,
     sec: {
       pre: S(4, pp, [pads, and({ per: 4, on: [1, 2, 3] }, arp), D(k, 'X...X...X...X...', 0.9, { per: 4, on: [0, 1, 2] }), D('hc', 'x.x.x.x.x.x.x.x.', 0.8), R(s, 2, 0.8), B('climb', ['0---------------', '----------------', '----------------', '----------------'], 0.9, { oct: 36 })], { rise: 3, rev: 0.6, gap: 2, hpf: [25, 260], ...cl([0.4, 2]) }),
-      A: S(16, pa, [d.a, d.cut, d.hot, d.tom, bassA, chA, and(late, hookA), arp], { ...DROP, ...x.A }),
-      A2: S(16, pa, [d.b, d.cut2, d.hot, d.tom, bassA, chA, hookA, and(late, arp)], { crash: 0.7, ...x.A2 }),
+      A: S(16, pa, [d.a, d.cut, d.hot, d.tom, bassA, chA, and(late, hookA), arp], { ...DROP, holes: ho, ...op(0.65, 1.5), ...x.A }),
+      A2: S(16, pa, [d.b, d.cut2, d.hot, d.tom, bassA, chA, hookA, and(late, arp)], { crash: 0.7, holes: ho2, ...op(0.9, 1.8), ...x.A2 }),
       brk: S(8, pb, [pads, soft, D('gk', 'X...X...X...X...'), arp, and(four, D('hc', 'x.o.x.o.x.o.x.o.', 0.6))], { fall: 2, rev: 0.6, imp: 0.6, lpf: [900, 9000], ...x.brk }),
       bld: S(8, pa, [pads, hookA, arp, build(k, s), B('climb', ['0---------------', '----------------', '----------------', '----------------'], 1, { oct: 36, per: 8, on: [4, 5, 6, 7] })], { ...RISE(8), ...cl([0.5, 2.6]) }),
-      B: S(16, pb, [d.b, d.cut, d.hot, d.tom, bassB, chB, and(late, hookB)], { ...DROP, ...x.B }),
-      B2: S(16, pb, [d.a, d.cut2, d.hot, bassB, chB, hookB, arp], { crash: 0.8, ...x.B2 }),
+      B: S(16, pb, [d.b, d.cut, d.hot, d.tom, bassB, chB, and(late, hookB)], { ...DROP, holes: ho, ...op(0.7, 1.5), ...x.B }),
+      B2: S(16, pb, [d.a, d.cut2, d.hot, bassB, chB, hookB, arp], { crash: 0.8, holes: ho2, ...op(0.9, 1.8), ...x.B2 }),
       brg: S(8, pa, [d.half || d.a, d.tom, pads, arp, bassA.slice(0, 1), D('sh', 'x.xxx.xxx.xxx.xx', 0.7)], { fall: 2, rev: 0.6, stop: 8, ...x.brg }),
-      A3: S(16, pa, [d.a, d.cut2, d.hot, d.tom, bassA, chA, chB.slice(0, 1), hookA, arp], { ...DROP, ...x.A }),
-      B3: S(16, pb, [d.b, d.cut, d.hot, d.tom, bassB, chB, chA.slice(0, 1), hookB, and(late, hookA)], { crash: 0.8, imp: 0.6, ...x.B }),
+      A3: S(16, pa, [d.a, d.cut2, d.hot, d.tom, bassA, chA, chB.slice(0, 1), hookA, arp], { ...DROP, holes: ho2, ...op(0.9, 1.9), ...x.A }),
+      B3: S(16, pb, [d.b, d.cut, d.hot, d.tom, bassB, chB, chA.slice(0, 1), hookB, and(late, arp)], { crash: 0.8, imp: 0.6, holes: ho, ...op(1, 2), ...x.B }),
       brk2: S(8, pa, [pads, soft, arp, D('gk', 'X...X...X...X...'), D('snp', '........x.......', 0.7)], { fall: 2, rev: 0.5, imp: 0.6, lpf: [1400, 7000], ...x.brk }),
       bld2: S(8, pb, [pads, hookB, build(k, s), arp, B('climb', ['0---------------', '----------------', '----------------', '----------------'], 1, { oct: 36, per: 8, on: [4, 5, 6, 7] })], { ...RISE(8), ...cl([0.5, 2.6]) }),
       fin: S(2, pp, [pads, R(s, 2, 0.9), D(k, 'X...X...X...X...', 1), arp], { rise: 2, rev: 0.7, gap: 2, crash: 0.8, hpf: [25, 220] }),
@@ -141,7 +143,7 @@ const gammelby = (() => {
   const ra = ['..0-0-..0--.7-0-', '..0-0-..0--.4-2-'], rb = ['0--.0-..0-7-..0-', '..0-..0-4--.2-0.'];
   return race({ d, k: 'kB', s: 'sB', pa: ['0+7', '0+7', '3', '0+7'], pb: ['5', '6', '0+7', '0+7'], pp: ['6'],
     song: { vol: 1, trim: 0.741, bpm: 170, key: 11, scale: 'dorian', reg: 54, bl: 30, cr: 2, scRel: 0.3, rev: 1.5, squash: 0.7 },
-    bassA: [B('sub', ra), B('reese', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('reese', rb, 0.95, { oct: 12 }), B('neuro', ['............0-0.', '......0-0.......'], 0.8, { oct: 12, min: 0.4 })],
+    bassA: [B('sub', ra, 1.3), B('reese', ra, 1, { oct: 12 })], bassB: [B('sub', rb, 1.3), B('reese', rb, 0.95, { oct: 12 }), B('neuro', ['............0-0.', '......0-0.......'], 0.8, { oct: 12, min: 0.4 })],
     chA: [C('stab', ['x..x..x.........', '..........x..x..'], 1.15)], chB: [C('stab', ['x..x..x...x..x..', '................'], 1.15), C('pad', HOLD2, 0.8)],
     hookA: [M('hoov', '0:6 .:2 0:2 3:2 .:4 | 0:6 .:2 -1:4 .:4', 0.8)], hookB: [M('hoov', '4:4 .:2 4:2 5:2 4:2 .:4 | 2:4 .:2 2:2 0:6 .:2', 0.8)],
     arp: [A('pluck', ['0..1..2...1..0..', '..3..2..1...0...'], 0.7, { min: 0.4, oct: 12 })], pads: [C('pad', HOLD2, 1.1), C('gated', ['x..x..x.x..x..x.'], 0.7)], soft: [B('sub', ROOT2, 0.8), L('brA', ['0-------8-------', 'G-------O-------'], 0.55), C('stab', ['x..x..x.........', '................'], 0.8)] });
@@ -182,7 +184,7 @@ const vestby = (() => {
   const d = { a: [L('brC', ['0-------8-------', 'G-------O-------'], 1.15, N4), L('brC', '0---4-4-8---c-cc', 1.15, F4), D('kB', ['X..x..X...x..x..', 'X..x..x..x..x...']), D('sB', '....X.......X...'), D('ho', 'x...x...x...x...', 0.8)], b: [L('brC', ['0---4---6-6-c---', 'G---4---O---e-ee'], 1.15, N4), L('brC', '4-4-c-c-4444SSSS', 1.15, F4), D('kH', 'X...X...X...X...'), D('sB', '....X.......X...'), D('ho', '..x...x...x...x.')],
     cut: [], cut2: [], hot: [D('cr', 'x...............', 0.5, { min: 0.6, per: 4, on: [0] }), D('rd', 'x.x.x.x.x.x.x.x.', 0.9, { min: 0.6 }), D('hc2', '.o.o.o.o.o.o.o.o', 1, { min: 0.4 })], tom: [D('tH', '........x.x.....', 0.9, F8), D('tM', '...........xx...', 0.9, F8), D('tL', '.............xxx', 0.9, F8)] };
   const ra = ['00.00.00.00.0070', '00.00.00.00.7.40'], rb = ['0--0--0---..0-2-', '0--0--0-4-..2-0-'];
-  return race({ d, k: 'kB', s: 'sB', pa: ['0+p', '0+p', '5+p', '6+p'], pb: ['0+p', '3+p', '5+p', '4+p'], pp: ['4+p'], open: ['grit', 'riff', 'arp'],
+  return race({ d, holes: [[3, 8, 16, 'd'], [7, 8, 16, 'm'], [11, 12, 16, 'd'], [15, 4, 16, 'm']], k: 'kB', s: 'sB', pa: ['0+p', '0+p', '5+p', '6+p'], pb: ['0+p', '3+p', '5+p', '4+p'], pp: ['4+p'], open: ['grit', 'riff', 'arp'],
     song: { vol: 1, trim: 0.759, bpm: 134, key: 2, scale: 'minor', reg: 50, bl: 29, cr: 2, scRel: 0.4, rev: 1.3, squash: 0.8 },
     bassA: [B('sub', ra, 0.9), B('ebass', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('reese', rb, 0.95, { oct: 12 })],
     chA: [C('grit', ['x--x--x---..x-x-', 'x--x--x-........'])], chB: [C('grit', ['x-----x-x-----x-', 'x-----x-x-x-x-x-']), C('super', HOLD2, 0.4, { min: 0.5 })],
@@ -216,11 +218,11 @@ const garage = (() => {
       v1: S(16, pa, [kick, sn, hats, oh, b8, pad, and(late, hook, snp)], { imp: 0.6, dn: 0.5, crash: 0.5 }),
       v2: S(16, pb, [kick, sn, hats, oh, snp, b9, pad, hook, arp], { crash: 0.5 }),
       bld: S(8, pa, [pad, gate, arp, D('kT', 'X...X...X...X...', 0.8, { per: 8, on: [0, 1, 2, 3] }), R('sH', 4, 0.6), hats], { ...RISE(8), cut: { gated: [0.6, 2.2], arp: [0.6, 2] } }),
-      drop: S(16, pa, [kick, sn, hats, oh, snp, B('b808', ['0-------..0-..0-', '0-----..4---2-0-']), B('wob', ['0-------..0-..0-', '0-----..4---2-0-'], 0.7, { oct: 12 }), C('super', ['x---..x---..x---', '................'], 0.8), and(late, hook)], { crash: 0.8, imp: 0.8, dn: 0.7, fall: 2 }),
+      drop: S(16, pa, [kick, sn, hats, oh, snp, B('b808', ['0-------..0-..0-', '0-----..4---2-0-']), B('wob', ['0-------..0-..0-', '0-----..4---2-0-'], 0.7, { oct: 12 }), C('super', ['x---..x---..x---', '................'], 0.8), and(late, hook)], { crash: 0.8, imp: 0.8, dn: 0.7, fall: 2, holes: HOLE }),
       brk: S(8, pb, [pad, pump, C('keys', ['x-----x---------', '..........x-----']), D('sh', '..x...x...x...x.', 0.7), D('snp', '........x.......', 0.8), B('b808', ROOT2, 0.7)], { fall: 2, rev: 0.6, lpf: [1200, 9000] }),
       v3: S(16, pb, [D('kT', ['X..x......x.....', 'X.....x...x..x..'], 0.95), sn, hats, oh, b9, L('brC', ['........4-------', '........4-----e-'], 0.35), pad, gate, and(late, hook)], { imp: 0.5, crash: 0.5 }),
       bld2: S(8, pb, [pad, gate, hook, R('sH', 4, 0.6), D('kT', 'X...X...X...X...', 0.8, { per: 8, on: [0, 1, 2, 3, 4, 5] })], { ...RISE(8), cut: { gated: [0.6, 2.2] } }),
-      drop2: S(16, pa, [D('kT', ['X..x......x.....', 'X.....x...x..x..'], 0.95), sn, hats, oh, snp, b9, B('neuro', ['0---....0---..2-', '..0---..4---2-0-'], 0.6, { oct: 12 }), C('super', ['x---..x---..x---', '........x-----x-'], 0.8), arp, hook], { crash: 0.8, imp: 0.8, dn: 0.7, fall: 2 }),
+      drop2: S(16, pa, [D('kT', ['X..x......x.....', 'X.....x...x..x..'], 0.95), sn, hats, oh, snp, b9, B('neuro', ['0---....0---..2-', '..0---..4---2-0-'], 0.6, { oct: 12 }), C('super', ['x---..x---..x---', '........x-----x-'], 0.8), arp, hook], { crash: 0.8, imp: 0.8, dn: 0.7, fall: 2, holes: HOLE }),
       out: S(8, pa, [pad, pump, arp, hats, B('b808', ROOT2, 0.8)], { crash: 0.5, stop: 8, cut: { arp: [1.4, 0.6] } }),
     },
   };
@@ -239,11 +241,11 @@ const dag = (() => {
       v1: S(16, pa, [kick, cl, hats, bass, ep, pad, and(late, arp)], { crash: 0.7, imp: 0.5 }),
       v2: S(16, pa, [kick, cl, hats, rim, d.tom, bass, ep, stab, arp, and(late, hook)], { crash: 0.6, stop: 4 }),
       bld: S(8, pa, [pad, arp, ep, build('kH', 'cl')], { ...RISE(8), cut: { arp: [0.6, 2.4], pad: [1, 2.4] } }),
-      drop: S(16, pa, [kick, cl, hats, d.hot, d.tom, run, sup, arp, and(late, hook)], { crash: 0.9, imp: 0.8, dn: 0.6, fall: 2 }),
+      drop: S(16, pa, [kick, cl, hats, d.hot, d.tom, run, sup, arp, and(late, hook)], { crash: 0.9, imp: 0.8, dn: 0.6, fall: 2, holes: HOLE2 }),
       brk: S(8, pb, [pad, ep, D('gk', 'X...X...X...X...'), rim, B('sub', ROOT2, 0.7), D('snp', '....x.......x...')], { fall: 2, rev: 0.5, lpf: [900, 10000] }),
       v3: S(16, pb, [kick, cl, hats, rim, bass, C('keys', ['x-----x---..x---', '......x---......'], 1.2), pad, arp], { crash: 0.7, imp: 0.5 }),
       bld2: S(8, pb, [pad, hook, arp, build('kH', 'cl')], { ...RISE(8), cut: { arp: [0.6, 2.4], riff: [0.5, 2] } }),
-      drop2: S(16, pa, [kick, cl, hats, d.hot, d.tom, rim, run, sup, stab, hook, arp], { crash: 0.9, imp: 0.8, dn: 0.6, fall: 2 }),
+      drop2: S(16, pa, [kick, cl, hats, d.hot, d.tom, rim, run, sup, stab, hook, arp], { crash: 0.9, imp: 0.8, dn: 0.6, fall: 2, holes: HOLE2 }),
       out: S(8, pa, [kick, cl, hats, bass, ep], { crash: 0.6, stop: 8, hpf: [25, 200] }),
     },
   };

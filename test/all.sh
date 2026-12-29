@@ -20,6 +20,9 @@ want taxi && run taxi node test/taxi.mjs
 want foot && run foot node test/foot.mjs
 want career && run career node test/career.mjs
 want musicgame && run musicgame node test/musicgame.mjs
+want audiostate && run "audiostate 1" node test/audiostate.mjs 1
+want audiostate && run "audiostate 2" node test/audiostate.mjs 2
+want mix && run mix node test/mix.mjs
 want town && run town node test/town.mjs
 want tilt && run tilt node test/tilt.mjs
 want crash && run crash node test/crash.mjs
