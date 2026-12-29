@@ -3,6 +3,7 @@ import * as THREE from '../lib/three.module.min.js';
 import { U, lite, fadeR, fadeOwn } from './gfx.js';
 import { surface, landMats } from './city.js';
 import { vanGeo } from './fleet.js';
+import { RING } from './road.js';
 const load = fetch('assets/yards.json').then(r => r.json()).catch(() => null), C = 48;
 const ints = (s, n, k) => { const b = Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), c => c.charCodeAt(0)), a = new Int16Array(b.buffer, 0, b.length >> 1), o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / k[i % n]; return o; };
 // the ground is drawn in flat triangles, so height is read from the same triangles
@@ -71,7 +72,7 @@ export class Yards {
   }
   // cams: [{x, z}]
   update(cams, force) {
-    if (!this.pm) return; const c = cams[0], l = this.last; if (!force && l && Math.abs(c.x - l.x) + Math.abs(c.z - l.z) < 6 && l.n === cams.length && (cams.length < 2 || this.tick++ % 40)) return; this.tick ??= 0; this.last = { x: c.x, z: c.z, n: cams.length };
+    if (!this.pm) return; if (this.gm) this.gm.geometry.setDrawRange(0, RING.on ? Infinity : this.p.q.phone && !this.p.q.high ? 0 : Math.ceil((this.p.q.blades || 12) * .4) * 3); /* a race has a crowd to draw: fewer blades to a tuft */ const c = cams[0], l = this.last; if (!force && l && Math.abs(c.x - l.x) + Math.abs(c.z - l.z) < 6 && l.n === cams.length && (cams.length < 2 || this.tick++ % 40)) return; this.tick ??= 0; this.last = { x: c.x, z: c.z, n: cams.length };
     { const A = this.A, B = this.B, a = A.array, b = B.array, n = this.fp.fill(cams, (i, D, o) => { i *= 4; for (let k = 0; k < 4; k++) { a[i + k] = D[o + k]; b[i + k] = D[o + 4 + k]; } }); this.pm.geometry.instanceCount = n; this.pm.visible = n > 0; for (const q of [A, B]) { q.clearUpdateRanges(); q.addUpdateRange(0, Math.max(4, n * 4)); q.needsUpdate = true; } }
     for (const [f, m] of [[this.fw, this.wm], [this.fe, this.em], [this.fr, this.rm]]) { const M = m.instanceMatrix, K = m.userData.k, a = M.array, b = K.array, n = f.fill(cams, (i, D, o) => { const q = i * 16; a[q] = D[o + 3]; a[q + 1] = D[o + 4]; a[q + 2] = D[o + 5]; a[q + 4] = 0; a[q + 5] = D[o + 7]; a[q + 6] = 0; a[q + 8] = D[o + 9]; a[q + 9] = 0; a[q + 10] = D[o + 11]; a[q + 12] = D[o]; a[q + 13] = D[o + 1]; a[q + 14] = D[o + 2]; i *= 4; for (let k = 0; k < 4; k++) b[i + k] = D[o + 12 + k]; }); m.count = n; m.visible = n > 0; M.clearUpdateRanges(); M.addUpdateRange(0, Math.max(16, n * 16)); M.needsUpdate = true; K.clearUpdateRanges(); K.addUpdateRange(0, Math.max(4, n * 4)); K.needsUpdate = true; }
   }
