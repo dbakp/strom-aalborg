@@ -17,7 +17,7 @@ export const ROAM = { brake: 12, bite: .62, rise_b: 3, fall: .09, wait: .6, trai
 // top: cruise by kind of street m/s (big road, main street, ordinary street, lane, yard), hot: with the police behind you; lat, dec: sideways and braking m/s2 it plans a corner with, and with Boost; pull: share of the motor when pulling away without Boost; back: how it eases down to a slower street (share of the motor)
 // stop: braking for something in the way m/s2; slope: how quickly it moves over (metres sideways a metre, by speed); mg: room it leaves beside a car: passing, standing, with Boost
 // lock: tightest circle when creeping; pick, far: tilt that chooses a way, close to the corner and far from it; late: m past a corner that still count; hold: how long full tilt at low speed takes until the wheel is all yours
-export const CALM = { top: [34, 27, 20.5, 12.5, 8], hot: [40, 33, 25, 15, 10], lat: [10.5, 15], dec: [10.5, 14], pull: .66, back: -.2, stop: 9.5, slope: [3.2, .075, .3], mg: [.42, .32, .2], shift: [4.8, 7], lock: 4.3, tight: 3.7, pick: .28, far: .55, late: 9, free: .8, hold: .5, rev: 2.6, yield: [.15, .35], sign: -1, wait: 1.3, half: 1.02, side: .3 };
+export const CALM = { top: [34, 27, 20.5, 12.5, 8], hot: [40, 33, 25, 15, 10], lat: [10.5, 15], dec: [10.5, 14], pull: .66, back: -.2, stop: 9.5, slope: [3.2, .075, .3], mg: [.42, .32, .2], shift: [4.8, 7], lock: 4.3, tight: 3.7, pick: .28, far: .55, late: 9, free: .8, hold: .5, rev: 2.6, yield: [.35, .7], sign: -1, wait: 1.3, half: 1.02, side: .3 };
 const CN = 112, CS = 1.5;
 // does a car parked at (x, z), nose along (f, g), stand in the way of the traffic? A car needs 1.35 m on each side of the middle of a street, at the real widths that is all there is
 export const BAY = 1.35;
