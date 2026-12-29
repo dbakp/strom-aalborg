@@ -203,10 +203,10 @@ export class Land {
 }
 const GROUND_FN = /* glsl */`
 // the slopes of q are taken once at the top of main and handed down, so that no picture is read by its own slope inside a branch: Direct3D keeps such branches as branches and translates far faster
-vec2 gDx,gDy; vec4 gts(int l,vec2 m,float s){float k=1./MET[l];return textureGrad(uTc,vec3(m*k,float(l)),gDx*(k*s),gDy*(k*s));} vec4 gtc(int l,vec2 m){return gts(l,m,1.);} vec3 gtn(int l,vec2 m){float k=1./MET[l];vec4 t=textureGrad(uTn,vec3(m*k,float(l)),gDx*k,gDy*k);sAO=t.a;sH=t.z;return vec3(t.xy*2.-1.,t.z);} float gCf,gCw;
+vec2 gDx,gDy; vec4 gts(int l,vec2 m,float s){float k=1./MET[l];return textureGrad(uTc,vec3(m*k,float(l)),gDx*(k*s),gDy*(k*s));} vec4 gtc(int l,vec2 m){return gts(l,m,1.);} vec3 gtn(int l,vec2 m){float k=1./MET[l];vec4 t=textureGrad(uTn,vec3(m*k,float(l)),gDx*k*1.6,gDy*k*1.6);sAO=t.a;sH=t.z;return vec3(t.xy*2.-1.,t.z);} float gCf,gCw;
 // smooth noise on whole numbers only, safe on every chip
 float gN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ih(i,3.),ih(i+vec2(1.,0.),3.),f.x),mix(ih(i+vec2(0.,1.),3.),ih(i+vec2(1.,1.),3.),f.x),f.y); }
-void asphalt(vec2 q,vec2 xz){ vec4 t=gtc(5,q),t2=gtc(11,q); vec3 n=gtn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)),big=gN(xz*.031+7.); // stretches laid in different years
+void asphalt(vec2 q,vec2 xz){ vec4 t=gts(5,q,1.5),t2=gtc(11,q); vec3 n=gtn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)),big=gN(xz*.031+7.); // stretches laid in different years
  sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(.86),min(uNight*1.6,1.))*t.rgb*t2.rgb*4.7*(.84+.34*f)*mix(1.,.74,pt)*mix(.76,1.22,smoothstep(.30,.70,big)); sR=clamp(t.a+(t2.a-.5)*.55+.06*uNight,.40,1.); sN=vec3(n.xy*.95,1.); }
 // what traffic and weather do to a street. d: metres in from the kerb, nr: 1 near the eye, 0 far off
 void driven(vec2 xz,float d,float aa,float nr){ float lane=gN(xz*.11+3.),in_=smoothstep(7.6,5.6,d);
