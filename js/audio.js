@@ -253,7 +253,7 @@ export function createAudio(opt = {}) {
   }
   let ids = 0;
   // which piece a state means, as one string: asking for the piece that already plays changes nothing
-  const keyOf = s => ((SONGS[s.song].key + (s.tr || 0)) % 12 + 12) % 12, sig = (state, trk) => { const s = songFor(state, trk); return s ? s.song + (s.tr || 0) + (state === 'final' ? 'f' : '') + (s.form === SONGS[s.song].alt ? 'a' : '') : ''; };
+  const keyOf = s => ((SONGS[s.song].key + (s.tr || 0)) % 12 + 12) % 12, sig = (state, trk) => { const s = songFor(state, trk); return s ? s.song + (s.tr || 0) + (state === 'final' ? 'f' : '') : ''; };
   function switchTo(state, trk, cd, skip) {
     const s = songFor(state, trk); playing = sig(state, trk);
     if (song && s && state === 'final' && song.track === trk && song.state === 'race') { song.state = state; song.key = keyOf(s); if (wk) wk.postMessage({ q: 'play', state, track: trk, hard: false, id: song.id }); else band().play(state, trk, false); return; }   // the band turns the page on the next beat

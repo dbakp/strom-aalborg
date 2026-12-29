@@ -1,9 +1,9 @@
 // node test/music.mjs [outdir] [name ...]: renders the soundtrack offline with the same Band the audio worker runs.
 // Writes 16 bit stereo WAV files and the list of notes (for the harmony checks) to shots/music/, prints what the render cost.
-//   names: garage havn bro gammelby bakker dag nat jagt maal, plus final (last lap), go (countdown into the drop), adapt (intensity sweep)
+//   names: garage havn bro gammelby bakker ostby vestby dag nat jagt maal, plus final (last lap), go (countdown into the drop), adapt (intensity sweep)
 import fs from 'fs'; import { Band, SONGS, songFor } from '../js/band.js';
 const out = process.argv[2] || 'shots/music', only = process.argv.slice(3), SR = +(process.env.SR || 48000), INT = +(process.env.INT || 0.7); fs.mkdirSync(out, { recursive: true });
-const STATE = { garage: ['menu', 'harbour'], havn: ['race', 'harbour'], bro: ['race', 'bridge'], gammelby: ['race', 'oldtown'], bakker: ['race', 'hills'], dag: ['roam', 'hills'], nat: ['roam', 'harbour'], jagt: ['chase', 'harbour'], maal: ['finish', 'harbour'] };
+const STATE = { garage: ['menu', 'harbour'], havn: ['race', 'harbour'], bro: ['race', 'bridge'], gammelby: ['race', 'oldtown'], bakker: ['race', 'hills'], ostby: ['race', 'ostby'], vestby: ['race', 'vestby'], dag: ['roam', 'hills'], nat: ['roam', 'harbour'], jagt: ['chase', 'harbour'], maal: ['finish', 'harbour'] };
 
 // the score must be well formed: bars of 16, tunes that fill whole bars, known instruments
 let bad = 0; const fail = m => { bad++; console.log('SCORE', m); };
@@ -35,5 +35,4 @@ for (const [n, [st, tr]] of Object.entries(STATE)) if (want(n)) { const s = SONG
 if (want('final')) render('final', 60, b => b.play('race', 'hills', true), (t, b) => { if (t > 20 && !render.f) { render.f = 1; b.play('final', 'hills', false); } return t > 20 ? 0.9 : 0.6; });
 if (want('go')) render('go', 16, b => b.play('race', 'harbour', true, { countdown: 3.9 }));
 if (want('adapt')) render('adapt', 60, b => b.play('race', 'harbour', true, { countdown: 3.9 }), t => t < 20 ? 0.35 : t < 40 ? 0.65 : 1);
-if (want('alt')) { render('ostby', 60, b => b.play('race', 'ostby', true)); render('vestby', 60, b => b.play('race', 'vestby', true)); }
 if (worst) console.log('worst', (worst * 100).toFixed(2) + '% of this core');
