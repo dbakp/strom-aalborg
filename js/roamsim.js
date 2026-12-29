@@ -154,7 +154,7 @@ export class Calm {
   step(u, dt) {
     const D = this.D, c = D.c, go = !!(u.boost || u.fast); D.hot = !!u.hot; if (this.lx < 1e8 && (c.x - this.lx) ** 2 + (c.z - this.lz) ** 2 > 40) this.reset(); this.lx = c.x; this.lz = c.z;
     { const s = u.steer, r = Math.abs(s) === 1 ? (Math.abs(s) > Math.abs(this.es) ? 3.2 : 6) : 16, d = s - this.es; this.es += u.auto && !u.side || Math.abs(s) < 1 && s ? d * Math.min(1, dt * r) : cl(d, -r * dt, r * dt); } const es = this.es, a = Math.abs(es), mv = u.gas > 0;
-    this.full = a > CALM.free && !this.rt && c.v > 1 && c.v < 4.5 && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
+    this.full = a > CALM.free && !this.rt && c.v > 1 && c.v < 4.5 && this.near2 > 8 && c.km > (this.nl || 0) && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
     if ((this.t -= dt) <= 0) { const P = 1 / 30; this.t += P; if (this.t < 0) this.t = 0;
       if (this.tu) { this.near(); this.kt = this.turn(P); if (this.tu && this.folkNear() && !go) { this.v = 0; this.wait = 1; } else this.wait = 0; this.m = 2; this.lim = 'turning round'; }
       else {
@@ -168,7 +168,7 @@ export class Calm {
         const mo = this.near2 < 90 && this.mv && this.v < 1; this.imp = Math.abs(c.v) < .6 && mv ? this.imp + P : Math.max(0, this.imp - (c.v > 1.2 ? 2 : .5) * P); /* how long it has been kept waiting */ const w = this.folk(this.wf < .5, hard); if (mo) this.wait = 1; if (w < this.v) { this.v = w; const o = this.whom; lim = !o.K ? 'person' : o.bike ? 'bike' : Math.cos(o.a - c.a) > .5 ? 'car ahead' : 'other car'; }
         if (c.v < .4 && mv && (!this.wait || this.imp > 2.5) && !(this.rc && this.near2 > 2.6 && this.imp < 4) && this.v < .8) this.still += P; else if (c.v > .8) this.still = 0; this.lim = this.v < Math.min(this.top, 60) && c.v > this.v - .6 ? lim : '';
         // nothing goes on here: round it goes
-        if (this.still > .45 && this.own && st) { this.own = this.wf = this.still = this.full = 0; this.arm = false; this.since = 0; } // the wheel in his hands got him nowhere: along the street again
+        if (this.still > .45 && this.own && st) { this.own = this.wf = this.still = this.full = 0; this.arm = false; this.since = 0; this.nl = c.km + .03; } // the wheel in his hands got him nowhere: along the street again
         if (!this.tu && this.still > .45 && mv && D.c.kx === 0) { const by = !(this.end && this.nd < 14 && this.m === 1) && (this.bn = c.km - (this.bk ?? -1) < .025 ? (this.bn || 0) + 1 : 0) < 4; this.bk = c.km; this.round(a > .2 ? sgn(es) : 0, st, by); this.still = 0; }
       } }
     // the wheel: along the line, and what the hands do on top of it at once
