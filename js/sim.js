@@ -149,7 +149,7 @@ export class Race {
       if (c.D) { const Gd = G * P.drift; kt = c.D * Math.min(1 / 7.2, Gd / v2) * cl(.60 + .52 * st * c.D, .06, 1.14); }
       else kt = st * Math.min(1 / 6.3, G / v2) * (c.v < 6 ? c.v / 6 : 1);
       const easy = c.easy && !c.sharp && !c.done; if (I && I.ana && !easy) { // Sporty and Raw with a tilted phone: the wheel and the tyres, nobody helps
-        const q = (c.sharp ? TILTED.sport : TILTED.raw) * G / v2; kt = c.D ? (c.sharp ? c.D * Math.min(1 / 6.3, q) * cl(.25 + .85 * st * c.D, 0, 1.14) : c.D * Math.min(1 / 7.2, q * P.drift * .62) * cl(.60 + .52 * st * c.D, .06, 1.14)) : st * Math.min(1 / 6.3, q) * (c.v < 6 ? c.v / 6 : 1); }
+        const q = (c.sharp ? TILTED.sport : TILTED.raw) * G / v2; kt = c.D ? (c.sharp ? c.D * Math.min(1 / 6.3, q) * cl(.1 + st * c.D, 0, 1.14) : c.D * Math.min(1 / 7.2, q * P.drift * .62) * cl(.60 + .52 * st * c.D, .06, 1.14)) : st * Math.min(1 / 6.3, q) * (c.v < 6 ? c.v / 6 : 1); }
       else if (easy && I.ana) kt = this.tilted(c, T, st, e, G, v2, dt);
       else if (c.easy && !c.done) { // a key or a thumb is on or off: held it moves you across the road at a steady pace, letting go follows the road
         const Z = c.sharp ? SPORT : EASY, kr = T.at(T.k, c.s + c.v * .14), side = abs(st) > .02 ? sgn(st) : sgn(c.d), room = T.at(T.lim[side > 0 ? 1 : 0], c.s + c.v * .15) - (1.3 + (c.D ? 1.9 : 1.4) * abs(Math.sin(c.phi)) * .82) - TURN.wall - c.d * side, vl = Math.min(Z.lat, Math.sqrt(2 * Z.stop * Math.max(0, room - Math.max(0, c.v * Math.sin(e) * side) * TURN.lag))), em = Math.min(.44, vl / Math.max(8, c.v)); let es = st * em; if (room < 0) es = -side * Math.min(.12, -room * .10);
