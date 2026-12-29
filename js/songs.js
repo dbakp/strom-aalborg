@@ -5,7 +5,7 @@
 //   bass (B)    digits are scale steps above the chord root (0 root, 2 third, 4 fifth, 7 octave), a b c are steps below, - holds, . rests
 //   chords (C)  x plays the whole chord in a close voicing, - holds
 //   arps (A)    digits pick chord tones from the bottom of the voicing, past the top they continue an octave up
-//   hooks (M)   'degree:length' in sixteenths, '.' is a rest
+//   hooks (M)   'degree:length' in sixteenths, '.' is a rest; { rel } makes the hook move with the root of the chord
 //   drums (D)   X x o i are four loudnesses, r t q are rolls of two, three and four inside one sixteenth; gk is a kick that only pumps
 //   breaks (L)  slices of a recorded break: 0 to f is the sixteenth of its first bar, G to V of its second, - lets it run on
 // One bar is 16 characters. Parts may list several bars; they repeat. { per, on, off } picks bars inside a cycle (fills),
@@ -131,7 +131,7 @@ const bro = (() => {
     song: { vol: 1, trim: 0.822, bpm: 128, key: 9, scale: 'minor', reg: 55, bl: 29, cr: 2, scRel: 0.62, rev: 2.1, form: ['pre', 'A', 'A2', 'brk', 'bld', 'B', 'B2', 'brg', 'bld2', 'A3', 'B3', 'brk2', 'bld2'] },
     bassA: [B('sub', ba, 0.9), B('ebass', ba, 1, { oct: 12 })], bassB: [B('sub', bb, 0.9), B('ebass', bb, 1, { oct: 12 }), B('knock', ['............0.0.', '..........0.00.0'], 0.8, { oct: 12, min: 0.4 })],
     chA: [C('super', ['x--x--x---x--x--', 'x--x--x---x-x-x-'])], chB: [C('super', ['x-----x-----x---', '..x---x---x-x-x-']), C('pad', HOLD2, 0.6)],
-    hookA: [M('riff', '7:3 7:3 4:2 7:3 9:5 | 7:3 7:3 4:2 6:3 4:5', 0.8)], hookB: [M('riff', '.:2 7:2 .:2 7:2 .:2 9:2 7:4 | .:2 4:2 .:2 4:2 6:4 4:4', 0.85)],
+    hookA: [M('riff', '7:3 7:3 4:2 7:3 9:5 | 7:3 7:3 4:2 6:3 4:5', 0.8, { rel: 1 })], hookB: [M('riff', '.:2 7:2 .:2 7:2 .:2 9:2 7:4 | .:2 4:2 .:2 4:2 6:4 4:4', 0.85, { rel: 1 })],
     arp: [A('arp', ['0123210301232103', '0123210312321030'], 0.8, { min: 0.35 })], pads: [C('pad', HOLD2, 1.1), C('gated', ['x.xx.xx.x.xx.x.x'], 0.9)], soft: [B('sub', ROOT2, 0.7), C('super', ['x-----x---------', '..x---------x---'], 0.7), D('snp', '....x.......x...', 0.7)],
     more: { }, x: { brk: { lpf: [500, 12000] } } });
 })();
@@ -188,7 +188,7 @@ const vestby = (() => {
     song: { vol: 1, trim: 0.759, bpm: 134, key: 2, scale: 'minor', reg: 50, bl: 29, cr: 2, scRel: 0.4, rev: 1.3, squash: 0.8 },
     bassA: [B('sub', ra, 0.9), B('ebass', ra, 1, { oct: 12 })], bassB: [B('sub', rb), B('reese', rb, 0.95, { oct: 12 })],
     chA: [C('grit', ['x--x--x---..x-x-', 'x--x--x-........'])], chB: [C('grit', ['x-----x-x-----x-', 'x-----x-x-x-x-x-']), C('super', HOLD2, 0.4, { min: 0.5 })],
-    hookA: [M('riff', '.:8 .:4 6:2 7:2 | .:8 3:2 2:2 0:4', 1)], hookB: [M('hoov', '4:6 .:2 3:2 2:2 0:4 | .:12 0:2 2:2', 0.8)],
+    hookA: [M('riff', '.:8 .:4 6:2 7:2 | .:8 3:2 2:2 0:4', 1, { rel: 1 })], hookB: [M('hoov', '4:6 .:2 3:2 2:2 0:4 | .:12 0:2 2:2', 0.8, { rel: 1 })],
     arp: [A('arp', ['0101201010120102'], 0.8, { min: 0.4 })], pads: [C('pad', HOLD2, 1.1), C('grit', ['x.x.x.x.x.x.x.x.'], 0.5)], soft: [B('ebass', ['0.0.0.0.0.0.0.0.'], 0.7, { oct: 12 }), D('sB', '....x.......x...', 0.6)] });
 })();
 
@@ -233,7 +233,7 @@ const garage = (() => {
 const dag = (() => {
   const pa = ['0+9', '3+7', '5+7', '6'], pb = ['5+7', '6', '0+7', '0+9'], d = floor('cl'), kick = D('kH', 'X...X...X...X...', 0.95), hats = [D('ho', '..x...x...x...x.', 0.9), D('sh', 'xioxxioxxioxxiox', 0.9)], cl = [D('cl', '....X.......X...', 0.9, N8), D('cl', '....X.......X.xx', 0.9, F8)];
   const bp = ['0..0..0-..0.7.0.', '..0-..0-..4-..2-'], bass = [B('sub', bp, 0.9), B('chug', bp, 1.05, { oct: 12 })], bp2 = ['0.0.7.0.0.7.0.4.', '0.0.7.0.4.4.2.0.'], run = [B('sub', bp2, 0.9), B('ebass', bp2, 0.9, { oct: 12 })];
-  const ep = C('keys', ['...x..x...x.....', '..x...x..x......'], 1.2), stab = C('stab', ['...x..x...x.....', '..x...x..x......'], 0.8), pad = C('pad', HOLD2), arp = A('arp', ['0.2.1.3.0.2.1.3.', '0.2.1.3.4.3.2.1.'], 0.9), sup = C('super', ['x--x--x---x--x--', 'x--x--x-........'], 0.9), hook = M('riff', '4:2 .:1 4:2 .:3 6:2 4:2 .:4 | .:16', 0.7), rim = D('rim', ['...x..x.....x...', '...x..x...x..x..'], 0.8);
+  const ep = C('keys', ['...x..x...x.....', '..x...x..x......'], 1.2), stab = C('stab', ['...x..x...x.....', '..x...x..x......'], 0.8), pad = C('pad', HOLD2), arp = A('arp', ['0.2.1.3.0.2.1.3.', '0.2.1.3.4.3.2.1.'], 0.9), sup = C('super', ['x--x--x---x--x--', 'x--x--x-........'], 0.9), hook = M('riff', '4:2 .:1 4:2 .:3 6:2 4:2 .:4 | .:16', 0.7, { rel: 1 }), rim = D('rim', ['...x..x.....x...', '...x..x...x..x..'], 0.8);
   return {
     vol: 0.97, trim: 0.851, bpm: 124, key: 4, scale: 'minor', reg: 55, bl: 28, cr: 2, scRel: 0.55, rev: 1.9, swing: 0.1, loop: 1, floor: 0.5, form: ['intro', 'v1', 'v2', 'bld', 'drop', 'brk', 'v3', 'bld2', 'drop2', 'out'],
     sec: {

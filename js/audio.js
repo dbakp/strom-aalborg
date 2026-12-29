@@ -282,7 +282,7 @@ export function createAudio(opt = {}) {
   const dying = new Set(), shots = new Set(), KEEP = /^(ui|garage|win|lose|newCar|rankUp|finish|shot)/;
   let asleep = false, nap = 0, lastUp = -9, shut = false, shutTill = -9;
   function letGo(key, o, quick) {
-    if (!o || !o.s) return; const t = now(), d = { k: key, s: o.s, g: o.g, p: o.p, n: o.n, out: o.out }; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, quick ? 0.004 : 0.05); dying.add(d);
+    if (!o || !o.s) return; const t = now(), d = { k: key, s: o.s, g: o.g, p: o.p, n: o.n, out: o.out }; o.g.gain.cancelScheduledValues(t); o.g.gain.setTargetAtTime(0, t, quick ? 0.004 : 0.035); dying.add(d);
     d.s.onended = () => { if (!dying.delete(d)) return; nLive -= d.n; d.s.disconnect(); d.g.disconnect(); if (d.p) d.p.disconnect(); }; d.s.stop(t + (quick ? 0.03 : 0.32)); o.s = o.g = o.p = o.par = null; o.v = 0; o.quiet = 0;
   }
   function hush(quick) { if (boost) { boost = 0; G.hs.gain.setTargetAtTime(0, now(), 0.1); } for (let i = 0; i < 2; i++) motorOff(i, quick); for (const k in vs) letGo(k, vs[k], quick); }

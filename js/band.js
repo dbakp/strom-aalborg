@@ -374,7 +374,7 @@ export class Band {
       } else if (p.k === 'R') {   // snare roll that gets denser and louder towards the end of the section
         const a = at - (len - p.bars * 16); if (a < 0) continue; const u = a / (p.bars * 16), g = u < 0.5 ? 4 : u < 0.75 ? 2 : 1; if (a % g === 0) this.hit(p.i, v * (0.3 + 0.7 * u), 0); if (u > 0.9) this.hit(p.i, v * 0.7 * u, Math.round(sl / 2));
       } else if (p.k === 'M') {
-        const x = o.x || 1; if (at % x) continue; const e = p.mel.at.get((at / x) % p.mel.len); if (e) this.note(p.i, tonic + (o.oct || 0) + semiOf(sc, e[0]), e[1] * x, v * (0.88 + 0.12 * acc), dl, 'M');
+        const x = o.x || 1; if (at % x) continue; const e = p.mel.at.get((at / x) % p.mel.len); if (e) this.note(p.i, tonic + (o.oct || 0) + semiOf(sc, e[0] + (o.rel ? chd.d > 3 ? chd.d - 7 : chd.d : 0)), e[1] * x, v * (0.88 + 0.12 * acc), dl, 'M');
       } else {
         const i = at % p.f.length, c = p.f[i]; if (c === '.' || c === '-') continue; const h = holdOf(p.f, i);
         if (p.k === 'A') { const n = parseInt(c, 36); this.note(p.i, V[n % V.length] + 12 * Math.floor(n / V.length) + (o.oct || 0), h, v * acc, dl, 'A'); }
