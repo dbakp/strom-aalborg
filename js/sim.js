@@ -32,8 +32,8 @@ export const mixLevel = v => { const K = ['easy', 'normal', 'hard'], i = Math.ma
 export const TURN = { scrub: .012, over: .035, full: 1.5, slide: 1.2, idle: .06, out: .2, lag: .28, wall: .6, quick: 22, nose: .03, rub: 5, thud: .1 };
 // steering by tilt. The tilt turns the car, and level hands let it run straight. own: sideways pull of a phone turned right over, in grips of the tyres.
 // Easy adds two things, and neither ever pushes against the tilt: it finishes a turn the player has begun (tilt into a bend and the car takes the whole bend, at any speed: help from lo to hi of tilt),
-// and with hands that have been level for a while (wait s) it keeps to the street, blended in and out over fade s. near: how fast the nose settles along the street (1/s), more with a wall ahead (wall). ask: tilt that a bend itself asks for, more goes to the inside
-export const TILTED = { easy: 1.7, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .3, fade: .45, near: .9, help: 2.6, wall: 3.5, ask: .35, ahead: .14, tired: 1.4 };
+// and with hands that have been level for a while (wait s) it keeps to the street, blended in and out over fade s. near, help: how fast the nose settles along the street (1/s), by itself and with a tilt that wants the same; push, stop, gap: easing off before a wall (m/s2 at most, per metre and per m/s, metres kept). ask: tilt that a bend itself asks for, more goes to the inside
+export const TILTED = { easy: 1.7, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .3, fade: .45, near: .9, help: 2.6, push: 70, stop: [25, 10], gap: .5, ask: .35, ahead: .14, tired: 1.4 };
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export class Race {
   constructor(track, cars, o = {}) {
@@ -165,9 +165,12 @@ export class Race {
     c.sup = cl((c.sup ?? 1) + cl((same ? Math.max(on, c.hold1) : c.hold1) - (c.sup ?? 1), -dt / Q.fade, dt / Q.fade), 0, 1); // into the bend with him
     const h = ss(0, 1, c.hold1), firm = lerp(40, Q.tired, c.lazy || 0) * G / v2, w = same ? c.sup : c.sup * (1 - ss(Q.lo, .12, a)); let kt = cl(kf, -firm, firm) * w;
     // the nose along the street: gently with level hands, and together with a tilt that wants the same
-    const ex = c.v * Math.sin(e), sd = sgn(ex || 1), room = T.at(T.lim[ex > 0 ? 1 : 0], c.s + c.v * .15) - 1.35 - TURN.wall - c.d * sd, urg = cl(1 - (room - abs(ex) * .5) / 2.5, 0, 1), ka = -Math.sin(e) / v; kt += ka * (ka * st > 0 ? Math.max(h * (Q.near + Q.wall * urg), on * Q.help) : h * (1 - ss(Q.lo, .12, a)) * (Q.near + Q.wall * urg));
-    // his own hand: less of it goes towards a wall that is close
-    const s1 = sgn(st), rs = T.at(T.lim[st > 0 ? 1 : 0], c.s + c.v * .15) - 1.35 - c.d * s1 - Math.max(0, ex * s1) * .35, ask = same ? Q.ask * w * Math.min(1, abs(kr) * v2 / (2 * G)) : 0; kt += s1 * Math.max(0, a - ask) / (1 - ask) * Math.min(1 / 6.3, Q.easy * (c.D ? c.p.drift : 1) * G / v2) * cl(rs / 1.6, .12, 1) * (c.v < 6 ? c.v / 6 : 1); return cl(kt, -1 / 6.3, 1 / 6.3);
+    const ka = -Math.sin(e) / v; kt += ka * (ka * st > 0 ? Math.max(h * Q.near, on * Q.help) : h * (1 - ss(Q.lo, .12, a)) * Q.near);
+    // his own hand
+    const s1 = sgn(st), ask = same ? Q.ask * w * Math.min(1, abs(kr) * v2 / (2 * G)) : 0; kt += s1 * Math.max(0, a - ask) / (1 - ask) * Math.min(1 / 6.3, Q.easy * (c.D ? c.p.drift : 1) * G / v2) * (c.v < 6 ? c.v / 6 : 1);
+    // a wall close by: the car eases off towards it. Tilted that way the tilt is only answered less, never turned round; with level hands it comes and goes like the rest of the help
+    const ex = c.v * Math.sin(e), wide = c.p.hw * Math.cos(e) + c.p.hl * abs(Math.sin(e)) * .82; for (const sd of [-1, 1]) { const room = Math.min(T.at(T.lim[sd > 0 ? 1 : 0], c.s), T.at(T.lim[sd > 0 ? 1 : 0], c.s + c.v * .15)) - wide - c.d * sd, push = Math.min(Q.push, Math.max(0, Q.stop[0] * (Q.gap - room) + Q.stop[1] * ex * sd)) / (v * v); if (!push) continue; if (st * sd > 0) { if (a > .01) { const m = on; kt = sd * Math.max(Math.min(kt * sd, 0), kt * sd - push * Math.max(m, h)); } } else kt -= sd * push * Math.max(h, on); }
+    return cl(kt, -1 / 6.3, 1 / 6.3);
   }
   place_(c) { const T = c.tk || this.tr, n = T.near(c.x, c.z, c.s, this.q2 ??= {}, 10); let ds = n.s - c.s; if (c.tk) ds *= T.ratio; if (T.loop) { if (ds > T.len / 2) ds -= T.len; if (ds < -T.len / 2) ds += T.len; } c.prog += ds; c.s = n.s; c.d = n.d; c.hr = n.h; c.y = n.y; c.hd = c.a + c.phi + (c.sn || 0); }
   wall(c) { const a0 = c.a; this.wall_(c); if (c.a !== a0) { c.sn = cl((c.sn || 0) + wrapA(a0 - c.a), -.9, .9); } }
