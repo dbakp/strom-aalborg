@@ -6,9 +6,9 @@ const R2D = 180 / Math.PI, cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = d
 // powV: how much gentler the middle gets at top speed (added to pow), so that the same tilt gives less wheel the faster it goes; the full lock hardly moves (fast)
 // far, farRate, farWait: held steady further out on a road the game knows is straight: the hands have moved to another place, the middle follows slowly
 // slew: most steering a second; gone, fade: when the phone stops telling (Low Power Mode, a call), the wheel goes back to straight after this many seconds, over this many
-// fmin, beta: One Euro filter (Hz at rest, Hz per degree per second); mend: how the neutral angle creeps back while the hands hold still near the middle
+// fmin, beta: One Euro filter (Hz at rest, Hz per degree per second); mend: how the neutral angle creeps back while the hands hold still near the middle: never while the car turns, nor in the 2.2 s after (straight = 0 starts the wait again), nor while the tilt is changing
 // soft: the last part of the way to full lock is rounded off, so that the wheel does not run into a stop
-export const TILT = { soft: .1, dead: .9, full: [36, 30, 24], pow: 1.25, powV: .3, fast: .12, v0: 14, v1: 50, far: 8, farRate: .12, farWait: 2.5, slew: 8, gone: .4, fade: .4, fmin: 2.4, beta: .09, dcut: 1.5, mendBand: 3.5, mendRate: .22, mendWait: 1.6, tau: .045 };
+export const TILT = { soft: .1, dead: .9, full: [36, 30, 24], pow: 1.25, powV: .3, fast: .12, v0: 14, v1: 50, far: 8, farRate: .12, farWait: 2.5, slew: 8, gone: .4, fade: .4, fmin: 2.4, beta: .09, dcut: 1.5, mendBand: 3.5, mendRate: .22, mendWait: 2.2, mendDx: 3, tau: .045 };
 // the game tells the hands how fast the car goes and whether the road is straight (sim.js and roamsim.js write, Tilt reads)
 export const FEEL = { v: 0, straight: -1 };
 // the brake pedal, for both sims: how hard (m/s2) at speed v when full strength is `full`. Softer at town speeds, and the last metre is eased so the car does not nod
@@ -32,9 +32,9 @@ export function tiltSteer(samples, st, T = TILT) {
     if (st.need) { if (st.need === 1) { st.need = 2; st.cn = st.cs = st.cc = st.cf = 0; st.ct = s.t; } const r = W[0] / R2D; st.cs += Math.sin(r) * W[3]; st.cc += Math.cos(r) * W[3]; st.cf += W[1]; st.cq = (st.cn ? st.cq : 0) + W[2]; st.cn++; if (st.cn >= 3 && s.t - st.ct >= .16 || st.cn > 40) { st.zero = Math.atan2(st.cs, st.cc) * R2D; st.zf = st.cq / st.cn < .5 ? st.cf / st.cn : 0; st.need = 0; st.x = st.dx = st.raw = 0; st.still = 0; st.t = s.t; st.n = 1; st.steer = 0; st.deg = 0; } else { st.n++; st.t = s.t; } continue; }
     const raw = q * wrap(W[0] - st.zero) + (1 - q) * (W[1] - st.zf), dt = cl(s.t - st.t, .001, .1); st.t = s.t; st.n++;
     // One Euro: calm for the tremble of a hand, quick when the hand really moves
-    const ad = 1 - Math.exp(-dt * 6.2832 * T.dcut), d = (raw - st.raw) / dt; st.raw = raw; st.dx += (d - st.dx) * ad; const fc = (T.fmin + T.beta * Math.abs(st.dx)) * (.45 + .55 * q), a = 1 - Math.exp(-dt * 6.2832 * fc); st.x += (raw - st.x) * a;
-    // held still close to the middle (and the road is straight, where the game knows): that is the new middle, slowly
-    if (Math.abs(st.x) < T.mendBand && Math.abs(st.dx) < 9 && st.straight !== 0) { st.still += dt; if (st.still > T.mendWait) { const m = st.x * (1 - Math.exp(-dt * T.mendRate)); st.zero = wrap(st.zero + m * q); st.zf += m * (1 - q); st.x -= m; st.raw -= m; } } else if (st.straight === 1 && Math.abs(st.x) < T.far && Math.abs(st.dx) < 7) { st.still += dt; if (st.still > T.farWait) { const m = st.x * (1 - Math.exp(-dt * T.farRate)); st.zero = wrap(st.zero + m * q); st.zf += m * (1 - q); st.x -= m; st.raw -= m; } } else st.still = 0;
+    const ad = 1 - Math.exp(-dt * 6.2832 * T.dcut), d = (raw - st.raw) / dt; st.raw = raw; st.dx += (d - st.dx) * ad; st.sl = (st.sl || 0) + (st.dx - (st.sl || 0)) * Math.min(1, dt * 4); /* on the way somewhere, or only trembling */ const fc = (T.fmin + T.beta * Math.abs(st.dx)) * (.45 + .55 * q), a = 1 - Math.exp(-dt * 6.2832 * fc); st.x += (raw - st.x) * a;
+    // held still close to the middle (and the road is straight and the car not turning, where the game knows): that is the new middle, slowly
+    if (Math.abs(st.x) < T.mendBand && Math.abs(st.dx) < 12 && Math.abs(st.sl) < T.mendDx && st.straight !== 0) { st.still += dt; if (st.still > T.mendWait) { const m = st.x * (1 - Math.exp(-dt * T.mendRate)); st.zero = wrap(st.zero + m * q); st.zf += m * (1 - q); st.x -= m; st.raw -= m; } } else if (st.straight === 1 && Math.abs(st.x) < T.far && Math.abs(st.dx) < 7) { st.still += dt; if (st.still > T.farWait) { const m = st.x * (1 - Math.exp(-dt * T.farRate)); st.zero = wrap(st.zero + m * q); st.zf += m * (1 - q); st.x -= m; st.raw -= m; } } else st.still = 0;
     st.deg = st.x;
   }
   let w = st.need ? 0 : curve(st.deg, T, st.v, st.sens);
