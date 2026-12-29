@@ -206,8 +206,9 @@ const GROUND_FN = /* glsl */`
 vec2 gDx,gDy; vec4 gts(int l,vec2 m,float s){float k=1./MET[l];return textureGrad(uTc,vec3(m*k,float(l)),gDx*(k*s),gDy*(k*s));} vec4 gtc(int l,vec2 m){return gts(l,m,1.);} vec3 gtn(int l,vec2 m){float k=1./MET[l];vec4 t=textureGrad(uTn,vec3(m*k,float(l)),gDx*k*1.6,gDy*k*1.6);sAO=t.a;sH=t.z;return vec3(t.xy*2.-1.,t.z);} float gCf,gCw;
 // smooth noise on whole numbers only, safe on every chip
 float gN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(ih(i,3.),ih(i+vec2(1.,0.),3.),f.x),mix(ih(i+vec2(0.,1.),3.),ih(i+vec2(1.,1.),3.),f.x),f.y); }
-void asphalt(vec2 q,vec2 xz){ vec4 t=gts(5,q,1.5),t2=gtc(11,q); vec3 n=gtn(5,q); float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)),big=gN(xz*.031+7.); // stretches laid in different years
- sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(.86),min(uNight*1.6,1.))*t.rgb*t2.rgb*5.4*(.84+.34*f)*mix(1.,.74,pt)*mix(.76,1.22,smoothstep(.30,.70,big)); sR=clamp(t.a+(t2.a-.5)*.55+.06*uNight,.40,1.); sN=vec3(n.xy*.95,1.); }
+void asphalt(vec2 q,vec2 xz){ vec4 t=gts(5,q,1.9),t2=gts(11,q,1.3); vec3 n=gtn(5,q); float cd=length(vFogW-cameraPosition),ck=.18+.55*smoothstep(5.,18.,cd); t.rgb=mix(t.rgb,vec3(.40),ck); // the grain goes quiet with distance, so that nothing glitters as you drive
+ float f=nf(xz*.21),pt=smoothstep(.62,.66,nf(xz*.055+30.)),big=gN(xz*.031+7.); // stretches laid in different years
+ sCol=vec3(.132,.131,.133)*mix(vec3(1.10,1.07,1.01),vec3(.86),min(uNight*1.6,1.))*t.rgb*t2.rgb*5.4*(.84+.34*f)*mix(1.,.74,pt)*mix(.76,1.22,smoothstep(.30,.70,big)); sR=clamp(t.a+(t2.a-.5)*.55+.06*uNight,.40,1.); sN=vec3(n.xy*.95*(1.-ck),1.); }
 // what traffic and weather do to a street. d: metres in from the kerb, nr: 1 near the eye, 0 far off
 void driven(vec2 xz,float d,float aa,float nr){ float lane=gN(xz*.11+3.),in_=smoothstep(7.6,5.6,d);
  float w=(exp(-pow(abs((d-1.05)*2.1),2.))+exp(-pow(abs((d-2.65)*2.1),2.)))*in_*(.55+.55*lane); sCol*=1.-.27*w; sR-=.20*w; sN.xy*=1.-.45*w; // wheel tracks, polished dark
@@ -229,7 +230,7 @@ void slabs(vec2 q,vec2 xz){ vec4 t=gtc(6,q); vec3 n=gtn(6,q); vec2 g=q/2.5*vec2(
 #endif
  sR=t.a; sN=vec3(n.xy*1.2,1.); }
 vec2 deep(int l,vec2 q,float k){ vec3 v=cameraPosition-vFogW; if(dot(v,v)<320.){ gtn(l,q); q-=vec2(dot(v,sT),dot(v,sB))/max(dot(v,sW),.6)*clamp(.62-sH,-.4,.6)*k; } return q; }
-void setts(vec2 q,vec2 xz){ q=deep(7,q,.030); vec4 t=gtc(7,q); vec3 n=gtn(7,q); float big=gN(xz*.045+31.),worn=smoothstep(.30,.66,gN(xz*.16+5.)); sCol=vec3(.185,.182,.180)*mix(vec3(1.10,1.06,1.0),vec3(1.),uNight)*t.rgb*2.*(.8+.35*nf(xz*.27))*mix(.80,1.16,big); sR=t.a*mix(1.,.50,worn*smoothstep(.85,.70,t.a)); sN=vec3(n.xy*1.5,1.); } // stones worn to a shine where people walk
+void setts(vec2 q,vec2 xz){ q=deep(7,q,.024); vec4 t=gts(7,q,1.7); t.rgb=mix(t.rgb,vec3(.34),.22); vec3 n=gtn(7,q); float big=gN(xz*.045+31.),worn=smoothstep(.30,.66,gN(xz*.16+5.)); sCol=vec3(.185,.182,.180)*mix(vec3(1.10,1.06,1.0),vec3(1.),uNight)*t.rgb*2.*(.8+.35*nf(xz*.27))*mix(.80,1.16,big); sR=t.a*mix(1.,.50,worn*smoothstep(.85,.70,t.a)); sN=vec3(n.xy*1.5*smoothstep(26.,5.,length(vFogW-cameraPosition)),1.); } // stones worn to a shine where people walk
 void grass(vec2 q,vec2 xz){ vec4 t=gtc(8,q),t2=gts(8,q*.23+.4,.23); vec3 n=gtn(8,q); float dry=nf(xz*.035+3.); sCol=mix(vec3(.072,.094,.040),vec3(.118,.108,.062),smoothstep(.48,.74,dry)*.7)*mix(t.rgb,t2.rgb,.45)*2.*(.66+.62*nf(xz*.13)); if(uNight<.6){ vec3 v=normalize(cameraPosition-vFogW); float g=1.-max(v.y,0.),b=max(dot(-normalize(v.xz+1e-4),normalize(uSun.xz)),0.); 
 #ifdef LOWQ
  float m=t2.g;
