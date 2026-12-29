@@ -238,8 +238,8 @@ function drumKit(sr) {
   K.hc2 = () => hat(0.1, 0.014, 37);
   K.ho = () => hat(0.5, 0.16, 41);
   K.sh = () => { const o = svf(svf(noise(0.14, 51), sr, 'hp', 5200), sr, 'lp', 11500); env(o, t => Math.min(1, t / 0.012) * Math.exp(-Math.max(0, t - 0.012) / 0.03)); return tail(norm(o), 0.01); };
-  K.rd = () => { const o = metal(1.5, 44, 2900, 14000, 0.4, 61); mix(o, env(svf(noise(1.5, 63), sr, 'hp', 5000), t => Math.exp(-t / 0.3)), 1.2); mix(o, env(svf(noise(0.05, 62), sr, 'hp', 6000), t => Math.exp(-t / 0.005)), 2.5); svf(o, sr, 'hp', 3200); return tail(norm(o), 0.2); };
-  K.cr = () => { const o = metal(2.6, 44, 2300, 15000, 0.85, 71); mix(o, env(svf(noise(2.6, 72), sr, 'hp', 4200), t => Math.exp(-t / 0.5)), 5); svf(o, sr, 'hp', 2400); for (let i = 0; i < 40; i++) o[i] *= i / 40; return tail(norm(o), 0.5); };
+  K.rd = () => { const o = metal(1.5, 44, 2900, 14000, 0.26, 61); mix(o, env(svf(noise(1.5, 63), sr, 'hp', 5000), t => Math.exp(-t / 0.3)), 1.2); mix(o, env(svf(noise(0.05, 62), sr, 'hp', 6000), t => Math.exp(-t / 0.005)), 2.5); svf(o, sr, 'hp', 3200); return tail(norm(o), 0.2); };
+  K.cr = () => { const o = metal(2.6, 60, 2300, 15000, 0.5, 71); mix(o, env(svf(noise(2.6, 72), sr, 'hp', 3600), t => Math.exp(-t / 0.7)), 9); svf(o, sr, 'hp', 2400); for (let i = 0; i < 40; i++) o[i] *= i / 40; return tail(norm(o), 0.5); };
   K.tH = () => tail(norm(drive(mix(sweep(0.4, 290, 185, 0.03, 0.13, 0.005, 200), click(0.3, 1500)), 1.5)), 0.03);
   K.tM = () => tail(norm(drive(mix(sweep(0.5, 215, 132, 0.035, 0.16, 0.005, 200), click(0.3, 1500)), 1.5)), 0.03);
   K.tL = () => tail(norm(drive(mix(sweep(0.6, 160, 92, 0.04, 0.2, 0.005, 200), click(0.3, 1500)), 1.5)), 0.03);
