@@ -37,7 +37,7 @@ export const TURN = { scrub: .012, over: .035, full: 1.5, slide: 1.2, idle: .06,
 // steering by tilt. The tilt turns the car, and level hands let it run straight. easy, sport, raw: sideways pull of a phone turned right over, in grips of the tyres. lat, max: how fast it moves across the road then with Easy (m/s, angle at most), gain: how quickly the nose gets there (1/s).
 // Easy adds two things, and neither ever pushes against the tilt: it finishes a turn the player has begun (tilt into a bend and the car takes the whole bend, at any speed: help from lo to hi of tilt),
 // and with hands that have been level for a while (wait s) it keeps to the street, blended in and out over fade s. near, help: how fast the nose settles along the street (1/s), by itself (calm: rad/s at most, too slow to be seen as a swing back) and with a tilt that wants the same; push, stop, gap: easing off before a wall (m/s2 at most, per metre and per m/s, metres kept). ask: tilt that a bend itself asks for, more goes to the inside
-export const TILTED = { easy: 1.25, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .3, fade: .45, gain: 5, max: .44, lat: 8, near: 1.2, calm: .04, help: 2.6, full: .3, push: 160, stop: [49, 14], gap: 1.3, turnIn: .02, early: 14, ask: .35, ahead: .14, tired: 1.4 };
+export const TILTED = { easy: 1.25, sport: 3.2, raw: 1.8, lo: .02, hi: .15, wait: .5, fade: .45, gain: 5, max: .44, lat: 8, near: 1.2, calm: .04, help: 2.6, full: .3, push: 160, stop: [49, 14], gap: 1.3, turnIn: .02, early: 14, ask: .35, ahead: .14, tired: 1.4 };
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 // held sides (keys, thumbs) with Sporty
 export const SPORT = { lat: 11, stop: 10, gain: 6.5, road: .72, grip: 3.2 };
@@ -170,7 +170,7 @@ export class Race {
   tilted(c, T, st, e, G, v2, dt) {
     const Q = TILTED, v = Math.max(7, c.v), a = abs(st), kr = T.at(T.k, c.s + c.v * Q.ahead), kf = cl(kr / (1 - cl(c.d * kr, -.5, .5)), -1 / 6.3, 1 / 6.3), rate = abs(st - (c.st0 ?? st)) / dt; c.st0 = st; c.rt = (c.rt || 0) + (rate - (c.rt || 0)) * Math.min(1, dt * 12);
     // how long the hands have been level: only then does the street hold the car
-    c.lv = a < .07 && c.rt < .5 ? (c.lv ?? 1) + dt : 0; c.hold1 = cl((c.hold1 ?? 1) + (c.lv > Q.wait ? dt : -dt) / Q.fade, 0, 1); const same = st * kr > 0, on = ss(Q.lo, Q.hi, a);
+    c.lv = a < .04 && c.rt < .5 ? (c.lv ?? 1) + dt : 0; c.hold1 = cl((c.hold1 ?? 1) + (c.lv > Q.wait ? dt : -dt) / Q.fade, 0, 1); const same = st * kr > 0, on = ss(Q.lo, Q.hi, a);
     c.sup = cl((c.sup ?? 1) + cl((same ? Math.max(on, c.hold1) : a > .12 ? c.sup ?? 1 : c.hold1) - (c.sup ?? 1), -dt / Q.fade, dt / Q.fade), 0, 1); // into the bend with him. Tilted the other way it is not there at all (w), but it is ready when he comes back
     const h = ss(0, 1, c.hold1), firm = lerp(40, Q.tired, c.lazy || 0) * G / v2, w = same ? c.sup : c.sup * (1 - ss(Q.lo, .12, a)); let kt = cl(kf, -firm, firm) * w;
     // the nose along the street: gently with level hands, and together with a tilt that wants the same
