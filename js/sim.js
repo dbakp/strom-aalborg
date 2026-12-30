@@ -144,7 +144,7 @@ export class Race {
       const sl = T.slope(c.s); ac -= sl * 6 * sgn(Math.cos(c.a - (c.hr ?? c.a))); c.load += ((u.brake ? -1 : u.gas ? cl(ac / 12 + .25, .15, 1) : -.3) - c.load) * Math.min(1, dt * 10);
       // the path it takes
       const hr = T.head(c.s + c.v * (easy ? TURN.nose : .10)), e = wrapA(c.a + (easy ? c.k * c.v * STEER.tau : 0) - hr), km = c.D ? lockAt(c.v, Math.max(lat1, G * STEER.lat[1]) * STEER.sideways * (P.drift > 1.2 ? 1.08 : 1), STEER.slide) : lockAt(c.v, lat1); let kt;
-      if (!I) kt = c.path ?? 0; else if (c.D) { kt = c.D * km * cl(.56 + .5 * st * c.D, .04, 1.06); if (c.easy) { const kr = T.at(T.k, c.s + c.v * TILTED.ahead), a = cl((c.D * T.at(T.lim[c.D > 0 ? 1 : 0], c.s) - c.d) * c.D - 1.8, 0, 4) / 4; kt = c.D * Math.max(0, lerp(Math.min(kt * c.D, kr * c.D + .3 * km), kt * c.D, a)); } } // a slide: the wheel makes it wider or tighter
+      if (!I) kt = c.path ?? 0; else if (c.D) { kt = c.D * km * cl(.56 + .5 * st * c.D, .04, 1.06); if (c.easy) { const kr = T.at(T.k, c.s + c.v * TILTED.ahead), h = kr * c.D + (.08 + .42 * Math.max(0, st * c.D)) * km - Math.max(0, e * c.D - .12) * 5 / Math.max(10, c.v); kt = c.D * cl(kt * c.D, 0, Math.max(0, h)); } } // a slide: the wheel makes it wider or tighter
       else kt = st * km;
       if (!I || c.D) { } else if (easy && I.ana) kt = this.tilted(c, T, st, e, G, v2, dt);
       else if (I.ana) { } // Sporty and Raw with a tilted phone: the wheel and the tyres, nobody helps
