@@ -476,7 +476,7 @@ export class Gfx {
   light(p) { // a preset from config, with its pictures at once
     this.shade(p); this.sj = null; this.sky.material.uniforms.uSkyM.value = 0; this.skyM = -1; this.freeze(); ph('sky cube'); for (let i = 0; i < 12; i++) this.skyJob(i, this.skyRT); ph('sky for surfaces (PMREM)'); this.envA = 1; for (let i = 12; i < SKYN; i++) this.skyJob(i, this.skyRT); this.skyRest(); ph('after light'); this.sun.shadow.needsUpdate = true;
   }
-  freeze() { const a = this.sp, b = this.su; for (const k in a) { const v = k === 'uNight' ? U.uNight.value : b[k].value; if (a[k].value.copy) a[k].value.copy(v); else a[k].value = v; } }
+  freeze() { const a = this.sp, b = this.su; for (const k in a) { const q = k === 'uNight' ? U.uNight : b[k]; if (!q) continue; const v = q.value; if (a[k].value.copy) a[k].value.copy(v); else a[k].value = v; } }
   // the sky in small pieces: 0 to 11 half a side of the cube each, 12 to 14 the sky with a line of houses for the surfaces, 15 to 25 that picture softer and softer (three's PMREM, with its pictures kept), 26 and 27 the stack every surface reads
   skyJob(i, rt) {
     const r = this.r, was = r.getRenderTarget(), sm = r.shadowMap, nu = sm.needsUpdate, au = sm.autoUpdate; sm.needsUpdate = sm.autoUpdate = false; if (LDR && i > 11 && i < 26) return void (sm.needsUpdate = nu, sm.autoUpdate = au);

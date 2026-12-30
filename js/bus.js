@@ -2,8 +2,8 @@
 // or take the wheel yourself and drive the line against the clock. Nobody pays.
 
 const { abs, sin, cos, hypot, max, min, atan2, floor, PI } = Math, cl = (v, a, b) => v < a ? a : v > b ? b : v, $ = s => document.getElementById(s);
-// a ring through the middle: the station, the squares, over the fjord and back, out west and home. Legs between them are the shortest way for a bus
-const WAY = ['Aalborg Station', 'Boulevarden', 'Nytorv', 'Østerbrogade', 'Karolinelund', 'Nytorv', 'Vesterbro', 'Nørresundby Torv', 'Vesterbro', 'Haraldslund', 'Budolfi Plads', 'Aalborg Station'];
+// a ring through the middle: the station, east, along the harbour, over the fjord and back. Legs between them are the shortest way for a bus
+const WAY = ['Aalborg Station', 'Jyllandsgade', 'Bonnesensgade', 'Jomfru Ane Gade', 'Vesterbro', 'Østerbrogade', 'Vesterbrogade', 'Vesterbro', 'Prinsensgade', 'Aalborg Station'];
 let raw = null; export const stopData = () => raw ??= fetch('assets/w/stops.json').then(r => r.ok ? r.json() : []).catch(() => []);
 // the stops onto the lanes: each on the side of the street it stands on. Fills N.stops and N.BD (js/town.js: where the buses stop)
 export function lay(N, L) {
@@ -13,13 +13,13 @@ export function lay(N, L) {
 }
 // the ring as a chain of lanes, with its stops in order. null when the town has no such streets
 export function line(N, S, way = WAY) {
-  const nd = N.ne * 2, D = new Float32Array(nd), F = new Int32Array(nd), by = n => S.filter(s => s.name === n), leg = (from, to) => { // Dijkstra from lane to lane
+  const nd = N.ne * 2, D = new Float64Array(nd), F = new Int32Array(nd), by = n => S.filter(s => s.name === n), leg = (from, to) => { // Dijkstra from lane to lane
     D.fill(1e9); F.fill(-1); const H = [], put = (d, v) => { let i = H.length; H.push([d, v]); while (i) { const p = i - 1 >> 1; if (H[p][0] <= d) break; H[i] = H[p]; i = p; } H[i] = [d, v]; }, get = () => { const t = H[0], l = H.pop(); if (H.length) { let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= l[0]) break; H[i] = H[c]; i = c; } H[i] = l; } return t; }; const T = new Set(to.map(s => s.de)); D[from] = 0; put(0, from); let n = 0; while (H.length) { const [d, v] = get(); if (d > D[v]) continue; if (T.has(v) && n) { const o = [v]; let u = F[v]; while (u >= 0 && u !== from) { o.push(u); u = F[u]; } return o.reverse(); } n++; const w = N.end(v); for (let i = N.AS[w]; i < N.AS[w + 1]; i++) { const q = N.AE[i]; if (!N.bus[q] || !N.can(v, q)) continue; const c = d + N.EL[q >> 1] * (1 + .35 * N.EK[q >> 1]) + 14 * abs(N.turnA(v, q)); if (c < D[q]) { D[q] = c; F[q] = v; put(c, q); } } } return null; };
-  for (const st of by(way[0])) { const E = [st.de]; let at = st.de, ok = 0; for (let k = 1; k < way.length; k++) { const to = k === way.length - 1 ? [st] : by(way[k]).filter(s => s.de !== at); if (!to.length) continue; const l = leg(at, to); if (!l) continue; for (const q of l) E.push(q); at = E[E.length - 1]; ok++; } if (ok < 4 || at !== st.de) continue; E.pop(); // it ends where it began
-    const C = []; let L = 0; for (const e of E) { C.push(L); L += N.EL[e >> 1]; } const st2 = []; E.forEach((e, i) => { const s = N.BD[e] >= 0 && S.find(q => q.de === e); if (s) st2.push({ s: C[i] + s.d, i, st: s, name: s.name }); }); return { E, C, L, stops: st2 }; } return null;
+  let best = null; for (const st of by(way[0])) { const E = [st.de]; let at = st.de, ok = 0; for (let k = 1; k < way.length; k++) { const to = k === way.length - 1 ? [st] : by(way[k]).filter(s => s.de !== at); if (!to.length) continue; const l = leg(at, to); if (!l) continue; for (const q of l) E.push(q); at = E[E.length - 1]; ok++; } if (ok < 4 || at !== st.de) continue; E.pop(); // it ends where it began
+    const C = []; let L = 0; for (const e of E) { C.push(L); L += N.EL[e >> 1]; } const st2 = []; E.forEach((e, i) => { const s = N.BD[e] >= 0 && S.find(q => q.de === e); if (s) st2.push({ s: C[i] + s.d, i, st: s, name: s.name }); }); for (let i = st2.length - 1; i > 0; i--) if (st2[i].name === st2[i - 1].name && st2[i].s - st2[i - 1].s < 160) { N.BD[st2[i].st.de] = -1; st2.splice(i, 1); } if (!best || L < best.L) best = { E, C, L, stops: st2 }; } return best;
 }
 export class Bus {
-  constructor(R) { this.R = R; this.line = null; this.m = null; this.view = 1; this.near = null; this.door = null; this.job = null; this.go = []; this.wt = 0; this.said = ''; $('rjob').onclick = () => this.button(); stopData().then(L => { this.raw = L; }); }
+  constructor(R) { this.R = R; this.line = null; this.m = null; this.view = 1; this.near = null; this.door = null; this.job = null; this.go = []; this.wt = 0; this.said = ''; $('rjob').onclick = () => this.button(); }
   reset() { this.m = this.near = this.door = this.job = null; this.go.length = 0; this.shown = null; $('rjob').hidden = true; const T = this.R.town, N = T.net; if (!this.laid && this.raw?.length) { this.laid = 1; const t = performance.now(); T.stops = lay(N, this.raw); this.line = N.line = line(N, N.stops); this.ms = performance.now() - t; } }
   off() { this.reset(); }
   busy() { return !!(this.m || this.job || this.near); }
