@@ -11,6 +11,16 @@ const R2D = 180 / Math.PI, cl = (v, a, b) => v < a ? a : v > b ? b : v, wrap = d
 export const TILT = { soft: .1, dead: .9, full: [36, 30, 24], pow: 1.25, powV: .3, fast: .12, v0: 14, v1: 50, far: 8, farRate: .12, farWait: 2.5, slew: 8, gone: .4, fade: .4, fmin: 2.4, beta: .09, dcut: 1.5, mendBand: 3.5, mendRate: .22, mendWait: 2.2, mendDx: 3, tau: .045 };
 // the game tells the hands how fast the car goes and whether the road is straight (sim.js and roamsim.js write, Tilt reads)
 export const FEEL = { v: 0, straight: -1 };
+// the steering of both sims. A tilt, a thumb or a key asks for a position of the steering wheel; the wheel turns there no faster than hands can (rate: whole locks a second, settle: 1/s), and the body follows it a moment later (tau: s): a turn takes a moment to begin and a moment to end, and never swings past.
+// lat: sideways pull at full lock in grips of the tyres (Raw, Sporty, Easy), yaw: fastest turn (rad/s), slide: the same sideways, lock: tightest circle when slow (m). So: much lock when slow, little at speed
+export const STEER = { lat: [2.3, 3, 3], yaw: 2.15, slide: 2.4, sideways: 1.12, rate: 5.2, settle: 13, tau: .1, lock: 6.3 };
+// the tightest curve (1/m) at speed v with a sideways pull of g m/s2
+export const lockAt = (v, g, yaw = STEER.yaw, lock = STEER.lock) => Math.min(1 / lock, g / Math.max(9, v * v), yaw / Math.max(3, v));
+// c.sa: where the wheel stands (-1..1 of the lock at this speed), c.k: the curve the car is on. want: the curve asked for, km: lockAt
+export function turnWheel(c, want, km, dt, S = STEER) { const w = cl(want / km, -1, 1), sa = c.sa || 0, r = S.rate * dt; c.sa = cl(sa + cl((w - sa) * Math.min(1, S.settle * dt), -r, r), -1, 1); c.k += (c.sa * km - c.k) * (1 - Math.exp(-dt / S.tau)); }
+// what a bend costs, the same for everybody: the tyres that hold the car in the bend cannot push it at the same time (load 0..1: sideways pull against what there is), and they rub a little (drag: m/s2 per m/s2 sideways). So with the foot down the speed stays or drops a little in a bend, and never rises more than on a straight
+export const BEND = { from: .06, full: .5, drag: .013 };
+export const pullIn = load => 1 - ss(BEND.from, BEND.full, load);
 // the brake pedal, for both sims: how hard (m/s2) at speed v when full strength is `full`. Softer at town speeds, and the last metre is eased so the car does not nod
 export const brakeForce = (v, full) => Math.min(full * (.55 + .45 * ss(0, 14, v)), 2.5 + Math.max(0, v) * 3);
 // degrees of tilt to steering -1..1. v: speed in m/s, sens 0..2. Number as T: old callers that pass their own table { dead, full, pow }
