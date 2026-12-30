@@ -489,7 +489,7 @@ export class Gfx {
   // three's own generator, for its planes and its order of work; the program that softens is the same one that unfolds the stack
   pmPics() { if (this.env) return this.env; const g = this.pmg = new THREE.PMREMGenerator(this.r), m = this.stack(); g._setSize(256); this.env = g._allocateTargets(); g._blurMaterial.dispose(); g._blurMaterial = m; return this.env; }
   // a phone does not keep the pictures on the way to the stack (12 MB); three makes them again when they are wanted
-  skyRest() { this.envA = 1; if (this.o.lean && this.env) { this.env.dispose(); this.pmg._pingPongRenderTarget.dispose(); } }
+  skyRest() { this.envA = 1; if (this.o.lean && this.env && !this.keepB) { this.env.dispose(); this.pmg._pingPongRenderTarget.dispose(); } }
   // the sky is wanted again as it is now. fade: seconds in which the new one comes through the old
   skyAsk(fade = .5) { if (this.sj || this.skyM >= 0) return false; this.skyB ??= new THREE.WebGLCubeRenderTarget(this.skyRT.width, { type: this.T, generateMipmaps: false, depthBuffer: false }); this.freeze(); this.skyF = fade; this.sj = { i: 0, n: 0 }; return true; }
   // one piece a frame, two when the page is quick. The surfaces take the new sky in over some twenty frames
