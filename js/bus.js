@@ -3,7 +3,7 @@
 
 const { abs, sin, cos, hypot, max, min, atan2, floor, PI } = Math, cl = (v, a, b) => v < a ? a : v > b ? b : v, $ = s => document.getElementById(s);
 // a ring through the middle: the station, east, along the harbour, over the fjord and back. Legs between them are the shortest way for a bus
-const WAY = ['Aalborg Station', 'Jyllandsgade', 'Bonnesensgade', 'Jomfru Ane Gade', 'Vesterbro', 'Østerbrogade', 'Vesterbrogade', 'Vesterbro', 'Prinsensgade', 'Aalborg Station'];
+const WAY = ['Aalborg Station', 'Jyllandsgade', 'Bonnesensgade', 'Jomfru Ane Gade', 'Østerbrogade', 'Vesterbrogade', 'Vesterbro', 'Prinsensgade', 'Aalborg Station'];
 let raw = null; export const stopData = () => raw ??= fetch('assets/w/stops.json').then(r => r.ok ? r.json() : []).catch(() => []);
 // the stops onto the lanes: each on the side of the street it stands on. Fills N.stops and N.BD (js/town.js: where the buses stop)
 export function lay(N, L) {
@@ -53,7 +53,7 @@ export class Bus {
     for (let d = 135; d < 330; d += 15) { const s = (w.s - d + L.L) % L.L; let i = L.C.length - 1; while (i && L.C[i] > s) i--; const de = L.E[i], q = s - L.C[i]; N.at(de, q); const x = N.x, z = N.z; if ((x - w.st.x) ** 2 + (z - w.st.z) ** 2 < 70 ** 2 || T.canSee(x, z) || q < 4 && i === 0) continue; m.li = i; m.lp = i; if (T.launch(m, 'bus', de, q)) { m.li ??= i; return; } } }
   // you sit in it
   ride(dt) {
-    const R = this.R, m = this.m, f = R.foot, L = this.line; if (!f || !m.on || m.kind !== 'bus') { this.leave(true); return; } this.t += dt; f.ca += atan2(sin(m.a - this.a), cos(m.a - this.a)); this.a = m.a; f.x = m.x; f.z = m.z; f.y = m.y; f.a = m.a; f.v = m.v; f.vx = sin(m.a) * m.v; f.vz = -cos(m.a) * m.v; const at = this.atStop(m); if (at && this.t > 1 && m.pk < 1.2 && !this.held) { this.held = 1; m.pk = 4; } if (!at) this.held = 0;
+    const R = this.R, m = this.m, f = R.foot, L = this.line; if (!f || !m.on || m.kind !== 'bus') { this.leave(true); return; } this.t += dt; m.cr = 1.18; m.slow = 1; /* the driver has an eye on the clock */ f.ca += atan2(sin(m.a - this.a), cos(m.a - this.a)); this.a = m.a; f.x = m.x; f.z = m.z; f.y = m.y; f.a = m.a; f.v = m.v; f.vx = sin(m.a) * m.v; f.vz = -cos(m.a) * m.v; const at = this.atStop(m); if (at && this.t > 1 && m.pk < 1.2 && !this.held) { this.held = 1; m.pk = 4; } if (!at) this.held = 0;
     if (R.tick % 10 === 0) { const s = L ? this.along(m) : -1; let n = '', d = 0; if (s >= 0) { const q = this.after(at ? s - 20 : s + 3); n = q.name; d = this.way(s, q.s); } else for (let k = 0; k < m.gn; k++) if (m.g[k].y === 1) { const de = R.town.E[m.o + floor(m.g[k].s - m.hl)], q = R.town.net.stops.find(q => q.de === de); if (q) { n = q.name; d = m.g[k].s - m.s - m.hl; } break; }
       if (at) { if (this.shown !== 'at' + n && n) { this.shown = 'at' + n; R.say(n, 2.4); R.x.sfx('ui'); } R.task(n, 3, 'b'); } else if (n) { if (this.shown !== n) { this.shown = n; if (this.t > 2) R.say(`Next stop: ${n}`, 2.8); } R.task(`Next: ${n}, ${max(10, Math.round(d / 10) * 10)} m`, 3, 'b'); } else R.task('', 0, 'b'); const b = $('rjob'), on = at && this.t > 1.5; if (b.hidden === on) { b.hidden = !on; b.textContent = 'Take the wheel'; } }
   }
