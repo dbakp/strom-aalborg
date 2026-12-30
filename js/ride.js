@@ -14,7 +14,7 @@ export const CLASS = {
   lyn: ['Small car', f('lyn', .74, .62, .84, { mass: 1450 })], klit: ['Off-roader', f('klit', .76, .64, .80, { mass: 1950 })], fjord: ['Saloon', f('fjord', .82, .74, .86, { mass: 2000 })], rav: ['Sports car', f('rav', .95, .94, .95, { mass: 1600 })], storm: ['Estate car', f('storm', .80, .72, .86, { mass: 2050 })],
   taxi: ['Taxi', f('fjord', .84, .78, .88, { mass: 2000 })], police: ['Police car', f('storm', 1.05, 1.06, 1.04, { mass: 2000 })],
   van: ['Van', f('storm', .66, .50, .66, { w: 2.6, drift: 1.05, mass: 2600, hw: 1.0, hl: 2.85, lock: 6.4, brk: .85, cam: 1.22, up: .55, door: .9 })],
-  bus: ['City bus', f('storm', .42, .28, .42, { w: 7, drift: 1, mass: 12000, hw: 1.27, hl: 6, lock: 10.5, brk: .62, cam: 2.15, up: 2.1, door: 4.9, big: true })],
+  bus: ['City bus', f('storm', .42, .28, .42, { w: 7, drift: 1, mass: 12000, hw: 1.27, hl: 6, lock: 10.5, brk: .62, cam: 2.4, up: 2.2, door: 4.9, big: true })],
 };
 const kindOf = o => o.kind === 'van' || o.kind === 'bus' || o.kind === 'taxi' || o.kind === 'police' ? o.kind : o.id;
 // a car of the town with you in it: it looks to js/roam.js like js/view.js CarView, and is drawn with the traffic (js/fleet.js), close up, with its room and its glass

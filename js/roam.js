@@ -159,8 +159,8 @@ export class Roam {
   async light(i) { this.li = ((i | 0) + LIGHTS.length) % LIGHTS.length; this.clock.jump(TIMES[this.li]); this.x.audio()?.music('roam', { track: LIGHTS[this.li][1] }); await this.relight(); }
   // everything that glows by itself is held against the exposure
   lamplit(e) { if (Math.abs(e / (this.ex0 || 9) - 1) < .006) return; this.ex0 = e; this.ringM.uniforms.k.value = 1.1 / e; this.beamM.uniforms.k.value = .9 / e; this.taxi?.light(e); this.signLit(); }
-  // the far shadows again for where the sun stands now, a slice a frame
-  sunFar() { const c = this.foot || this.car, b = this.bk ??= [c.x, c.z]; this.x.props.update([{ x: b[0], z: b[1], fx: 0, fz: 0 }], true); this.x.g.bakeFar(b[0], b[1], 470, 470, true); this.fresh = true; }
+  // the far shadows again for where the sun stands now, a slice a frame. all: with the trees and cars on every side; while the sun is on its way those in the picture are enough (making the lists anew takes some milliseconds)
+  sunFar(all) { const c = this.foot || this.car, b = this.bk ??= [c.x, c.z]; if (all) { this.x.props.update([{ x: b[0], z: b[1], fx: 0, fz: 0 }], true); this.fresh = true; } this.x.g.bakeFar(b[0], b[1], 470, 470, true); }
   async relight() { const c = this.lt = this.clock.L, { g, props } = this.x; g.light(c); this.clock.sunNow(); props.night(c.night); this.ex0 = 0; this.lamplit(c.expo); this.wet = c.wet > .05; if (g.oth) await g.oth; await g.compile(this.cam); this.far(true); this.ca = true; }
   // far shadows are drawn for the part of town you are in
   far(force) { const c = this.foot || this.car, b = this.bk; if (!force && b && Math.hypot(c.x - b[0], c.z - b[1]) < 230) return; const f = force ? 0 : 90, x = c.x + Math.sin(c.a) * f, z = c.z - Math.cos(c.a) * f; this.bk = [x, z]; if (this.lt.night >= .9 && !force) return; this.x.props.update([{ x, z, fx: 0, fz: 0 }], true); this.x.g.bakeFar(x, z, 470, 470, !force); this.x.g.r.shadowMap.needsUpdate = true; }

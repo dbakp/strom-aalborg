@@ -56,7 +56,7 @@ export class Clock {
       g.shade(L); R.x.props.night(L.night); R.lamplit(L.expo); const day = L.night < (this.day ? .5 : .4); if (day !== this.day) { if (this.day !== null) R.x.audio()?.music('roam', { track: day ? 'hills' : 'harbour' }); this.day = day; } if (R.tick % 10 === 0) this.show(); }
     // the pictures: a new sky when the hour has moved two minutes under a finger, four while time passes, and once more when it has come to rest
     if (!g.sj && g.skyM < 0) { const e = abs(t - this.skyT), n = abs(L.night - this.skyN), rest = !fast && this.mode !== 1; if (n > .04 || e > 1e-3 && !(L.still && e < 1) && (rest ? e > (this.mode ? .07 : .001) : e > (fast ? .035 : .07)) || rest && n > .001) { this.skyT = t; this.skyN = L.night; g.skyAsk(fast || n > .02 ? .4 : 2.6); } } else g.skyLive(dt);
-    if (!g.fj && L.night < .9 && (R.tick & 3) === 0) { const u = L.sun, f = this.fs, c = f[0] * u[0] + f[1] * u[1] + f[2] * u[2], q = L.dark > 0 && L.dark < 1; if (c < (fast ? .9995 : this.mode === 1 ? .99966 : .99999) && !q) { f[0] = u[0]; f[1] = u[1]; f[2] = u[2]; R.sunFar(); } }
+    if (!g.fj && L.night < .9 && (R.tick & 3) === 0) { const u = L.sun, f = this.fs, c = f[0] * u[0] + f[1] * u[1] + f[2] * u[2], q = L.dark > 0 && L.dark < 1; if (c < (fast ? .9995 : this.mode === 1 ? .99966 : .99999) && !q) { f[0] = u[0]; f[1] = u[1]; f[2] = u[2]; R.sunFar(!fast && this.mode !== 1); } }
     g.keepB = this.mode === 1 || this.quiet < 6;
   }
   sunNow() { const f = this.fs, u = this.L.sun, l = Math.hypot(...u) || 1; for (let i = 0; i < 3; i++) this.q[i] = f[i] = u[i] / l; }
