@@ -46,8 +46,13 @@ def things(D,NET,WAYS,C,G,road,green,yard,wat,fpm,pave,free,bx,bn,hascore):
             if not gl.hit(o.x,o.y,gap):
                 for sg,m in((sd,1.15),(-sd,1.15),(sd,2.6),(-sd,2.6)):
                     x,n=o.x+d[1]*sg*(w/2+m),o.y-d[0]*sg*(w/2+m)
-                    if lamp(x,n,round(math.atan2(-d[1]*sg,-d[0]*sg),3),2 if rank(k)==0 and w>8.5 else 0): sd=-sg;ok=True;break
+                    if lamp(x,n,round(math.atan2(-d[1]*sg,-d[0]*sg),3),0): sd=-sg;ok=True;break
             s+=step if ok else 6
+    # what kind of lamp stands there, and the streets that carry them on wires between the houses (data/look.py)
+    import look;K_=look.Look(D);mx_=shapely.box(bx-40,bn-BLK-40,bx+BLK+40,bn+40);sp=K_.spans([(b['p'],b['eave']) for b in C['B'] if b['min']<=2.2],mx_);LI=[look.light((*r[:3],look.code(*r[3:]))) for r in sp];st=cKDTree(np.array([l[:2] for l in LI])) if LI else None;wl=[K_.l[i] for i in range(len(K_.l)) if K_.l[i].intersects(mx_) and K_.wired(i)];wt=shapely.STRtree(wl) if wl else None
+    wire_=lambda x,n:st is not None and wt is not None and len(wt.query(Point(x,n).buffer(9.5),predicate='intersects'))>0 and st.query((x,n))[0]<23
+    lamps=[(x,n,a,K_.lamp(x,n)) for x,n,a,_ in lamps if not wire_(x,n)]+[(round(r[0],1),round(r[1],1),round(r[2],3),look.code(*r[3:])) for r in sp if mine(r[0],r[1]) and in_(r[0],r[1])]
+    lit=[look.light(l) for l in lamps]+[look.light((x,n,0.,K_.lamp(x,n))) for x,n in lamp0 if not wire_(x,n)]+[l for l,r in zip(LI,sp) if not in_(r[0],r[1])]
     # ---- trees
     trees=[];gt=Grid(5)
     def tree(x,n,h,k,r=4.,m=1.7):
@@ -155,5 +160,5 @@ def things(D,NET,WAYS,C,G,road,green,yard,wat,fpm,pave,free,bx,bn,hascore):
     for _ in range(int((BLK/21)**2*.55)):
         x,n=rnd.uniform(bx,bx+BLK),rnd.uniform(bn-BLK,bn)
         if (at(green,x,n) or at(yard,x,n)) and at(hd,x,n)>5 and at(rd,x,n)>2.6 and at(hd,x,n)<70 and not gw.hit(x,n,1.8) and not gc.hit(x,n,2.4): tree(x,n,rnd.uniform(6,12),rnd.choice([0,0,1,2]),9.,4.)
-    trees=[t for t in trees if not gw.hit(t[0],t[1],.7)] if False else trees
-    return dict(lamps=lamps,lamp0=lamp0,trees=trees,park=cars,walls=walls,bays=bays)
+    trees=[(x,n,K_.tree(x,n,h),K_.kind(x,n,k)) for x,n,h,k in trees]
+    return dict(lamps=lamps,lit=lit,trees=trees,park=cars,walls=walls,bays=bays)

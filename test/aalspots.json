@@ -1,0 +1,191 @@
+[
+{
+"n": "bispensgade",
+"x": -185.7,
+"z": 64.7,
+"h": 258,
+"t": "Pedestrian, 8 to 10 m, grey granite slabs with darker sett bands. 3 storeys, cream and white render and red brick, bays, tiled roofs with dormers. 95 percent shops: flat boards or letters 40 to 60 cm, small square projecting signs, black white red awnings, A-boards. Danish flags on strings. Dome lamp on a wire."
+},
+{
+"n": "osteraagade",
+"x": -2.9,
+"z": 94.7,
+"h": 17,
+"t": "Yellow and red half-timbered merchant house, Jens Bangs Stenhus with ornate gables, tall white gabled buildings. Pink-grey and grey slabs, young trees, black bins, disc-head lamps, two asphalt lanes. Fjord at the north end."
+},
+{
+"n": "nytorv",
+"x": -13.0,
+"z": 121.7,
+"h": 113,
+"t": "White bank with black mansard and dormers, small green bank letters on the roof edge. Granite setts in bands, large slabs, young trees ringed by benches, black bollards."
+},
+{
+"n": "gammeltorv",
+"x": -114.7,
+"z": 204.7,
+"h": 284,
+"t": "Open cobbled square. Buff stone mid-century block with red creeper, yellow rendered old town hall with dark roof, red brick neighbour. Few signs."
+},
+{
+"n": "algade",
+"x": -218.4,
+"z": 234.6,
+"h": 115,
+"t": "Pale stone bank, red brick museum with cream base, white house with red tile roof. Mixed grey setts, young trees in rust-red grates, slim dark lamp posts. White church tower with dark spire."
+},
+{
+"n": "boulevarden",
+"x": -163.1,
+"z": 395.0,
+"h": 40,
+"t": "Two lanes, double white line, kerbside parking. 4 storeys c. 1900, red brick, salmon and white render, bays, arched windows. 80 percent shops and offices, small lettering, A-boards. Slab pavement, bike hoops, young trees, disc lamps."
+},
+{
+"n": "jomfruane",
+"x": -183.5,
+"z": -32.3,
+"h": 194,
+"t": "NOT SEEN by the survey. Inference: black or dark fascias with gold or white letters, awnings, menu boards, warm window light, perhaps a little tube light."
+},
+{
+"n": "braskensgade",
+"x": 94.9,
+"z": 238.7,
+"h": 202,
+"t": "Yellow brick 4 to 5 storeys, curved metal door canopy, white multi-storey car park, blue P signs. Salling: tall dark vertical-clad box with white script letters 1.5 m."
+},
+{
+"n": "sondergade",
+"x": 197.7,
+"z": 413.8,
+"h": 113,
+"t": "Narrow old street, one asphalt lane, sett gutters. Red brick over grey-blue ground floor, ochre houses, 1 to 2 storey cottages in yellow, maroon, pale green, white with red pantiles. No shop signs."
+},
+{
+"n": "vesterbro",
+"x": -387.4,
+"z": 218.4,
+"h": 200,
+"t": "4 to 6 storey red and red-brown brick blocks of the 1930s to 50s, flat rows of white windows, rounded corners. Shops 70 percent, one flat board per unit. 4 to 5 lanes, raised cycle tracks, dome lamps on span wires."
+},
+{
+"n": "vesterbrobro",
+"x": -332.6,
+"z": -33.7,
+"h": 6,
+"t": "Red brick flats with projecting bays and balconies; low white commercial box with blue panel; brown mansard over a blue band. Tall masts at the bridge."
+},
+{
+"n": "christiansgade",
+"x": -183.7,
+"z": 647.0,
+"h": 100,
+"t": "3 to 4 storeys, red brick with arched dark green windows, grey-white rusticated ground floor with cobalt door, raised basements. No shop signs."
+},
+{
+"n": "danmarksgade",
+"x": -91.5,
+"z": 536.7,
+"h": 107,
+"t": "Red brick 4 storeys with charcoal ground floor, glass canopy, brick garden wall, cargo bikes."
+},
+{
+"n": "slotspladsen",
+"x": 212.0,
+"z": 46.0,
+"h": 262,
+"t": "Aalborghus: white walls, red tile roof, low ranges, lawn ramparts with large trees. Utzon Center: grey-beige brick between pale piers, pale zinc roofs folded to sharp peaks."
+},
+{
+"n": "utzon",
+"x": 218.0,
+"z": 38.0,
+"h": 110,
+"t": "Utzon Center: grey-beige brick walls between pale concrete piers, pale standing-seam zinc roofs folded to sharp peaks, lawns and young trees."
+},
+{
+"n": "toldbod",
+"x": 12.0,
+"z": -6.0,
+"h": 75,
+"t": "Toldbod: red brick customs house with sandstone dressings, gables, dark roof, on a wide pale slab plaza with flagpoles."
+},
+{
+"n": "musikkens",
+"x": 541.9,
+"z": 306.9,
+"h": 118,
+"t": "Musikkens Hus: large white and pale panels with round porthole windows, a sloping white wedge, dark glazed base. Nordkraft: red brick, tall arched white multi-pane windows, teal gates, taller halls behind."
+},
+{
+"n": "station",
+"x": -262.4,
+"z": 768.8,
+"h": 162,
+"t": "Station: red brick on grey stone base with stone dressings. Forecourt with glass shelters, twin-globe lamp posts, yellow and blue buses."
+},
+{
+"n": "jyllandsgade",
+"x": 254.3,
+"z": 848.8,
+"h": 90,
+"t": "Main road, pollarded trees, brick blocks 4 to 5 storeys, blue P signs."
+},
+{
+"n": "kastetvej",
+"x": -720.8,
+"z": -272.2,
+"h": 290,
+"t": "Vestbyen: dense red brick tenements 3 to 5 storeys, dark or red pantiles, new black balconies, kerbside parking, hanging lamps on wires. Shops under 10 percent, a corner shop board."
+},
+{
+"n": "oegade",
+"x": 878.0,
+"z": 828.5,
+"h": 90,
+"t": "Oegade quarter: long uniform red brick blocks 4 storeys, white windows, balconies, angled parking, grass strips with big trees. No signs."
+},
+{
+"n": "vejgaard",
+"x": 1711.2,
+"z": 1105.6,
+"h": 347,
+"t": "Vejgaard: detached and semi-detached red brick, yellow brick and white houses, red or black pantiles, clipped hedges, garden walls, grey post lamps."
+},
+{
+"n": "hasseris",
+"x": -1959.7,
+"z": 576.7,
+"h": 157,
+"t": "Large villas and 1960s flat-roof houses, tall birches, high clipped hedges, carports. Thin grey posts far apart. No signs."
+},
+{
+"n": "norresundby",
+"x": -63.5,
+"z": -1008.7,
+"h": 25,
+"t": "Sett-paved shopping streets, new yellow brick blocks, older red brick and lilac-grey render, a white block with red panels."
+},
+{
+"n": "norrevilla",
+"x": -15.1,
+"z": -1505.2,
+"h": 26,
+"t": "Hilly villa streets with red brick and beech hedges."
+},
+{
+"n": "skalborg",
+"x": -2121.8,
+"z": 3701.2,
+"h": 12,
+"t": "1970s bungalows, buff brick, dark roofs, open lawns; row houses in buff brick with brown frames."
+},
+{
+"n": "hjulmager",
+"x": 290.5,
+"z": 1156.5,
+"h": 89,
+"t": "Light industry: sheds with company boards, chain link fences, grass verges, tall single-head masts."
+}
+]
