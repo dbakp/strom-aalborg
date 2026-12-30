@@ -288,6 +288,8 @@ const MT = new THREE.Matrix4(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), QT = new T
 export class Fleet {
   static R0 = 24; static R1 = 30;
   constructor(scene, cars, q) { this.q = q; this.cap = q.taps ? 9 : 14; this.near = MODELS.map(id => new Near(scene, cars, id, q, id === 'bus' ? 4 : id === 'sweep' ? 2 : 8)); this.far = new Far(scene, cars, q, 96); this.shade = new Shade(scene, 96); this.beam = new Beams(scene, 96); this.st = null; this.ord = []; this.dims = {}; MODELS.forEach((id, i) => { const u = this.near[i].u; this.dims[id] = { len: u.len, hw: u.hw, h: u.h }; }); }
+  // a car goes on under another number in the list, without fading in anew
+  adopt(i, c) { const s = this.st, o = i * 8; if (!s || s.length <= o + 7) return; s.fill(0, o, o + 8); s[o] = c.x; s[o + 1] = c.y; s[o + 2] = c.z; s[o + 4] = c.v; s[o + 7] = 9; }
   static model(c) { return c.kind === 'van' ? 5 : c.kind === 'bus' ? 6 : c.kind === 'sweep' ? 7 : max(0, MODELS.indexOf(c.id)); }
   draw(list, cams, night, dt = 0) {
     const n = list.length; if (!this.st || this.st.length < n * 8) { this.st = new Float32Array(n * 8); this.D = new Float32Array(n); this.ord = new Int32Array(n); this.L = new Float32Array(n * 21); this.gh = new Float32Array(8 * 22).fill(-1); } const s = this.st, D = this.D, O = this.ord, t = U.uTime.value; let k = 0; for (const b of this.near) b.begin(); this.far.begin(); this.shade.begin(); this.beam.begin();
