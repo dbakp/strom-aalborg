@@ -44,7 +44,7 @@ export class Bus {
     const R = this.R, f = R.foot, T = R.town, L = this.line; if (this.m) { this.ride(dt); this.folk(dt); return; } this.door = null;
     if (f && !f.an && !R.photo) { if (R.tick % 10 === 0) { let b = null, bd = 169; for (const s of L ? L.stops : []) { const d = min((s.st.x - f.x) ** 2 + (s.st.z - f.z) ** 2, (s.st.rx - f.x) ** 2 + (s.st.rz - f.z) ** 2); if (d < bd) { bd = d; b = s; } } if (b?.st !== this.near?.st) { if (this.near) R.task('', 0, 'b'); this.near = b; this.wt = 0; } } }
     else if (this.near) { this.near = null; R.task('', 0, 'b'); }
-    const w = this.near; if (w) { this.wt += dt; let best = null, bd = 460; for (const m of T.cars) if (m.on && m.kind === 'bus') { if (this.atStop(m) && R.ride.gap(f.x, f.z, m, m.a, m.hl, m.hw) < 3.4) this.door = m; if (R.tick % 10 === 0) { const s = this.along(m); m.sL = s < 0 ? 1e9 : min(...L.stops.filter(q => q.st === w.st).map(q => this.way(s - 4, q.s))); } if (m.sL < bd) { bd = m.sL; best = m; } }
+    const w = this.near; if (w) { this.wt += dt; let best = null, bd = 460; for (const m of T.cars) if (m.on && m.kind === 'bus') { if (this.atStop(m) && R.ride.gap(f.x, f.z, m, m.a, m.hl, m.hw) < 9.5) this.door = m; if (R.tick % 10 === 0) { const s = this.along(m); m.sL = s < 0 ? 1e9 : min(...L.stops.filter(q => q.st === w.st).map(q => this.way(s - 4, q.s))); } if (m.sL < bd) { bd = m.sL; best = m; } }
       if (this.door && !R.watch.on) { const m = this.door; if (m.pk < 2 && (m.hl0 = (m.hl0 || 0) + dt) < 14) m.pk = 2; } if (!best && this.wt > 1 && R.tick % 20 === 0) this.send(w); if (R.tick % 10 === 0) R.task(this.door ? w.name : best ? `${w.name}. Bus ${max(10, Math.round(bd / 10) * 10)} m away` : `${w.name}. Wait for the bus`, 3, 'b'); }
     this.drive(dt); this.folk(dt);
   }
