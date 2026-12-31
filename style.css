@@ -205,3 +205,5 @@ body:has(#mir:not([hidden])) #rhud #rsay{top:calc(14px + min(81px,8.1vw) + var(-
 #rjob{position:fixed;z-index:2;left:50%;bottom:calc(46px + var(--sb));transform:translateX(-50%);padding:6px 14px;min-height:34px;border-radius:999px;background:#f0a92ae6;color:#14181a;font-weight:700;font-size:13px}#rjob[hidden],.rphoto #rjob{display:none}
 @media(max-aspect-ratio:1/1){#rjob{left:auto;right:calc(16px + var(--sr));bottom:calc(66px + var(--sb));transform:none}}
 .tod>span,.tod .seg button{white-space:nowrap}#pTod .seg button{font-size:12.5px;padding:4px 7px}
+.tod output{justify-self:end}#pTod .seg button{background:none}#pTod .seg button.on{background:var(--bone);color:var(--ink)}
+@media(max-height:430px){#pause .card.slim{padding:10px 16px;gap:5px}#pause .card.slim h3{margin:0;font-size:20px}#pause .card.slim>button{min-height:40px;padding:4px 12px}#pTod{padding:0 0 3px}#pTod input{height:28px}}
