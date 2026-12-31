@@ -271,7 +271,7 @@ export class Drive {
   }
   push(c, nx, nz, over, q, kind) {
     c.x += nx * Math.min(over, .5); c.z += nz * Math.min(over, .5); if (c.kx || c.kz) { const kn = c.kx * nx + c.kz * nz; if (kn < 0) { c.kx -= nx * kn * 1.15; c.kz -= nz * kn * 1.15; c.kw *= .6; if (kn < -2.5 && !c.off) { this.ev(kn < -6 ? 'bumpHard' : 'wall', -kn, kind); c.off = .3; } } } const f = Math.sin(c.a), g = -Math.cos(c.a), vn = (f * nx + g * nz) * c.v; if (vn >= 0) return; const hard = -vn, vt = c.v * (f * -nz + g * nx); // keep what runs along the wall
-    const tx = -nz * sgn(vt || 1), tz = nx * sgn(vt || 1), al = abs(vt); if (hard > .35 * abs(c.v) + 0 && hard > 5 && al < 6 && !this.soft) { c.v = -c.v * .18; } else { const h = Math.atan2(tx, -tz), back = c.v < 0; const e = wrapA((back ? h + Math.PI : h) - c.a); { const w = this.soft ? .10 : .018; c.a += cl(e, -w, w) * (abs(c.v) > 2 ? 1 : .3); } /* along the wall, no faster than a car turns */ c.v = sgn(c.v) * Math.max(0, Math.hypot(al, 0) - hard * .15 - .02); }
+    const tx = -nz * sgn(vt || 1), tz = nx * sgn(vt || 1), al = abs(vt); if (hard > .35 * abs(c.v) + 0 && hard > 5 && al < 6 && !this.soft) { c.v = -c.v * .18; } else { const h = Math.atan2(tx, -tz), back = c.v < 0; const e = wrapA((back ? h + Math.PI : h) - c.a); { const w = this.soft ? .10 : .012; c.a += cl(e, -w, w) * (abs(c.v) > 2 ? 1 : .3); } /* along the wall, no faster than a car turns */ c.v = sgn(c.v) * Math.max(0, Math.hypot(al, 0) - hard * .15 - .02); }
     if (hard > 1.4 && !c.off) { this.ev(hard > 6 ? 'bumpHard' : 'wall', hard, kind); c.off = .3; } else if (hard > .4 && !c.off) { this.ev('scrape', hard, kind); c.off = .15; } if (hard > 5) c.D = 0;
   }
 }
