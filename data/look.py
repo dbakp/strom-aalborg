@@ -26,7 +26,7 @@ WALL={
  'industrial': dict(red=.30,redbrown=.12,yellow=.22,white=.12,newgrey=.24)}
 # streets with a face of their own
 STREET={
- 'Vesterbro':dict(redbrown=.44,red=.34,red_light=.04,yellow=.08,white=.10),
+ 'Vesterbro':dict(redbrown=.50,red=.36,red_light=.04,yellow=.07,white=.03),
  'Bispensgade':dict(white=.26,cream=.26,red=.30,red_light=.08,yellow=.06,grey=.04),
  'Boulevarden':dict(red=.44,red_light=.08,salmon=.18,white=.18,cream=.12),
  'Østerågade':dict(white=.40,cream=.14,red=.28,yellow=.18),
@@ -97,10 +97,10 @@ class Look:
         g=b['g'];c=b['c'];k=b['k'];dn,nm,_=s.of(b);u=hsh(*c,1);v=hsh(*c,2);j=lambda q,m=9:tuple(int(max(0,min(255,x+(hsh(*c,5)-.5)*2*m+(hsh(*c,6+i)-.5)*5))) for i,x in enumerate(q))
         N=NAMED.get(b.get('name'))
         if N: st='metal' if N[0]=='silver' else ST[N[0]];return st,j(P.get(N[0],(196,199,199)),4),j(P[N[1]],4)
-        rt=ROOF[dn];
+        rt=.90 if dn=='centre' and nm in OLDLANE and b['a']<260 else ROOF[dn]
         if st in('red',) and dn=='suburb': rt=.3
         tl=tile if g.get('roof:colour') else j(P['tile_red' if v<rt*.62 else 'tile_old' if v<rt else 'tile_brown' if v<rt+.06 else 'tile_dark'],8)
-        if st in('metal','wood','glass') or g.get('building:colour'): return st,cl,tl
+        if g.get('building:colour') or st in('wood','glass') or st in('metal','concrete') and k in('industrial','warehouse','retail','supermarket','service') and not (k in('retail','supermarket') and dn in('centre','nsb','vestby') and b['a']<2600 or dn=='centre' and b['a']<900): return st,cl,tl
         m=(g.get('building:material') or '').lower();a=b['a']
         if 'concrete' in m: return st,cl,tl
         T=STREET.get(nm) if dn=='centre' or nm=='Kastetvej' else None
