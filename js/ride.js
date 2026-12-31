@@ -7,7 +7,7 @@ import { body, size, MASS } from './crash.js';
 const { abs, sin, cos, hypot, atan2, max, min, PI } = Math, wrap = a => atan2(sin(a), cos(a)), IDS = ['lyn', 'klit', 'fjord', 'rav', 'storm'];
 // what the drive and the camera read of a vehicle, as D.p, D.c.p and car.p (all the same object). The first eight are those of the cars of the garage (js/sim.js DRIVE).
 //   top m/s, acc m/s2, grip m/s2 sideways, drift, w (weight against other cars in a race), ch how fast the boost fills, hw and hl half width and half length in metres
-// and, where the garage cars have nothing (undefined: as ever):
+// and, where the garage cars have nothing (undefined: as ever), read by js/roamsim.js step and js/roam.js camera anew each time:
 //   mass kg; lock: radius of the tightest circle in m; brk: share of the usual braking; cam: how much further back the camera stands; up: how much higher; door: where the driver gets in, metres ahead of the middle; big: too long for the co-driver of the easy steering, it is driven the sporty way
 const f = (id, top, acc, grip, o) => ({ ...DRIVE[id], top: DRIVE[id].top * top, acc: DRIVE[id].acc * acc, grip: DRIVE[id].grip * grip, ...o });
 export const CLASS = {
@@ -30,20 +30,13 @@ export class Ride {
     this.L = [...R.town.cars, ...this.V]; this.own = null; this.cur = null; this.u = null; this.pick = { t: '', o: null, x: 0, z: 0, a: 0, hl: 0, hw: 0, name: '', d: 0 }; this.E = new THREE.Matrix4(); this.up = new THREE.Vector3(0, 1, 0); this.qt = new THREE.Quaternion(); this.one = new THREE.Vector3(1, 1, 1); this.ps = Array.from({ length: 7 }, () => ({ x: 0, y: 0, z: 0, a: 0, v: 0, hw: .93, hl: 2.2, solid: true }));
   }
   // a new drive begins: everything as the garage left it
-  reset() { const R = this.R; for (const s of this.V) { s.on = s.idle = false; s.it = null; } this.own = this.cur = this.u = null; for (const u of R.watch?.U || []) u.taken = false; this.tame(R.D); }
+  reset() { const R = this.R; for (const s of this.V) { s.on = s.idle = false; s.it = null; } this.own = this.cur = this.u = null; for (const u of R.watch?.U || []) u.taken = false; }
   // back in your own car without a word: before the race, the garage, the end
   home() { const R = this.R; if (this.own) { if (this.own.it) R.parkOut(this.own.it); R.view = this.own.view; this.set(this.own.p, 'car'); this.own = null; } for (const s of this.V) { if (s.it) R.parkOut(s.it); s.it = null; s.on = s.idle = false; } if (this.u) { this.u.taken = false; this.u.v.m.root.visible = false; this.u = null; } this.cur = null; }
   get kind() { return this.cur ? kindOf(this.cur) : 'own'; }
   fare() { return !this.cur || this.cur.kind === 'taxi'; }
   // the numbers of a vehicle go into the drive
   set(p, kind) { const D = this.R.D, c = D.c; D.p = c.p = p; c.hw = p.hw; c.hl = p.hl; D.me = body(kind, p.hl, p.hw, p.mass || MASS.car); c.neon = null; }
-  // What a long or heavy vehicle does differently, laid round the drive's own step so that js/roamsim.js needs to know nothing of it: the tightest circle, softer brakes, and circles against walls at its real ends
-  tame(D) {
-    if (D.tame) return; D.tame = 1; const step = D.step; D.step = function (u, dt = 1 / 120) {
-      const p = this.p, c = this.c; if (!p.lock) return step.call(this, u, dt); const a0 = c.a, v0 = c.v; step.call(this, u, dt); const m = abs(c.v) * dt / p.lock * (1 + Math.min(1, abs(c.v) / 30) * .2) + 1e-6, d = wrap(c.a - a0); if (abs(d) > m && !c.kw) { c.a = a0 + (d < 0 ? -m : m); c.hd = c.a + c.phi; c.hr = c.a; c.k = Math.max(-1 / p.lock, Math.min(1 / p.lock, c.k)); }
-      if (u.brake && v0 > 1 && c.v < v0 && !c.hitT) c.v = v0 + (c.v - v0) * (p.brk || 1); if (p.hl > 2.5) for (const q of [p.hl - p.hw, -(p.hl - p.hw), p.hl / 2, -p.hl / 2]) { const s = sin(c.hd), g = -cos(c.hd), x = c.x + s * q, z = c.z + g * q, r = p.hw + .06, w = this.W.at(x, z); if (w < r) { const n = this.W.grad(x, z, this.g2), k = min(r - w, .3), t = (n[0] * -g + n[1] * s) * (q > 0 ? 1 : -1); c.x += n[0] * k; c.z += n[1] * k; c.a += t * k * .12; if (abs(c.v) > 1.5) c.v *= 1 - min(.5, dt * (1 + 5 * abs(n[0] * s + n[1] * g))); if (r - w > .06 && abs(c.v) > 2 && !c.off) { this.ev('scrape', abs(c.v) * .4, 'wall'); c.off = .3; } } }
-    };
-  }
   // ---- what stands near enough to get into. fills this.pick, returns it or null. Distances are to the side of the body
   gap(x, z, o, a, hl, hw) { const dx = x - o.x, dz = z - o.z, s = sin(a), g = -cos(a); return hypot(max(0, abs(dx * s + dz * g) - hl), max(0, abs(dz * s - dx * g) - hw)); }
   near(x, z, R0 = 3) {
@@ -63,7 +56,7 @@ export class Ride {
       else { const i = R.town.cars.indexOf(o); s.kind = o.kind; s.id = o.id; s.color = o.color; s.pn = (i * 7 + (o.color ?? 0) % 13) % 56 + 56 * ((Math.imul(i * 31 + ((o.color ?? 0) & 4095) + 7, 0x9E3779B1) >>> 8) % 392); s.x = o.x; s.z = o.z; s.y = o.y; s.a = o.a; s.spin = o.spin; R.town.off(o); this.driver(s); } R.fleet.adopt(R.town.cars.length + s.i, s); }
     const id = kindOf(s), K = CLASS[id], F = R.fleet.dims[s.kind === 'van' || s.kind === 'bus' ? s.kind : s.id], p = K[1]; s.hl = s.len = p.hl; s.hw = p.hw; this.cur = s; R.view = this.shell.use(s, F); this.set(p, s.kind); this.put(s.x, s.y, s.z, s.a); this.heard(); return true;
   }
-  put(x, y, z, a) { const R = this.R, D = R.D, c = D.c, k = c.km; D.put(x, z, a, y - R.ground(x, z) > 2.2 ? UP : undefined); c.km = k; c.brake = c.boost = c.spin = 0; c.batt = max(c.batt, .5); c.hw = D.p.hw; c.hl = D.p.hl; c.len = R.view.dims.l / 2; c.empty = false; R.cruise = false; R.acc = 0; R.stopped = null; R.view.sync(c, R.tl, 1 / 60, R.lt.night); }
+  put(x, y, z, a) { const R = this.R, D = R.D, c = D.c, k = c.km; D.put(x, z, a, y - R.ground(x, z) > 2.2 ? UP : undefined); c.km = k; c.brake = c.boost = c.spin = 0; c.batt = max(c.batt, .5); c.hw = D.p.hw; c.hl = D.p.hl; c.len = R.view.dims.l / 2; c.empty = false; R.cruise = R.go1 = false; R.acc = 0; R.stopped = null; R.view.sync(c, R.tl, 1 / 60, R.lt.night); }
   heard() { const R = this.R, k = this.kind; R.x.audio()?.setCar?.(0, !this.cur ? R.gid : k === 'police' ? 'storm' : k === 'van' || k === 'bus' || k === 'taxi' ? 'fjord' : k); R.fresh2 = 1; if (R.taxi.ride && !this.fare()) R.taxi.stop(0); if (!this.fare()) { R.taxi.offers.length = 0; } R.bus?.took(); }
   // what you drove last stays where it is
   leave() {
