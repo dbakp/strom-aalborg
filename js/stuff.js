@@ -1,6 +1,7 @@
 // Life-size things along every street and square: benches, bins, bikes, cafés, bus stops, signs, posters, playgrounds and a market.
 // Made street by street from a fixed seed when you come near, drawn from fixed pools, and the light ones fly when a car hits them.
 import * as THREE from '../lib/three.module.min.js';
+import { onlySeen } from './props.js';
 import { U, hook, lite, faded, fadeR } from './gfx.js';
 import { JUL } from './life.js';
 import { Mod, Shade } from './fleet.js';
@@ -78,7 +79,7 @@ const uvOf = k => { const [x, y, w, h] = CELL[k]; return [(x + .5) / 2048, 1 - (
 /* ------------------------------------------------------------------ pools */
 const FAR = { hut: 42, chair: 26, bike: 30, table: 32, crate: 26 }, farOf = f => { Bld.far = 1; const g = f(); Bld.far = 0; return g; }; // from here on (metres) the plainer one stands there
 class Pool { // one shape in many places
-  constructor(scene, parts, n, cast = true) { this.max = n; this.n = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.a.setUsage(THREE.DynamicDrawUsage); this.m = parts.map(([g, mt, sh]) => { const o = new THREE.InstancedMesh(g, mt, 1); o.instanceMatrix = this.a; o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = cast && sh !== 0; o.receiveShadow = true; o.userData.noBake = true; if (o.castShadow) { o.onBeforeShadow = () => { o.count = this.ns; }; o.onAfterShadow = () => { o.count = this.n; }; } scene.add(o); return o; }); this.ns = 0; this.tris = parts.reduce((s, p) => s + p[0].index.count / 3, 0); }
+  constructor(scene, parts, n, cast = true) { this.max = n; this.n = 0; this.a = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); this.a.setUsage(THREE.DynamicDrawUsage); this.m = parts.map(([g, mt, sh]) => { const o = new THREE.InstancedMesh(g, mt, 1); o.instanceMatrix = this.a; o.count = 0; o.visible = false; o.frustumCulled = false; o.castShadow = cast && sh !== 0; o.receiveShadow = true; o.userData.noBake = true; if (o.castShadow) { o.onBeforeShadow = () => { o.count = this.ns; }; o.onAfterShadow = () => { o.count = this.n; }; } scene.add(o); onlySeen(o); return o; }); this.ns = 0; this.tris = parts.reduce((s, p) => s + p[0].index.count / 3, 0); }
   begin() { this.n = 0; } put(e, k = 1) { if (this.n >= this.max) return; const A = this.a.array, o = this.n++ * 16; for (let i = 0; i < 16; i++) A[o + i] = e[i]; if (k < 1) { A[o + 4] *= k; A[o + 5] *= k; A[o + 6] *= k; } } end() { // those near enough to throw a shadow into the sun's picture come first
     const A = this.a.array, F = U.uFocus.value; let q = 0; for (let i = 0; i < this.n; i++) { const o = i * 16; if ((A[o + 12] - F.x) ** 2 + (A[o + 14] - F.z) ** 2 > 2300) continue; if (i !== q) for (let k = 0, p = q * 16; k < 16; k++) { const t = A[p + k]; A[p + k] = A[o + k]; A[o + k] = t; } q++; } this.ns = q;
     for (const o of this.m) { o.count = this.n; o.visible = this.n > 0; } if (!this.n) return; this.a.clearUpdateRanges(); this.a.addUpdateRange(0, this.n * 16); this.a.needsUpdate = true; }
