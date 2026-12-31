@@ -204,3 +204,4 @@ body:has(#mir:not([hidden])) #rhud #rsay{top:calc(14px + min(81px,8.1vw) + var(-
 @media(max-aspect-ratio:1/1){#rclock{left:calc(62px + var(--sl));top:calc(10px + var(--st));width:calc(100vw - 150px)}#rclock .tp{display:none}#rclock .seg{grid-column:1/-1;justify-self:stretch}#rclock .seg button{flex:1}}.rphoto #rclock{display:none}
 #rjob{position:fixed;z-index:2;left:50%;bottom:calc(46px + var(--sb));transform:translateX(-50%);padding:6px 14px;min-height:34px;border-radius:999px;background:#f0a92ae6;color:#14181a;font-weight:700;font-size:13px}#rjob[hidden],.rphoto #rjob{display:none}
 @media(max-aspect-ratio:1/1){#rjob{left:auto;right:calc(16px + var(--sr));bottom:calc(66px + var(--sb));transform:none}}
+.tod>span,.tod .seg button{white-space:nowrap}#pTod .seg button{font-size:12.5px;padding:4px 7px}
