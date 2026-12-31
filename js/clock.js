@@ -57,7 +57,7 @@ export class Clock {
     // the pictures: a new sky when the hour has moved two minutes under a finger, four while time passes, and once more when it has come to rest
     if (!g.sj && g.skyM < 0) { const e = abs(t - this.skyT), n = abs(L.night - this.skyN), rest = !fast && this.mode !== 1; if (n > .04 || e > 1e-3 && !(L.still && e < 1) && (rest ? e > (this.mode ? .07 : .001) : e > (fast ? .035 : .07)) || rest && n > .001) { this.skyT = t; this.skyN = L.night; g.skyAsk(fast || n > .02 ? .4 : 2.6); } } else g.skyLive(dt);
     if (!g.fj && L.night < .9 && (R.tick & 3) === 0) { const u = L.sun, f = this.fs, c = f[0] * u[0] + f[1] * u[1] + f[2] * u[2], q = L.dark > 0 && L.dark < 1; if (c < (fast ? .9995 : this.mode === 1 ? .99966 : .99999) && !q) { f[0] = u[0]; f[1] = u[1]; f[2] = u[2]; R.sunFar(!fast && this.mode !== 1); } }
-    const kb = this.mode === 1 || this.quiet < 6; if (kb !== !!g.keepB && (kb || !g.sj)) { g.keepB = kb; if (!kb) g.skyRest(); } // while the hour moves the pictures on the way are kept, afterwards a phone lets them go
+    const kb = this.mode === 1 || this.quiet < 6; if (kb !== !!g.keepB && (kb || !g.sj)) { g.keepB = kb; if (!kb) { g.skyRest(); if (g.o.lean && g.farB && !g.fj) { g.farB.dispose(); g.farB.depthTexture?.dispose(); g.farB = null; } } } // while the hour moves the pictures on the way are kept, afterwards a phone lets them go
   }
   // the free drive ends: what only it needs goes
   off() { const g = this.R.x.g; this.open(false); g.sj = g.fj = null; g.keepB = false; g.skyM = -1; g.sky.material.uniforms.uSkyM.value = 0; g.sky.material.uniforms.tSky.value = g.sky.material.uniforms.tSky2.value = g.skyRT.texture; g.skyRest(); g.skyB?.dispose(); }
