@@ -64,6 +64,11 @@ def hsh(x,n,k): # 0..1 from a place, the same on every machine
     a=(int(round(x*3))*73856093)^(int(round(n*3))*19349663)^(k*83492791);a&=0xffffffff;a=((a^(a>>16))*0x45d9f3b)&0xffffffff;a=((a^(a>>16))*0x45d9f3b)&0xffffffff;return ((a^(a>>16))&0xffffff)/16777216.
 # houses that look as the survey saw them: name on the map -> colour, roof colour, floors, kind of roof
 NAMED={'Spar Nord':('white','tile_dark',3,'mansard'),'Danske Bank':('stone','tile_dark',3,'flat'),'Aalborg Historiske Museum':('red','tile_dark',3,None),'Studenterhuset Aalborg':('red','tile_dark',3,None),'Phønix Hotel':('cream','tile_dark',None,None),'Aalborg Stadionhal':('silver','zinc',None,'flat'),'Haandværkerhuset':('white','tile_red',2,'gabled'),'Klokkestøbergaarden':('ochre','tile_red',None,None),'Søgaards Bryghus':('red','tile_dark',None,None),'Himmerland Forsikring':('yellow','tile_dark',None,None)}
+AT=[(23,-113,('white','tile_dark',3,'mansard')),(-158,-181,('stone','tile_dark',4,'flat'))] # the same for houses without a name, by where their middle is: the bank on Nytorv, the stone block on Gammeltorv
+def named(b):
+    N=NAMED.get(b.get('name'))
+    if N: return N
+    c=b['c'];return next((q for x,n,q in AT if math.hypot(c[0]-x,c[1]-n)<7),None)
 class Look:
     def __init__(s,D):
         s.l=[];s.g=[]
@@ -83,6 +88,8 @@ class Look:
         return b['look']
     def floors(s,b,lv): # storeys where the map says none
         dn,nm,k=s.of(b);c=b['c'];a=b['a'];t=b['g'].get('building',b['g'].get('building:part'));u=hsh(*c,3)
+        N=named(b)
+        if N and N[2]: return N[2]
         if t not in('yes','apartments','residential','dormitory',None) or a<70: return lv
         if dn=='centre':
             if nm in OLDLANE and a<230: return 1 if u<.34 else 2 if u<.86 else 3
@@ -95,7 +102,7 @@ class Look:
         return lv
     def paint(s,b,st,cl,tile): # the wall and the roof of one house
         g=b['g'];c=b['c'];k=b['k'];dn,nm,_=s.of(b);u=hsh(*c,1);v=hsh(*c,2);j=lambda q,m=9:tuple(int(max(0,min(255,x+(hsh(*c,5)-.5)*2*m+(hsh(*c,6+i)-.5)*5))) for i,x in enumerate(q))
-        N=NAMED.get(b.get('name'))
+        N=named(b)
         if N: st='metal' if N[0]=='silver' else ST[N[0]];return st,j(P.get(N[0],(196,199,199)),4),j(P[N[1]],4)
         rt=.90 if dn=='centre' and nm in OLDLANE and b['a']<260 else ROOF[dn]
         tl=tile if g.get('roof:colour') else j(P['tile_red' if v<rt*.62 else 'tile_old' if v<rt else 'tile_brown' if v<rt+.06 else 'tile_dark'],8)
@@ -129,8 +136,9 @@ class Look:
         return 0.,n,'none'
     def shop(s,b,p,o): # is it one: the same answer for every wall of a house on the same street
         w,n,t=s.share(p,o);return int(hsh(*b['c'],20+zlib.crc32(n.encode())%997)<w)
+    def bar(s,p,o): return s.share(p,o)[2]=='bar'
     def shape(s,b,rs):
-        N=NAMED.get(b.get('name'));return N[3] if N and N[3] else rs
+        N=named(b);return N[3] if N and N[3] else rs
     # ---- lamps (survey, table d). 0 thin grey post, 1 slim post with a flat disc, 2 tall mast, 3 dome on a wire between two house fronts, 4 post with two globes
     def lamp(s,x,n,w=0):
         nm,k,d=s.street((x,n),26.);dn=district(x,n)
