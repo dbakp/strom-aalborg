@@ -1,11 +1,14 @@
 // Worker: fetches a piece of the wide town, unpacks it and hands over arrays that go to the chip as they are. Nothing of this runs beside the picture. Written by data/tiles.py and data/wide_pack.py, a PNG only by its shell (data/pngwrap.py)
-const kept = new Map(); // the last files of full houses, still packed: they are asked for a quarter at a time
-const unwrap = async (url, keep) => { // the bytes inside the PNG, row by row
-  { const f = keep && kept.get(url); if (f) { kept.delete(url); kept.set(url, f); return open(f); } }
+// A file may hold several parts end to end (data/packfiles.py): at = [where the part begins, how long it is]
+const kept = new Map(); let held = 0; // the last files of several parts and of full houses, still packed: they are asked for again, a part or a quarter at a time
+const load = async url => {
   let r; for (let k = 0; ; k++) { try { r = await fetch(url); if (r.ok) break; if (r.status === 404 || k > 5) throw Error(url + ' ' + r.status); } catch (e) { if (k > 5 || /404/.test(e.message)) throw e; } await new Promise(f => setTimeout(f, 400 << Math.min(k, 4))); }
-  const f = await r.arrayBuffer(); if (keep) { kept.set(url, f); if (kept.size > 14) kept.delete(kept.keys().next().value); } return open(f); };
+  return r.arrayBuffer(); };
+const unwrap = async (url, keep, at) => { // the bytes inside the PNG, row by row; then how many bytes came over the line for them
+  let e = kept.get(url), got = 0; if (e) { kept.delete(url); kept.set(url, e); } else { e = { p: load(url), n: 0 }; if (keep || at) kept.set(url, e); e.p.then(f => { got = f.byteLength; if (kept.get(url) !== e) return; held += e.n = got; for (const [k, o] of kept) { if (held <= 6e6 || o === e) break; kept.delete(k); held -= o.n; } }, () => kept.delete(url)); }
+  const b = await open(await e.p); return [at ? b.slice(at[0], at[0] + at[1]) : b, got]; };
 const open = async f => { const b = new Uint8Array(f), d = new DataView(b.buffer), z = []; let o = 8; for (; o < b.length;) { const n = d.getUint32(o), t = d.getUint32(o + 4); if (t === 0x49444154) z.push(b.subarray(o + 8, o + 8 + n)); o += 12 + n; if (t === 0x49454e44) break; }
-  const out = new Uint8Array(await new Response(new Blob(z).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), rows = out.length / 4097 | 0; for (let y = 0; y < rows; y++) out.copyWithin(y * 4096, y * 4097 + 1, y * 4097 + 4097); const n = Number(new DataView(out.buffer).getBigUint64(0, true)); return [out.subarray(8, 8 + n), b.length];
+  const out = new Uint8Array(await new Response(new Blob(z).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), rows = out.length / 4097 | 0; for (let y = 0; y < rows; y++) out.copyWithin(y * 4096, y * 4097 + 1, y * 4097 + 4097); const n = Number(new DataView(out.buffer).getBigUint64(0, true)); return out.subarray(8, 8 + n);
 };
 const parse = b => { const n = new DataView(b.buffer, b.byteOffset).getUint32(0, true), J = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + n))); let o = 4 + n; const A = {}; for (const a of J.arrays) { A[a.k] = un(b.subarray(o, o + a.n), a); o += a.n; } delete J.arrays; return [J, A]; };
 // what data/pack.py did to make the numbers small, undone (as in js/city.js)
@@ -61,6 +64,6 @@ function tile(J, A) {
 function base(J, A) { const { w, h } = J.grid, H = A.hy, n = w * h, y = A.y = new Float32Array(n), wet = A.wet = new Uint8Array(n), half = A.half = new Uint16Array(n * 2), F = new Float32Array(1), I = new Int32Array(F.buffer), f16 = v => { if (v < 1e-4) return 0; F[0] = v; const f = I[0]; return ((f & 0x7f800000) - 0x38000000 >> 13 & 0x7c00) | f >> 13 & 0x3ff; };
   for (let j = 0, k = 0; j < h; j++) { let s = 0; for (let i = 0; i < w; i++, k++) { s = s + H[k] << 16 >> 16; H[k] = s; } } for (let k = w; k < n; k++) H[k] = H[k] + H[k - w] << 16 >> 16; for (let k = 0; k < n; k++) { y[k] = H[k] / 50; wet[k] = A.hw[k] > 4 ? 1 : 0; half[k * 2] = f16(y[k]); half[k * 2 + 1] = f16(A.hw[k] / 9); } delete A.hy; delete A.hw; G = { ...J.grid, y: y.slice(), wet: wet.slice() }; return { J, A }; }
 const buffers = (o, L = new Set()) => { for (const k in o) { const v = o[k]; if (ArrayBuffer.isView(v)) L.add(v.buffer); else if (v && typeof v === 'object') buffers(v, L); } return L; };
-onmessage = async ({ data: [id, kind, url, want] }) => {
-  try { const t0 = performance.now(), [b, bytes] = await unwrap(url, kind === 'near' && !!want), t1 = performance.now(), [J, A] = parse(b); let o = kind === 'near' ? { cells: houses(J.cells, A, want) } : kind === 'tile' ? tile(J, A) : base(J, A); if (kind === 'base') for (const k in A) A[k] = A[k].slice(); o.bytes = bytes; o.ms = [t1 - t0, performance.now() - t1]; postMessage([id, o], [...buffers(o)]); } catch (e) { postMessage([id, null, e.message]); }
+onmessage = async ({ data: [id, kind, url, want, at] }) => {
+  try { const t0 = performance.now(), [b, bytes] = await unwrap(url, kind === 'near' && !!want, at), t1 = performance.now(), [J, A] = parse(b); let o = kind === 'near' ? { cells: houses(J.cells, A, want) } : kind === 'tile' ? tile(J, A) : base(J, A); if (kind === 'base') for (const k in A) A[k] = A[k].slice(); o.bytes = bytes; o.ms = [t1 - t0, performance.now() - t1]; postMessage([id, o], [...buffers(o)]); } catch (e) { postMessage([id, null, e.message]); }
 };

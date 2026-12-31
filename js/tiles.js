@@ -1,6 +1,6 @@
 // The wide town of the free drive: everything outside the streets of the races comes in tiles of 792 m while you drive, and goes again behind you.
 // Fetched and unpacked beside the page (tilework.js), then handed to the chip piece by piece inside a small part of every picture. The middle of the town, which the races and the start need, stays as js/city.js made it.
-// Data: data/wide.py, data/wide_base.py, data/tiles.py, data/net_pre.mjs, data/signs_pre.mjs, data/wide_pack.py (data/wide.sh runs them in order).
+// Data: data/wide.py, data/wide_base.py, data/tiles.py, data/net_pre.mjs, data/signs_pre.mjs, data/wide_pack.py, data/packfiles.py (data/wide.sh runs them in order).
 import * as THREE from '../lib/three.module.min.js';
 import { U } from './gfx.js';
 import { image, cityMat, CITY, stretch, HILB, cellHooks } from './city.js';
@@ -87,9 +87,10 @@ export class World {
     this.w = new Worker(new URL('./tilework.js', import.meta.url)); this.ask = new Map(); this.id = 0; this.w.onmessage = ({ data: [id, o, err] }) => { const a = this.ask.get(id); this.ask.delete(id); if (o) a[0](o); else a[1](Error(err)); };
     this.t = new Map(); this.have = new Map(); this.busy = 0; this.log = []; this.bytes = 0; this.q = []; this.act = null; this.late = 0; this.stats = { tiles: 0, up: 0, max: 0, ms: [] };
   }
-  get(kind, url, want) { return new Promise((a, b) => { const id = ++this.id; this.ask.set(id, [a, b]); this.w.postMessage([id, kind, new URL('../' + url, import.meta.url).href, want]); }); }
+  // name: a part of assets/w. Most share their file with others (base.png says which and where: data/packfiles.py)
+  get(kind, name, want) { const p = this.pk?.[name]; return new Promise((a, b) => { const id = ++this.id; this.ask.set(id, [a, b]); this.w.postMessage([id, kind, new URL(`../assets/w/${p ? p[0] : name}.png`, import.meta.url).href, want, p && [p[1], p[2]]]); }); }
   async load(say) {
-    const { J, A, bytes } = await this.get('base', 'assets/w/base.png'); this.bytes += bytes; say?.(.12); await this.x.wait(); J.nx = A.nx; J.nz = A.nz;
+    const { J, A, bytes } = await this.get('base', 'base'); this.pk = J.pk; delete J.pk; this.bytes += bytes; say?.(.12); await this.x.wait(); J.nx = A.nx; J.nz = A.nz;
     for (const [i, j, n] of J.tiles) this.have.set(tileKey(i, j), n); this.heights(J.grid, A); await this.x.wait(); const S = this.S = graph(J, A); say?.(.2); await this.x.wait(); this.N = net(J, A, S); this.box = J.box; this.by = new Map(); for (const e of S.e) { const m = e.c >> 1, k = tileKey(floor((e.p[m * 2] - GX) / TS), floor((GZ - e.p[m * 2 + 1]) / TS)); let L = this.by.get(k); if (!L) this.by.set(k, L = []); L.push(e); } this.bits = new Near(this.N, S, this.by); await this.x.wait();
     const pw = J.plates; this.plates = []; for (let i = 0; i < A.gx.length; i++) this.plates.push({ x: A.gx[i] / 10, z: A.gz[i] / 10, a: A.ga[i] / 1000, h: A.gh[i] / 100, post: A.gp[i] / 100, nm: J.names[A.gn[i]], R: [0, 0, 0, 0, pw[A.gn[i]] / 100], d: 0 }); this.kept = new Set(J.keep); this.districts = J.places2; this.J = J; for (const k of ['tiles', 'BD', 'lights', 'heads', 'ctl', 'stops', 'plates']) delete J[k]; return S;
   }
@@ -125,7 +126,7 @@ export class World {
   want(k) { let t = this.t.get(k); return t; }
   fetchTile(i, j) {
     const k = tileKey(i, j), t = { i, j, k, x0: GX + i * TS, z0: GZ - (j + 1) * TS, m: [], far: [], near: null, st: 0, t0: performance.now() }; t.x1 = t.x0 + TS; t.z1 = t.z0 + TS; t.cx = t.x0 + TS / 2; t.cz = t.z0 + TS / 2; this.t.set(k, t); this.busy++;
-    return t.p = this.get('tile', `assets/w/${i}_${j}.png`).then(o => { this.busy--; if (this.t.get(k) !== t) return; this.bytes += o.bytes; t.d = o; t.st = 1; t.solid = o.solid; this.W.set(k, o.solid); t.hasNear = o.near > 0; t.ga = o.ga; t.gb = o.gb; o.ga = o.gb = o.solid = null; t.ms = performance.now() - t.t0; this.log.push([i, j, o.bytes, t.ms | 0, o.ms[0] | 0, o.ms[1] | 0]); this.stats.tiles++; this.build(t); }, e => { this.busy--; if (this.t.get(k) === t) this.t.delete(k); this.fail = (this.fail || 0) + 1; console.warn('tile', e.message); });
+    return t.p = this.get('tile', `${i}_${j}`).then(o => { this.busy--; if (this.t.get(k) !== t) return; this.bytes += o.bytes; t.d = o; t.st = 1; t.solid = o.solid; this.W.set(k, o.solid); t.hasNear = o.near > 0; t.ga = o.ga; t.gb = o.gb; o.ga = o.gb = o.solid = null; t.ms = performance.now() - t.t0; this.log.push([i, j, o.bytes, t.ms | 0, o.ms[0] | 0, o.ms[1] | 0]); this.stats.tiles++; this.build(t); }, e => { this.busy--; if (this.t.get(k) === t) this.t.delete(k); this.fail = (this.fail || 0) + 1; console.warn('tile', e.message); });
   }
   // everything round a place is here: before the curtain goes up, and before a jump
   async ready(x, z, r = 620) { const L = []; for (let i = floor((x - r - GX) / TS); i <= floor((x + r - GX) / TS); i++) for (let j = floor((GZ - z - r) / TS); j <= floor((GZ - z + r) / TS); j++) { const k = tileKey(i, j); if (!this.have.has(k)) continue; if (hypot(max(GX + i * TS - x, 0, x - GX - i * TS - TS), max(GZ - (j + 1) * TS - z, 0, z - GZ + j * TS)) > r) continue; if (!this.t.has(k)) this.fetchTile(i, j); L.push(this.t.get(k).p); } await Promise.all(L); }
@@ -146,7 +147,7 @@ export class World {
   }
   // the full houses come and go by quarters of a tile
   quarters(t, x, z, px, pz) { const R = this.R; let ask = null; for (const q of t.qs ??= [0, 1, 2, 3].map(k => { const x = t.x0 + 198 + (k & 1) * 396, z = t.z0 + 198 + (k >> 1) * 396; return { x, z, x0: x - 198, x1: x + 198, z0: z - 198, z1: z + 198, s: 0, f: [], w: null }; })) { const d = RECT(q, x, z), e = min(d, RECT(q, px, pz)); if (!q.s && e < R.near + 50) { q.s = 1; (ask ??= []).push(q); } else if (q.s === 2 && e > R.near + 90) { q.s = 0; for (const f of q.f) if (f.near) { this.shed(t, f.near); f.near = null; f.on = false; } q.f.length = 0; if (q.w) { this.x.det3?.()?.less?.(q.w); q.w = null; } } }
-    if (ask) t.nearP = this.get('near', `assets/w/${t.i}_${t.j}n.png`, ask.map(q => [q.x, q.z])).then(o => { this.bytes += o.bytes; if (this.t.get(t.k) !== t) return; for (const c of o.cells) this.put('houses', () => this.house(t, c, ask.find(q => abs(q.x - c.x) < 198 && abs(q.z - c.z) < 198))); this.put('houses', () => { for (const q of ask) q.s = 2; }); }).catch(e => { for (const q of ask) q.s = 0; console.warn(e.message); }); }
+    if (ask) t.nearP = this.get('near', `${t.i}_${t.j}n`, ask.map(q => [q.x, q.z])).then(o => { this.bytes += o.bytes; if (this.t.get(t.k) !== t) return; for (const c of o.cells) this.put('houses', () => this.house(t, c, ask.find(q => abs(q.x - c.x) < 198 && abs(q.z - c.z) < 198))); this.put('houses', () => { for (const q of ask) q.s = 2; }); }).catch(e => { for (const q of ask) q.s = 0; console.warn(e.message); }); }
   put(n, f) { f.n = n; this.q.push(f); }
   run() { const f = this.q.shift(), t = performance.now(); f(); const d = performance.now() - t, e = this.stats[f.n] ??= [0, 0, 0]; e[0]++; e[1] += d; if (d > e[2]) e[2] = d; }
   // ---- one tile: what it brings, cut into small jobs
@@ -209,7 +210,7 @@ export class World {
   core1(x, z) { if (!this.lean || this.tick % 30 !== 11) return; const F = this.J.files, r0 = this.wall + 60, r1 = this.wall + 220; for (const f of F) { if (f[2]) continue; let d = 1e9, up = false; for (const i of f[1]) { const m = this.city[i], u = m.userData; d = min(d, hypot(u.c[0] - x, u.c[2] - z) - u.r); if (!m.geometry.attributes.position.array) up = true; } if (!f.gone && up && d > r1) { f.gone = 1; for (const i of f[1]) { const m = this.city[i]; m.visible = false; m.geometry.dispose(); } } else if (f.gone && d < r0) this.fetchCore(f); } }
   // the houses of the middle that the tiles stand in for leave a phone's chip for as long as the free drive lasts
   away() { if (this.lean) for (const f of this.J.files) if (f[2] && !f.gone) { f.gone = 1; for (const i of f[1]) { const g = this.city[i].geometry; g.dispose(); for (const k in g.attributes) g.attributes[k].array = null; g.index.array = null; } } }
-  fetchCore(f) { return f.p ??= this.get('near', `assets/w/${f[0]}.png`).then(o => { this.bytes += o.bytes; f.p = null; if (this.on && f[2]) return; f[1].forEach((i, k) => { const m = this.city[i], a = m.geometry.attributes, c = o.cells[k], put = (at, arr) => { if (!at.array) at.array = arr; at.needsUpdate = false; }; put(a.position, c.pos); put(a.normal, c.N); put(a.aU, c.uv); put(a.aM, c.mm); put(a.aC, c.C); put(m.geometry.index, c.ix); m.visible = true; }); f.gone = 0; f.p = null; }).catch(e => { f.p = null; console.warn(e.message); }); }
+  fetchCore(f) { return f.p ??= this.get('near', f[0]).then(o => { this.bytes += o.bytes; f.p = null; if (this.on && f[2]) return; f[1].forEach((i, k) => { const m = this.city[i], a = m.geometry.attributes, c = o.cells[k], put = (at, arr) => { if (!at.array) at.array = arr; at.needsUpdate = false; }; put(a.position, c.pos); put(a.normal, c.N); put(a.aU, c.uv); put(a.aM, c.mm); put(a.aC, c.C); put(m.geometry.index, c.ix); m.visible = true; }); f.gone = 0; f.p = null; }).catch(e => { f.p = null; console.warn(e.message); }); }
   restore() { const G = this.J.files.filter(f => f.gone), L = G.filter(f => !f[2]).map(f => this.fetchCore(f)); (async () => { await Promise.all(L); for (const f of G) if (f[2] && !this.on) await this.fetchCore(f); })(); return L.length ? Promise.race([Promise.all(L), new Promise(r => setTimeout(r, 5000))]) : Promise.resolve(); }
 }
 // the height of the flat triangles the land is drawn with (js/yards.js level, on whatever heights are in use)
