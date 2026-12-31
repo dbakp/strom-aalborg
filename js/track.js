@@ -34,7 +34,7 @@ export class Track {
     // where the line lies against the inside of a hairpin it is squeezed to a kink of a metre or two: nobody drives that, and everybody braked for it. A line across a bend is never tighter than the street
     for (let i = 0; i < n; i++) { let m = .004; for (let j = -4; j <= 4; j++) m = Math.max(m, Math.abs(this.k[this.i(i + j)]) * (1 - Math.abs(j) * .06)); if (Math.abs(this.rk[i]) > m) this.rk[i] = Math.sign(this.rk[i]) * m; }
   }
-  profile(alat, brake, vmax) { const n = this.n, v = new Float32Array(n); for (let i = 0; i < n; i++) v[i] = Math.min(vmax, Math.sqrt(alat / Math.max(1e-4, Math.abs(this.rk[i])))); for (let r = 0; r < 2; r++) for (let i = n - 1; i >= 0; i--) { const j = this.i(i + 1); if (j === i) continue; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * brake * this.ds)); } return v; }
+  profile(alat, brake, vmax, yaw = 1e3) { const n = this.n, v = new Float32Array(n); for (let i = 0; i < n; i++) { let q = this.rk[i]; if (yaw < 100) { q = 0; for (let j = -2; j <= 2; j++) q += this.rk[this.i(i + j)] / 5; } /* a kink of a few metres is cut */ const k = Math.max(1e-4, Math.abs(q)); v[i] = Math.min(vmax, Math.sqrt(alat / k), yaw / k); } for (let r = 0; r < 2; r++) for (let i = n - 1; i >= 0; i--) { const j = this.i(i + 1); if (j === i) continue; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * brake * this.ds)); } return v; }
 }
 // distance that counts less straight ahead: things are ready well before you reach them, and dropped soon after
 export const egg = (dx, dz, c) => { if (c.fx === undefined) return dx * dx + dz * dz; const a = dx * c.fx + dz * c.fz, b = dx * c.fz - dz * c.fx, k = a > 0 ? a / 2.5 : a * 1.5; return k * k + b * b; };
