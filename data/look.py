@@ -18,7 +18,7 @@ WALL={
  'vejgaard':   dict(red=.38,red_light=.14,yellow=.24,white=.20,cream=.04),
  'hasseris':   dict(red=.22,red_light=.10,yellow=.20,white=.36,cream=.08,grey=.04),
  'kaerby':     dict(red=.46,red_light=.16,yellow=.20,white=.13,cream=.05),
- 'suburb':     dict(yellow=.52,red=.18,red_light=.12,white=.14,grey=.04),
+ 'suburb':     dict(yellow=.54,red=.18,red_light=.12,white=.14,grey=.04),
  'nsb':        dict(red=.36,red_light=.10,newyellow=.26,lilac=.07,white=.14,cream=.07),
  'nsbvilla':   dict(red=.46,red_light=.20,yellow=.16,white=.16,cream=.02),
  'lindholm':   dict(red=.36,red_light=.16,yellow=.26,white=.20,grey=.02),
@@ -98,7 +98,6 @@ class Look:
         N=NAMED.get(b.get('name'))
         if N: st='metal' if N[0]=='silver' else ST[N[0]];return st,j(P.get(N[0],(196,199,199)),4),j(P[N[1]],4)
         rt=.90 if dn=='centre' and nm in OLDLANE and b['a']<260 else ROOF[dn]
-        if st in('red',) and dn=='suburb': rt=.3
         tl=tile if g.get('roof:colour') else j(P['tile_red' if v<rt*.62 else 'tile_old' if v<rt else 'tile_brown' if v<rt+.06 else 'tile_dark'],8)
         if g.get('building:colour') or st in('wood','glass') or st in('metal','concrete') and k in('industrial','warehouse','retail','supermarket','service') and not (k in('retail','supermarket') and dn in('centre','nsb','vestby') and b['a']<2600 or dn=='centre' and b['a']<900): return st,cl,tl
         m=(g.get('building:material') or '').lower();a=b['a']
@@ -106,7 +105,7 @@ class Look:
         T=STREET.get(nm) if dn=='centre' or nm=='Kastetvej' else None
         if nm in OLDLANE and dn=='centre' and a<260: T=LANE
         T=T or WALL[dn]
-        if dn=='centre' and b['fl']>=6: T=dict(yellow=.3,newgrey=.3,white=.2,redbrown=.2)
+        if dn=='centre' and b['fl']>=6 and nm not in STREET: T=dict(yellow=.3,newgrey=.3,white=.2,redbrown=.2)
         elif dn in('nsb','lindholm','suburb','vejgaard','hasseris') and b['fl']>=6: T=dict(newgrey=.4,yellow=.3,white=.3)
         q=pick(T,u)
         if 'brick' in m and ST[q] not in('red','yellow'): q='red' if u<.6 else 'yellow'

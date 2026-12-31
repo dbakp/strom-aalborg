@@ -43,9 +43,9 @@
 },
 {
 "n": "jomfruane",
-"x": -183.5,
-"z": -32.3,
-"h": 194,
+"x": -198.5,
+"z": 36.0,
+"h": 188,
 "t": "NOT SEEN by the survey. Inference: black or dark fascias with gold or white letters, awnings, menu boards, warm window light, perhaps a little tube light."
 },
 {
@@ -106,9 +106,9 @@
 },
 {
 "n": "toldbod",
-"x": 12.0,
-"z": -6.0,
-"h": 75,
+"x": 14.0,
+"z": 14.0,
+"h": 68,
 "t": "Toldbod: red brick customs house with sandstone dressings, gables, dark roof, on a wide pale slab plaza with flagpoles."
 },
 {
@@ -120,9 +120,9 @@
 },
 {
 "n": "station",
-"x": -290.0,
+"x": -262.0,
 "z": 735.0,
-"h": 250,
+"h": 236,
 "t": "Station: red brick on grey stone base with stone dressings. Forecourt with glass shelters, twin-globe lamp posts, yellow and blue buses."
 },
 {
@@ -155,16 +155,16 @@
 },
 {
 "n": "hasseris",
-"x": -1959.7,
-"z": 576.7,
-"h": 157,
+"x": -2010.0,
+"z": 576.0,
+"h": 339,
 "t": "Large villas and 1960s flat-roof houses, tall birches, high clipped hedges, carports. Thin grey posts far apart. No signs."
 },
 {
 "n": "norresundby",
-"x": -63.5,
-"z": -1008.7,
-"h": 25,
+"x": -180.0,
+"z": -1091.0,
+"h": 130,
 "t": "Sett-paved shopping streets, new yellow brick blocks, older red brick and lilac-grey render, a white block with red panels."
 },
 {

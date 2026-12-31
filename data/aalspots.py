@@ -29,7 +29,7 @@ L=[('bispensgade',57.04925,9.9190,'Bispensgade',270,0,'Pedestrian, 8 to 10 m, gr
 ('skalborg',57.0167,9.8874,'Langholtvej',12,0,'1970s bungalows, buff brick, dark roofs, open lawns; row houses in buff brick with brown frames.'),
 ('hjulmager',57.0395,9.9268,'Hjulmagervej',90,0,'Light industry: sheds with company boards, chain link fences, grass verges, tall single-head masts.')]
 # places by hand: an open square has no line to look along
-HAND={'station':(-290,735,250),'slotspladsen':(212,46,262),'toldbod':(12,-6,75),'utzon':(218,38,110)}
+HAND={'jomfruane':(-198.5,36,188),'hasseris':(-2010,576,339),'norresundby':(-180,-1091,130),'station':(-262,735,236),'slotspladsen':(212,46,262),'toldbod':(14,14,68),'utzon':(218,38,110)}
 L.insert(14,('utzon',57.0497,9.9258,'Slotspladsen',110,0,'Utzon Center: grey-beige brick walls between pale concrete piers, pale standing-seam zinc roofs folded to sharp peaks, lawns and young trees.'))
 out=[]
 for n,la,lo,st,look,off,txt in L:
