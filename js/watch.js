@@ -4,7 +4,7 @@ import { CarView } from './view.js';
 import { Drive } from './roamsim.js';
 import { Car } from './sim.js';
 const cl = (v, a, b) => Math.max(a, Math.min(b, v)), wr = a => Math.atan2(Math.sin(a), Math.cos(a)), PI = Math.PI;
-export const LOSE = 6, LONG = 100, FINE = { base: 800, person: 1500, pram: 6000 }, WHY = { speed: 'Speeding', dents: 'Reckless driving', run: 'Hit and run', pram: 'Pram hit' };
+export const LOSE = 6, LONG = 100, FINE = { base: 800, person: 1500, pram: 6000 }, WHY = { speed: 'Speeding', dents: 'Reckless driving', run: 'Hit and run', pram: 'Pram hit', theft: 'Car taken' };
 export class Watch {
   constructor(R) {
     this.R = R; this.on = false; this.t = 0; this.heat = 0; this.rest = 0; this.bad = 0; this.hits = this.prams = 0; this.call = this.tip = this.blk = 0; this.tx = this.tz = 0; this.lose = LOSE; this.kind = 'speed'; const x = R.x, g = x.guard(); this.U = [0, 1].map(i => {
@@ -12,7 +12,7 @@ export class Watch {
     });
   }
   dispose() { this.clear(); for (const u of this.U) u.v.dispose(this.R.x.g.scene); }
-  clear() { this.hits = this.prams = 0; this.call = this.tip = this.blk = 0; if (this.on) { this.on = false; this.R.task('', 0, 'w'); } this.show(false); for (const u of this.U) { u.on = false; u.v.m.root.visible = false; } }
+  clear() { this.hits = this.prams = 0; for (const u of this.U) if (u.on) u.wait = 1; this.call = this.tip = this.blk = 0; if (this.on) { this.on = false; this.R.task('', 0, 'w'); } this.show(false); for (const u of this.U) { u.on = false; if (!u.taken) u.v.m.root.visible = false; } }
   show(on) { const e = document.getElementById('rheat'); if (e && e.hidden === on) e.hidden = !on; }
   // reasons to call them: a speed camera at over 130, or three hard knocks at other people's cars in half a minute
   speed(v) { if (v >= 130) this.start('That was over 130. The police are coming', 'speed'); }
@@ -20,6 +20,11 @@ export class Watch {
   // somebody was knocked over at (x, z). A pram, or anybody who saw it: they come at once. Nobody about: it is found and reported after a while, unless you are far away by then
   struck(x, z, who, pram) {
     if (pram) this.prams++; else this.hits++; if (this.on) { const was = this.kind; this.kind = this.prams ? 'pram' : 'run'; this.more(was); return; } this.kind = this.prams ? 'pram' : 'run'; if (pram || this.hits > 1 || this.R.town?.seen(x, z, who)) { this.tip = 0; if (!(this.call > 0)) this.call = 1.1; } else if (!(this.tip > 0) && !(this.call > 0)) { this.tip = 9; this.tx = x; this.tz = z; }
+  }
+  // a car taken at (x, z). lvl 0: a parked one, it only counts when somebody sees it; 1: with somebody at the wheel (who), as bad as hit and run; 2: one of their own
+  stolen(x, z, who, lvl) {
+    const seen = lvl > 1 || this.R.town?.seen(x, z, who); if (!lvl) { if (seen && !this.on) { this.bad = Math.min(3, this.bad + .9); if (this.bad >= 2.4) { this.bad = 0; this.kind = 'theft'; this.call = 1.4; } else this.R.say('Somebody saw that', 1.8); } return; }
+    if (this.on) { this.lose = Math.min(14, this.lose + (lvl > 1 ? 4 : 2)); this.heat = Math.min(.9, this.heat * .5 + .08); return; } this.kind = 'theft'; if (seen) { this.tip = 0; if (!(this.call > 0)) this.call = 1.6; } else if (!(this.tip > 0) && !(this.call > 0)) { this.tip = 9; this.tx = x; this.tz = z; }
   }
   // it gets worse while they are after you
   more(was) { this.lose = Math.min(14, this.lose + 2); this.heat = Math.min(.9, this.heat + .08); const u = this.U[1]; if (!u.on) u.wait = Math.min(u.wait, 9); if (this.hits + 2 * this.prams > 1 && !(this.blk > 0) && !this.U.some(q => q.hold > 0)) this.blk = 1.8; this.R.say(was === 'run' || was === 'pram' ? 'They call for more cars' : 'Now it is hit and run', 2); }
@@ -29,7 +34,7 @@ export class Watch {
     for (let d = 150; d > 84; d -= 11) { S.ahead(r, d, o, 0); if (o.end || R.W.at(o.x, o.z) < 1.6) continue; const l = Math.hypot(o.x - c.x, o.z - c.z); if (l < 74 || l < 112 && this.free(o.x, o.z, c.x, c.z) || R.town.cars.some(q => q.on && (q.x - o.x) ** 2 + (q.z - o.z) ** 2 < 60)) continue; u.D.put(o.x, o.z, Math.atan2(o.hx, -o.hz) + PI / 2 + .25, o.e?.br ? 99 : undefined); u.c.v = 0; u.on = true; u.st = u.bk = u.rt = 0; u.r = null; u.back = 0; u.hold = 16; u.hx = o.hx; u.hz = o.hz; u.v.m.root.visible = true; R.say('Road block ahead', 1.8); return true; } return false;
   }
   start(why, kind = 'speed') {
-    const run = kind === 'run' || kind === 'pram'; if (run) this.rest = 0;
+    const run = kind === 'run' || kind === 'pram' || kind === 'theft'; if (run) this.rest = 0;
     const R = this.R; if (this.on || this.rest > 0 || R.foot && !run || R.photo) return false; this.kind = kind; this.lose = LOSE + (run ? Math.min(8, 2 * (this.hits + 2 * this.prams)) : 0); this.on = true; this.soft = R.x.easy() ? .65 : 1; this.t = 0; this.heat = 0; this.gone = 0; this.lv = 0; this.sir = .6; this.U[0].wait = 1.2; this.U[1].wait = run && this.hits + 2 * this.prams < 2 ? 1e9 : run ? 13 : 9; this.blk = run && this.hits + 2 * this.prams > 1 ? 4 : 0; // the second car first tries to get in front of you, and joins the chase if there is no place for that
     this.met = false; for (const u of this.U) { u.back = 0; u.hold = 0; } R.say(why, 3.2); R.x.sfx('siren'); return true;
   }
@@ -41,10 +46,10 @@ export class Watch {
   step(dt) {
     const R = this.R, c = R.car, f = R.foot, T = R.town; this.bad = Math.max(0, this.bad - dt / 14); this.rest = Math.max(0, this.rest - dt); if (R.photo) return; if (!this.on) {
       if (this.tip > 0) { const f1 = f || c; this.tip -= dt; if (Math.hypot(f1.x - this.tx, f1.z - this.tz) > 150) { this.tip = 0; this.hits = 0; R.task('', 0, 'w'); R.say('Nobody saw it was you', 2); } else if (this.tip <= 0) { R.task('', 0, 'w'); this.call = .1; } else R.task(`Reported in ${Math.ceil(this.tip)}. Leave the area`, 2, 'w'); }
-      if (this.call > 0 && (this.call -= dt) <= 0) this.start(this.kind === 'pram' ? 'You hit a pram. The police are coming' : 'You hit somebody. The police are coming', this.kind); return; }
+      if (this.call > 0 && (this.call -= dt) <= 0) this.start(this.kind === 'theft' ? 'You took a car. The police are coming' : this.kind === 'pram' ? 'You hit a pram. The police are coming' : 'You hit somebody. The police are coming', this.kind); return; }
     if (this.blk > 0 && (this.blk -= dt) <= 0 && !this.block()) this.blk = this.t < LONG ? 1.6 : 0; this.t += dt; const px = f ? f.x : c.x, pz = f ? f.z : c.z, pv = f ? 0 : Math.abs(c.v); let near = 999, sees = false;
     for (const u of this.U) {
-      if (!u.on) { if ((u.wait -= dt) < 0) u.wait = this.enter(u) ? 0 : .7; continue; } const o = u.c, dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); u.d = d; near = Math.min(near, d); if (((R.tick + o.i * 5) % 9) === 0) u.sees = d < 130 && this.free(o.x, o.z, px, pz); if (u.sees) sees = true; this.drive(u, dt, px, pz, pv, d, dx, dz);
+      if (u.taken) continue; if (!u.on) { if ((u.wait -= dt) < 0) u.wait = this.enter(u) ? 0 : .7; continue; } const o = u.c, dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz); u.d = d; near = Math.min(near, d); if (((R.tick + o.i * 5) % 9) === 0) u.sees = d < 130 && this.free(o.x, o.z, px, pz); if (u.sees) sees = true; this.drive(u, dt, px, pz, pv, d, dx, dz);
       // whoever is left far behind gives up and comes back from another street, as long as somebody still sees you
       if (this.t < LONG && !(u.hold > 0) && (d > 210 && this.U.some(q => q !== u && q.on && q.sees) || d > 130 && !u.sees && !this.met)) { if (this.met) u.back++; u.on = false; u.v.m.root.visible = false; u.wait = 1.5; }
     }
