@@ -64,7 +64,7 @@ def hsh(x,n,k): # 0..1 from a place, the same on every machine
     a=(int(round(x*3))*73856093)^(int(round(n*3))*19349663)^(k*83492791);a&=0xffffffff;a=((a^(a>>16))*0x45d9f3b)&0xffffffff;a=((a^(a>>16))*0x45d9f3b)&0xffffffff;return ((a^(a>>16))&0xffffff)/16777216.
 # houses that look as the survey saw them: name on the map -> colour, roof colour, floors, kind of roof
 NAMED={'Spar Nord':('white','tile_dark',3,'mansard'),'Danske Bank':('stone','tile_dark',3,'flat'),'Aalborg Historiske Museum':('red','tile_dark',3,None),'Studenterhuset Aalborg':('red','tile_dark',3,None),'Phønix Hotel':('cream','tile_dark',None,None),'Aalborg Stadionhal':('silver','zinc',None,'flat'),'Haandværkerhuset':('white','tile_red',2,'gabled'),'Klokkestøbergaarden':('ochre','tile_red',None,None),'Søgaards Bryghus':('red','tile_dark',None,None),'Himmerland Forsikring':('yellow','tile_dark',None,None)}
-AT=[(23,-113,('white','tile_dark',3,'mansard')),(-158,-181,('stone','tile_dark',4,'flat'))] # the same for houses without a name, by where their middle is: the bank on Nytorv, the stone block on Gammeltorv
+AT=[(23,-113,('white','tile_dark',3,'mansard')),(-158,-181,('stone','tile_dark',4,'flat')),(-289,-764,('red','tile_red',3,None)),(-295,-746.5,('red','tile_red',3,None))] # the same for houses without a name, by where their middle is: the bank on Nytorv, the stone block on Gammeltorv, the two bays of the station
 def named(b):
     N=NAMED.get(b.get('name'))
     if N: return N

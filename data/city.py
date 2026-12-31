@@ -492,7 +492,8 @@ for bi,b in enumerate(B):
                     pu=a_+d*min(L,(2*u_+1)*L/nb_);c_+=sum(1./(4+math.hypot(z_[0]-pu[0],z_[1]-pu[1])) for z_ in SHOPS if z_[2]==(t_+5*u_)%16 and abs(z_[0]-pu[0])<34 and abs(z_[1]-pu[1])<34)
                 if best is None or c_<best[0]-1e-9: best=(c_,t_)
             tb=best[1]
-            if LOOK.bar((a_+b_)/2,o): tb=(7 if seed%3 else 3) if nb_<=2 else 11 # the bar street: bottles, a cafe, or a cafe and what it bakes
+            if LOOK.bar((a_+b_)/2,o): tb=3 # the bar street: a cafe and a bottle shop in turn (js/city.js, js/detail.js)
+            elif tb==3: tb=11 # the same coffee, but five further on as everywhere
             SHOPS+=[(*(a_+d*min(L,(2*u_+1)*L/nb_)),(tb+5*u_)%16) for u_ in range(math.ceil(nb_/2))]
         wc_=0 if blank and hit is not None else wclass(a_,b_,o,L);WCN[wc_]+=1
         lowy=ybase if cov is None or cov<0 else max(ybase,ys-.4 if cov>=eave-.3 else y0+.4+cov-.5)
