@@ -1,6 +1,6 @@
 // Free drive for somebody who has never played: a grandmother with a phone. She sees late (0.5 s), tilts late and too much, holds the phone roughly level, forgets the brake, and has ten places in Aalborg to get to.
 // node test/easy.mjs [folder with another version] ; env ONLY=grandma,stop,people,back,expert MODE=tilt,sides,keys HELP=2 SEEDS=1 LOG=1 CHECK=1
-import { world, Hands, useTilt } from './easykit.mjs';
+process.env.FHELP ??= '1'; /* the co-driver: Settings, Driving help in free drive */ const { world, Hands, useTilt } = await import('./easykit.mjs');
 const root = process.argv[2] || '.', E_ = process.env, want = k => !E_.ONLY || E_.ONLY.split(',').includes(k), HELP = +(E_.HELP ?? 2), W = await world(root), { S } = W, wr = a => Math.atan2(Math.sin(a), Math.cos(a)), cl = (v, a, b) => Math.max(a, Math.min(b, v)), f = (v, n = 1) => v.toFixed(n), sg = Math.sign; useTilt(W.T); let bad = 0; const check = (ok, s) => { if (!ok) { bad++; console.log('  FAIL ' + s); } };
 export const PLACES = (E_.PLACES || 'Boulevarden,Algade,Hasserisgade,Kastetvej,Reberbansgade,Sønderbro,Østerbro,Danmarksgade,Vesterbro,Bernstorffsgade').split(',');
 export const mid = nm => { const B = S.J.box, L = S.e.filter(e => e.nm === nm && e.k <= 2 && S.n[e.a][1] > B[1] + 300 && S.n[e.a][1] < B[3] - 300).sort((a, b) => b.L - a.L); if (!L.length) return null; const e = L[0], o = {}; S.at(e, e.L * .5, o); return { nm, x: o.x, z: o.z, e }; };
