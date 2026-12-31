@@ -220,8 +220,8 @@ def block(bi,bj):
     green[pave>0]=0;yard[green>0]=0;fpm=G.new();G.fill(fpm,houses);road[wat>0]=0;green[(road>0)|(fpm>0)]=0;hr=G.new(np.float32) # heights of the houses, 1.5 m a dot
     hr=np.zeros((G.m//2,G.m//2),np.float32)
     for b in C['B']: cv2.fillPoly(hr,[G.q(np.array(b['p'].exterior.coords))//2],float(b['eave']+1.5),cv2.LINE_8,4)
-    TH=things(D,NET,WAYS,C,G,road,green,yard,wat,fpm,pave,free,bx,bn,hascore);LL=TH['lamps']
-    lib=ctypes.CDLL('data/raster.so');fp=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_float));n2=G.m//2;ao=np.zeros_like(hr);lib.ao(fp(hr),n2,ctypes.c_float(1.5),fp(ao),20,17);La=np.array([[(l[0]-G.x0)/1.5,(G.n1-l[1])/1.5,8.,1.] for l in LL+TH['lamp0']],np.float32).reshape(-1,4);lt=np.zeros_like(hr)
+    TH=things(D,NET,WAYS,C,G,road,green,yard,wat,fpm,pave,free,bx,bn,hascore);LL=TH['lit']
+    lib=ctypes.CDLL('data/raster.so');fp=lambda a:a.ctypes.data_as(ctypes.POINTER(ctypes.c_float));n2=G.m//2;ao=np.zeros_like(hr);lib.ao(fp(hr),n2,ctypes.c_float(1.5),fp(ao),20,17);La=np.array([[(l[0]-G.x0)/1.5,(G.n1-l[1])/1.5,l[2],l[3]] for l in LL],np.float32).reshape(-1,4);lt=np.zeros_like(hr)
     if len(La): lib.lamps(fp(hr),n2,ctypes.c_float(1.5),fp(np.ascontiguousarray(La)),len(La),ctypes.c_float(30),fp(lt))
     def sdf(m,cl=12.): return np.clip(cv2.distanceTransform(m,cv2.DIST_L2,5)-cv2.distanceTransform(255-m,cv2.DIST_L2,5),-cl/.75,cl/.75)*.75 if m.max()>0 else np.full(m.shape,-cl)
     def enc(m): # three metres a dot

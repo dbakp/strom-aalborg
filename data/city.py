@@ -98,9 +98,10 @@ for n_ in('asphalt','sett','service'): # what lies inside an island
 green[pave>0]=0
 yard[green>0]=0
 # ---------- buildings ----------
+import look;look.names(D);LOOK=look.Look(D) # what they are made of and what is sold in them: data/look.py
 bl=[]
 LM={}
-NAMES={'Budolfi Kirke':'budolfi','Jens Bangs Stenhus':'stenhus','Utzon Center':'utzon','Musikkens Hus':'musikkens','Nordkraft':'nordkraft','Aalborghus':'slot','Ansgars Kirken':'ansgar','Vor Frue Kirke':'frue','Vor Frelsers Kirke':'frelser','Aalborgtårnet':'tower','Kunsten':'kunsten','Aalborg Rådhus':'raadhus','Nørresundby Kirke':'nsbkirke','Aalborg Station':'station','Comwell Hotel Hvide Hus':'hvidehus','Aalborg Kongres- og Kulturcenter':'kongres','Kennedy Arkaden':'kennedy','Salling':'salling','Taffeltårnet':'taffel','Sankt Mariæ Kirke':'mariae','Sankt Markus Kirke':'markus'}
+NAMES={'Budolfi Kirke':'budolfi','Jens Bangs Stenhus':'stenhus','Utzon Center':'utzon','Musikkens Hus':'musikkens','Nordkraft':'nordkraft','Aalborghus':'slot','Ansgars Kirken':'ansgar','Vor Frue Kirke':'frue','Vor Frelsers Kirke':'frelser','Aalborgtårnet':'tower','Kunsten':'kunsten','Aalborg Rådhus':'raadhus','Nørresundby Kirke':'nsbkirke','Aalborg Station':'station','Comwell Hotel Hvide Hus':'hvidehus','Aalborg Kongres- og Kulturcenter':'kongres','Kennedy Arkaden':'kennedy','Salling':'salling','Taffeltårnet':'taffel','Toldboden':'toldbod','Købmandsgården':'olufsen','Sankt Mariæ Kirke':'mariae','Sankt Markus Kirke':'markus'}
 parts_over=[]
 for e in D['b']:
     g=e['g']
@@ -164,6 +165,7 @@ for b in B:
             if b['a']<110 and dc>500: lv=min(lv,2)
             if dc<750 and b['a']>100: lv=max(2,lv)
             if b['c'][1]>620 and b['a']<220: lv=min(lv,2)
+            lv=LOOK.floors(b,lv)
         b['lv']=lv
     fh=3.2 if dc<1000 else 2.9;
     if k in('industrial','warehouse','retail','supermarket'): fh=4.2
@@ -336,13 +338,14 @@ def addtris(m,v3,ix,meta,c):
         if n[1]<0: Bb,Cc=Cc,Bb;n=-n
         tri(m,(A,Bb,Cc),((0,0),(0,0),(0,0)),n,meta,c,(0,1,2))
 lmout={}
-SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling')
+SKIP=('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling','toldbod','olufsen')
 def nameof(b):
     nm=NAMES.get(b['name'])
     if b['g'].get('building')=='train_station': nm='station'
     if nm is None and b.get('par') is not None: nm=NAMES.get(outl[b['par']]['name'])
     if nm is None and 236<b['c'][0]<300 and -92<b['c'][1]<-42 and b['part']: nm='utzon'
     return nm
+VILLA_=look.VILLA
 GONE={i for i,b in enumerate(B) if nameof(b) in SKIP or b['min']>.5} # modelled by hand, or standing on legs: they hide no wall
 for bi,b in enumerate(B):
     rnd.new(b['new']);p=b['p'];g=b['g'];name=NAMES.get(b['name']);par=b.get('par')
@@ -352,7 +355,7 @@ for bi,b in enumerate(B):
     if name:
         lmout.setdefault(name,[]).append({'poly':[[round(x,2),round(y,2)] for x,y in ring(p)],'levels':b['lv'],'ground':round(float(H(*b['c'])),2),'tags':{k:v for k,v in g.items() if k!='email'}})
         if b['min']<=2.2: DRAWN.append(b['p'])
-        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling'): continue
+        if name in('budolfi','stenhus','utzon','musikkens','nordkraft','slot','ansgar','frue','frelser','tower','kunsten','nsbkirke','raadhus','hvidehus','kennedy','station','salling','toldbod','olufsen'): continue
     simp=p.simplify(.35);p=simp if simp.is_valid and simp.geom_type=='Polygon' and simp.area>5 else p
     if b['min']<=2.2 and not(name in SKIP): DRAWN.append(p)
     HB_=lambda c_:hil(min(7,int(((c_[0]+2400)%300)/37.5)),min(7,int(((2100-c_[1])%300)/37.5)))
@@ -373,10 +376,10 @@ for bi,b in enumerate(B):
         if 'plaster' in mat: r=.9
         if 'brick' in mat: r=min(r,.6)
         st='red' if r<(.60 if old else .55) else 'yellow' if r<.74 else 'plaster';cl=jit({'red':rnd.choice(RED),'yellow':rnd.choice(YEL),'plaster':rnd.choice(PLA)}[st])
-    cl=col(g.get('building:colour'),cl);rs=b['rs']
+    cl=col(g.get('building:colour'),cl);rs=LOOK.shape(b,b['rs']);st,cl,rt_=LOOK.paint(b,st,cl,None)
     flat=rs=='flat' or (rs is None and (k in('industrial','warehouse','supermarket','retail','parking') and b['a']>300 or st in('glass','concrete','dark') or b['a']>1500 or b['fl']>=7))
     if b['a']<30 and rs is None: flat=rnd.random()<.5
-    tile=col(g.get('roof:colour'),jit(rnd.choice(TILE if rnd.random()<(.86 if st in('red','yellow','white','plaster') else .3) else SLATE),8));eave=b['eave'];ys=y0+.4+eave
+    tile=col(g.get('roof:colour'),jit(rnd.choice(TILE if rnd.random()<(.86 if st in('red','yellow','white','plaster') else .3) else SLATE),8));tile=rt_ or tile;eave=b['eave'];ys=y0+.4+eave
     # which walls touch a neighbour
     near=[j for j in tr.query(p.buffer(.8)) if j!=bi];wall=[]
     for i in range(n):
@@ -452,7 +455,7 @@ for bi,b in enumerate(B):
         else:
             for v,h_,ix in ms_: roofs.append((np.c_[v,zb_+h_],ix))
     ybase=y0+b['min']
-    shop=b['dc']<620 and b['a']>80 and st in('red','yellow','plaster','white') ;u0=0;bay=2.5+(seed%7)*.12
+    shop=b['a']>60 and k not in VILLA_ and st in('red','yellow','plaster','white','concrete') and name not in('mariae','markus');u0=0;bay=2.5+(seed%7)*.12
     fr=0;TOPS=[]
     for wi_,(a_,b_,L,d,o,hit,cov) in enumerate(wall):
         if L<.05: TOPS.append(None);continue
@@ -479,9 +482,7 @@ for bi,b in enumerate(B):
         if cov is not None and cov>=eave+hmax-.3: u0+=L;continue
         blank=1 if hit is not None or L<1.7 or name in('mariae','markus') else 0
         sh=0
-        if shop and not blank and L>4:
-            mm=(a_+b_)/2+o*7;uu,vv=int((mm[0]-X0)/PX),int((N1-mm[1])/PX)
-            if 0<=uu<M and 0<=vv<M and (road[vv,uu]>0 or pave[vv,uu]>0) and seed%5<4: sh=1
+        if shop and not blank and L>3.4: sh=LOOK.shop(b,(a_+b_)/2,o)
         tb=era
         if sh: # which shop is the first one here: the next is always five further on in the list, and no two of a kind stand close
             nb_=max(1,round(L/bay));best=None
@@ -490,7 +491,10 @@ for bi,b in enumerate(B):
                 for u_ in range(math.ceil(nb_/2)):
                     pu=a_+d*min(L,(2*u_+1)*L/nb_);c_+=sum(1./(4+math.hypot(z_[0]-pu[0],z_[1]-pu[1])) for z_ in SHOPS if z_[2]==(t_+5*u_)%16 and abs(z_[0]-pu[0])<34 and abs(z_[1]-pu[1])<34)
                 if best is None or c_<best[0]-1e-9: best=(c_,t_)
-            tb=best[1];SHOPS+=[(*(a_+d*min(L,(2*u_+1)*L/nb_)),(tb+5*u_)%16) for u_ in range(math.ceil(nb_/2))]
+            tb=best[1]
+            if LOOK.bar((a_+b_)/2,o): tb=3 # the bar street: a cafe and a bottle shop in turn (js/city.js, js/detail.js)
+            elif tb==3: tb=11 # the same coffee, but five further on as everywhere
+            SHOPS+=[(*(a_+d*min(L,(2*u_+1)*L/nb_)),(tb+5*u_)%16) for u_ in range(math.ceil(nb_/2))]
         wc_=0 if blank and hit is not None else wclass(a_,b_,o,L);WCN[wc_]+=1
         lowy=ybase if cov is None or cov<0 else max(ybase,ys-.4 if cov>=eave-.3 else y0+.4+cov-.5)
         nr=np.array([o[0],0,-o[1]])
@@ -549,9 +553,9 @@ for bi,b in enumerate(B):
             for (a_,b_,L,d,o,hit,cov) in wall:
                 if L<.3 or (hit is not None and hit>=eave-.3): continue
                 P3=((a_[0],ys,-a_[1]),(b_[0],ys,-b_[1]),(b_[0],ys+.55,-b_[1]),(a_[0],ys+.55,-a_[1]));tri(m,P3,((0,ys-y0-.4),(L,ys-y0-.4),(L,ys-y0+.2),(0,ys-y0+.2)),np.array([o[0],0,-o[1]]),(STY[st],seed,floors,1|(era<<2)|({3.2:0,2.9:1,4.2:2}[b['fh']]<<5)),cl,(0,1,2,0,2,3));a2=a_-o*.3;b2=b_-o*.3;P3=((a_[0],ys+.55,-a_[1]),(b_[0],ys+.55,-b_[1]),(b2[0],ys+.55,-b2[1]),(a2[0],ys+.55,-a2[1]));tri(m,P3,((0,0),)*4,np.array([0,1.,0]),(11,seed,0,0),tuple(int(v*.8) for v in cl),(0,1,2,0,2,3));P3=((b2[0],ys,-b2[1]),(a2[0],ys,-a2[1]),(a2[0],ys+.55,-a2[1]),(b2[0],ys+.55,-b2[1]));tri(m,P3,((0,0),)*4,np.array([-o[0],0,o[1]]),(11,seed,0,0),cl,(0,1,2,0,2,3))
-    rc=(jit((92,90,88),8) if not g.get('roof:colour') else tile) if flat else tile;rm=11 if flat else (9 if sum(tile)>210 else 10)
+    rc=(jit((92,90,88),8) if not g.get('roof:colour') else tile) if flat else tile;rm=11 if flat else (9 if tile[0]>tile[2]*1.4 else 10)
     if kind in('saw','low'): rm=12;rc=((168,172,174),(150,156,160),(128,134,140),(176,170,160))[seed%4]
-    elif kind!='flat' and not tiley and sum(tile)<=210 and seed%3==0: rm=12 # zinc and sheet metal on the newer pitched roofs
+    elif kind!='flat' and not tiley and tile[0]<=tile[2]*1.4 and seed%3==0: rm=12 # zinc and sheet metal on the newer pitched roofs
     for v3,ix in roofs: addtris(m,v3,ix,(rm,seed,0,0),rc)
     box_=lambda ce,ax1,hw1,hw2,z0_,z1_,ms_,cs_,mt_,ct_:[tri(m,[((ce+u1*sa*hw1+u2*sb*hw2)[0],zz,-(ce+u1*sa*hw1+u2*sb*hw2)[1]) for (sa,sb,zz) in((-1,-1,z0_),(1,-1,z0_),(1,-1,z1_),(-1,-1,z1_))],((0,0),(hw1/1.3,0),(hw1/1.3,(z1_-z0_)/1.5),(0,(z1_-z0_)/1.5)),np.array([-u2[0],0,u2[1]]),ms_,cs_,(0,1,2,0,2,3)) for u1,u2,hw1,hw2 in((ax1,np.array([-ax1[1],ax1[0]]),hw1,hw2),(np.array([-ax1[1],ax1[0]]),-ax1,hw2,hw1),(-ax1,-np.array([-ax1[1],ax1[0]]),hw1,hw2),(-np.array([-ax1[1],ax1[0]]),ax1,hw2,hw1))]+[tri(m,[((ce+ax1*sa*hw1+np.array([-ax1[1],ax1[0]])*sb*hw2)[0],z1_,-(ce+ax1*sa*hw1+np.array([-ax1[1],ax1[0]])*sb*hw2)[1]) for sa,sb in((-1,-1),(1,-1),(1,1),(-1,1))],((0,0),)*4,np.array([0,1.,0]),mt_,ct_,(0,1,2,0,2,3))]
     near_=(b['d'] if b['new'] else b['d0'])
@@ -707,7 +711,7 @@ for x,y,hh,k in trees:
     kk=(int(x//4),int(y//4))
     if kk in gr: continue
     gr[kk]=1;(out if trO.query((x,y))[0]<=720 else late).append((round(x,1),round(-y,1),round(float(H(x,y)),1),round(hh,1),k))
-out+=late;log('trees',base,len(trees),'->',len(out))
+out+=late;out=[(x_,z_,y_,LOOK.tree(x_,-z_,h_),LOOK.kind(x_,-z_,k_)) for x_,z_,y_,h_,k_ in out];log('trees',base,len(trees),'->',len(out))
 sig=[]
 for e in D['h']:
     if e['t']=='n' and e['g'].get('highway')=='traffic_signals':
@@ -805,10 +809,17 @@ if DKB:
     for l_ in lout:
         if on_(l_[0],l_[1]): l_[2]=round(float(DKB['Y'](l_[0],-l_[1])[0]),1)
     out=[r for r in out if not on_(r[0],r[1],2.5)];park=[r for r in park if not on_(r[0],r[1],2.5)];sig=[r for r in sig if not on_(r[0],r[1])]
+# what hangs or stands there (data/look.py): domes on wires over the narrow streets of the middle, in place of the posts along them
+sp_=LOOK.spans([(b['p'],b['eave']) for b in B if b['min']<=2.2 and trT.query(b['c'])[0]<900],box(-2300,-1950,2380,1990));sp_=[r_ for r_ in sp_ if bk.query(r_[:2])[0]>30 and trT.query(r_[:2])[0]<760];ok_=np.array([look.light((*r_[:3],look.code(*r_[3:])))[:2] for r_ in sp_]);st_=cKDTree(ok_);wl_=shapely.STRtree([LOOK.l[i_] for i_ in range(len(LOOK.l)) if LOOK.wired(i_)]);keep_=[]
+for l_ in lout:
+    P0=Point(l_[0],-l_[1]);near_w=len(wl_.query(P0.buffer(9.5),predicate='intersects'))>0
+    if near_w and st_.query((l_[0],-l_[1]))[0]<23: continue
+    l_[4]=LOOK.lamp(l_[0],-l_[1]);keep_.append(l_)
+log('lamps on wires',len(sp_),'posts',len(lout),'->',len(keep_),'kinds',np.bincount([l_[4] for l_ in keep_]).tolist());lout=keep_+[[round(r_[0],1),round(-r_[1],1),round(float(H(*look.light((*r_[:3],look.code(*r_[3:])))[:2])),1),round(r_[2],3),look.code(*r_[3:])] for r_ in sp_]
 json.dump({'park':park,'dash':dash,'lamps':lout,'trees':out,'signals':sig},open('data/things.json','w'),separators=(',',':'))
 # ---------- pictures: distances, light, openness ----------
 n2=M//2;hr=np.ascontiguousarray(hr);ao=np.zeros_like(hr);C.ao(fp(hr),n2,ctypes.c_float(PX*2),fp(ao),20,17);log('ao')
-La=np.array([[(p[0]-X0)/PX/2,(N1-p[1])/PX/2,8.,1.] for p in lam],np.float32);lt_=np.zeros_like(hr);C.lamps(fp(hr),n2,ctypes.c_float(PX*2),fp(np.ascontiguousarray(La)),len(La),ctypes.c_float(30),fp(lt_));log('light',lt_.max())
+La=np.array([[(x_-X0)/PX/2,(N1-n_)/PX/2,h_,w_] for x_,n_,h_,w_ in (look.light((l_[0],-l_[1],l_[3],l_[4])) for l_ in lout)],np.float32);lt_=np.zeros_like(hr);C.lamps(fp(hr),n2,ctypes.c_float(PX*2),fp(np.ascontiguousarray(La)),len(La),ctypes.c_float(30),fp(lt_));log('light',lt_.max())
 half=lambda s:cv2.resize(cv2.GaussianBlur(np.clip(s,-8,8).astype(np.float32),(0,0),1.7),(n2,n2),interpolation=cv2.INTER_AREA)
 enc=lambda s:np.clip(127.5+half(s)/8*127.5,0,255).astype(np.uint8)
 gsd=sdf(green);wsd=sdf(wat);A=np.dstack([enc(wsd),enc(gsd),enc(sdf(road))]) # bgr
