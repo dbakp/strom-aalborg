@@ -29,7 +29,7 @@ export function lightAt(t, L) {
     if (sa || sb) { const m = abs(2 * s - 1), q = m * m * (3 - 2 * m); L.dark = 1 - q; L.sunI *= q; for (let j = 0; j < 3; j++) { L.glow[j] *= q; const h = (L.horA[j] + L.horB[j]) / 2, d = (L.midA[j] + L.midB[j]) / 2; L.horA[j] = lin(h, L.horA[j], q); L.horB[j] = lin(h, L.horB[j], q); L.midA[j] = lin(d, L.midA[j], q); L.midB[j] = lin(d, L.midB[j], q); } } }
   let n = lin(a.night, b.night, s); if (t > OFF && t < ON) n = min(n, .30); else n = max(n, .56); L.lamps = n; L.pair = i; L.still = A[1] === B[1]; return L;
 }
-export const text = t => { const m = Math.round(t * 60) % 1440; return `${m / 60 < 10 ? '0' : ''}${m / 60 | 0}:${m % 60 < 10 ? '0' : ''}${m % 60}`; };
+export const text = t => { let m = Math.round(t * 60); if (m > 1440) m -= 1440; return `${m / 60 < 10 ? '0' : ''}${m / 60 | 0}:${m % 60 < 10 ? '0' : ''}${m % 60}`; };
 const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 export const PASS = ['Off', 'Slow', 'Real'];
 export class Clock {
@@ -59,6 +59,8 @@ export class Clock {
     if (!g.fj && L.night < .9 && (R.tick & 3) === 0) { const u = L.sun, f = this.fs, c = f[0] * u[0] + f[1] * u[1] + f[2] * u[2], q = L.dark > 0 && L.dark < 1; if (c < (fast ? .9995 : this.mode === 1 ? .99966 : .99999) && !q) { f[0] = u[0]; f[1] = u[1]; f[2] = u[2]; R.sunFar(!fast && this.mode !== 1); } }
     const kb = this.mode === 1 || this.quiet < 6; if (kb !== !!g.keepB && (kb || !g.sj)) { g.keepB = kb; if (!kb) g.skyRest(); } // while the hour moves the pictures on the way are kept, afterwards a phone lets them go
   }
+  // the free drive ends: what only it needs goes
+  off() { const g = this.R.x.g; this.open(false); g.sj = g.fj = null; g.keepB = false; g.skyM = -1; g.sky.material.uniforms.uSkyM.value = 0; g.sky.material.uniforms.tSky.value = g.sky.material.uniforms.tSky2.value = g.skyRT.texture; g.skyRest(); g.skyB?.dispose(); }
   sunNow() { const f = this.fs, u = this.L.sun, l = Math.hypot(...u) || 1; for (let i = 0; i < 3; i++) this.q[i] = f[i] = u[i] / l; }
   // ---- the slider: the same one in the pause menu and in the strip under the light button
   wire() {
