@@ -34,5 +34,12 @@ The site https://nfsu2.xyz could not be opened from the build machine. The targe
 - A drift event keeps its own rules (a tap latches the slide, the motor pushes more).
 - Free drive has 10% more top speed with Boost, races 17%: the town has to load in time.
 
-## Order of work
-1. done: test/nfs.mjs, before numbers. 2. done: model in js/tilt.js, sim, roamsim. 3. done: camera, sound, level horizon. 4. done: layout (test/pedals.mjs), settings, Danish. 5. rivals (test/fairfit.mjs), then medals (test/goals.mjs). 6. browser tests. 7. fast forward master.
+- With Easy a beginner touches walls more than before when he does not brake; a driver who brakes before the bend hardly touches any (test/bends.mjs).
+- Brake (13 m/s2) is also what the rivals have; they had 17.5.
+
+## Laps, rivals, medals
+Every car holds less sideways than before, so a lap takes 17 to 30% longer. Gold on Easy: harbour 123 to 144 s, bridge 66.5 to 79, oldtown 99 to 116, hills 101.5 to 122.5, vestby 100 to 133, ostby 136 to 170.5 (test/goals.mjs: the same hands, as hard to win as before). Rivals refitted (test/fairfit.mjs, then the lowest level a little slower). test/fair.mjs on Easy: a beginner comes in 2.2 on average, 0.3 s ahead of the best rival over all tracks (bridge is the hardest: 4.7), an average driver wins everywhere by 2.1 s.
+Records and ghosts driven with the old car stay saved and are out of reach now.
+
+## Done
+All steps are done. To measure again: nfs, bends, bendspeed, steer, steady, freesteady, brake, easy (FHELP=1), drive, fair without a browser; pedals, horizon, freetouch, hudbox, hold, title with one.
