@@ -152,7 +152,7 @@ export class Calm {
   grip(go) { const D = this.D; return D.c.p.grip * (D.wet || 1) * (D.c.green > .5 ? .62 : 1) * (go || D.hot ? ROAM.hot : .74); }
   step(u, dt) {
     const D = this.D, c = D.c, go = !!(u.boost || u.fast); D.hot = !!u.hot; if (this.lx < 1e8 && (c.x - this.lx) ** 2 + (c.z - this.lz) ** 2 > 40) this.reset(); this.lx = c.x; this.lz = c.z;
-    { const s = u.steer, r = Math.abs(s) === 1 ? (Math.abs(s) > Math.abs(this.es) ? 3.2 : 6) : 16, d = s - this.es; this.es += u.auto && !u.side || Math.abs(s) < 1 && s ? d * Math.min(1, dt * r) : cl(d, -r * dt, r * dt); } const es = this.es, a = Math.abs(es), mv = u.gas > 0;
+    { const s = Math.sign(u.steer) * Math.pow(Math.abs(u.steer), .8) /* the co-driver reads the angle of the phone, not the wheel: small tilts already tell it where to go (the numbers above were found with the older, straighter tilt curve) */, r = Math.abs(s) === 1 ? (Math.abs(s) > Math.abs(this.es) ? 3.2 : 6) : 16, d = s - this.es; this.es += u.auto && !u.side || Math.abs(s) < 1 && s ? d * Math.min(1, dt * r) : cl(d, -r * dt, r * dt); } const es = this.es, a = Math.abs(es), mv = u.gas > 0;
     this.full = a > CALM.free && !this.rt && c.v > 1 && c.v < 4.5 && this.near2 > 8 && c.km > (this.nl || 0) && sgn(es) === this.fs ? this.full + dt : 0; this.fs = sgn(es);
     if ((this.t -= dt) <= 0) { const P = 1 / 30; this.t += P; if (this.t < 0) this.t = 0;
       if (this.tu) { this.near(); this.kt = this.turn(P); if (this.tu && this.folkNear() && !go) { this.v = 0; this.wait = 1; } else this.wait = 0; this.m = 2; this.lim = 'turning round'; }
