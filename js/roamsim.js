@@ -201,7 +201,7 @@ export class Drive {
   // round things that stand still: trunks, posts, parked cars
   post(x, z, r, kind) { const k = (Math.floor(x / 8) + 512) * 1024 + Math.floor(z / 8) + 512; let a = this.posts.get(k); if (!a) this.posts.set(k, a = []); a.push(x, z, r, kind); }
   // ref: which floor (js/streets.js UP: on the bridge), left out: the land
-  put(x, z, a, ref) { const c = this.c; this.E?.reset(); Object.assign(c, { sa: 0, sink: 0, kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, gy: undefined, g0: undefined, so: 0, gv: 0, x, z, a, hd: a, hr: a, v: 0, st: 0, phi: 0, phv: 0, D: 0, k: 0, h: 0, vh: 0, pd: 0, stopT: 0 }); c.y = this.G(x, z, ref); }
+  put(x, z, a, ref) { const c = this.c; this.E?.reset(); Object.assign(c, { sa: 0, key: 0, lf: 0, wash: 0, sg: 0, wl: 0, sink: 0, kx: 0, kz: 0, kw: 0, rj: 0, rjv: 0, pj: 0, pjv: 0, gy: undefined, g0: undefined, so: 0, gv: 0, x, z, a, hd: a, hr: a, v: 0, st: 0, phi: 0, phv: 0, D: 0, k: 0, h: 0, vh: 0, pd: 0, stopT: 0 }); c.y = this.G(x, z, ref); }
   // with the co-driver: the phone's one button (I from input.js) as pedals: a slide with the wheel turned, else the brake. A slide that is on stays on while the button is down
   held(I, u) { const c = this.c; u.hold = !!I.hb; u.slide = !!I.drift && c.v > (c.D ? 6 : 9.5) && (c.D !== 0 || abs(I.steer) > (I.ana ? .12 : .2)) && (!u.easy || c.D !== 0 || (u.boost || u.fast) && abs(I.steer) > .6 && c.v > 12); u.brake = I.brake || (I.drift && !u.slide) ? 1 : 0; return u; }
   // u: steer -1..1, gas 0..1, brake 0..1, slide (handbrake), boost, top (m/s, if less than the car can do), easy (the co-driver drives), dig (steering that is on or off: keys, arrows), flip (backing up with the picture turned round: right is right in the picture)
