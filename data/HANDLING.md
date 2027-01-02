@@ -27,7 +27,7 @@ The site https://nfsu2.xyz could not be opened from the build machine. The targe
 | Wall at 10, 15, 20 degrees | keeps 55 to 75% | 70, 60, 50% Raw; 77, 52, 30% free | 72, 65, 59% |
 
 ## Chosen on purpose
-- The tyres are not cut off at 1.2 g. Up to there the car follows the wheel exactly. Past it, every further bit of wheel gives less and less turn, up to 2.1 g at full lock. A hard stop at 1.2 g would make laps some 7 to 12% slower still, on streets that are 6 to 12 m wide with corners of 12 to 15 m radius. The numbers: STEER.limit, give, more in js/tilt.js.
+- The tyres are not cut off at 1.2 g. Up to there the car follows the wheel exactly. Past it, every further bit of wheel gives less and less turn, up to 2.1 g at full lock. A hard stop at 1.2 g would make laps 9 to 13% slower still, on streets that are 6 to 12 m wide with corners of 12 to 15 m radius. The numbers: STEER.limit, give, more in js/tilt.js.
 - A bend costs at most about 3% of the speed with the foot down, and never gives any (test/bendspeed.mjs, test/bends.mjs).
 - Steering help Easy turns the same wheel as Raw. It only adds wheel when he has begun to follow the street, and holds the street's curve when the hands have been level for half a second. It no longer turns the nose back along the street, and a tilt is no longer an angle to the street that stops the turn by itself. Those two were the "self corrections".
 - Brake only brakes, also in a bend. The slide has its own button (Drift), which brakes when the wheel is straight. A finger anywhere on a tilted phone is the brake.

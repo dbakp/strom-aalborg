@@ -17,8 +17,8 @@ export const DRIVE = {
 };
 export const LEVEL = { easy: { lo: .07, k: 1, g: 1, a: 1, t: 1 }, normal: { lo: .03, k: 1.06, g: 1, a: 1, t: 1 }, hard: { lo: .012, k: 1.12, g: 1, a: 1, t: 1 } };
 // how good the rivals are on each track (easy, normal, hard): 0 slow .. 1 takes the bends at the limit every car has, above that also faster on the straights. The same steering limits as the player. EASY: against somebody with steering help Easy. Found by test/fairfit.mjs
-export const RIVAL = { harbour: [.1, .35, .6], bridge: [.15, .4, .65], oldtown: [.1, .35, .6], hills: [.15, .35, .6], vestby: [.3, .5, .75], ostby: [.2, .4, .65] };
-export const RIVAL_EASY = { harbour: [.5, .56, .68], bridge: [.6, .68, .8], oldtown: [.44, .57, .68], hills: [.6, .8, .98], vestby: [1, 1.35, 1.75], ostby: [.95, 1.45, 1.8] };
+export const RIVAL = { harbour: [.33, .39, .46], bridge: [.2, .28, .35], oldtown: [.28, .34, .42], hills: [.33, .38, .46], vestby: [.37, .41, .47], ostby: [.28, .34, .4] };
+export const RIVAL_EASY = { harbour: [.19, .4, .5], bridge: [.13, .24, .34], oldtown: [.09, .22, .35], hills: [.18, .31, .4], vestby: [.26, .39, .48], ostby: [.17, .35, .43] };
 // what that number means: share of the sideways pull they use (lo..1), and their motor and top speed
 export const skill = q => ({ g: STEER.full * (.30 + .66 * cl(q, 0, 1)), t: .90 + .13 * q + .10 * Math.max(0, q - 1) });
 export class Car {
