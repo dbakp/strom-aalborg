@@ -17,7 +17,7 @@ export const SENSE = [1.35, 1.16, 1, .87, .76];
 // A tilt, a thumb or a key asks for a position of the steering wheel. hands: s, the wheel follows a tilt; rate: most locks a second; key: s to full lock and back for what is only on or off; tau: s, the body follows the wheel. A turn begins at once and ends when the hands end it: nothing in here turns the car by itself.
 // lock: tightest circle when slow (m), yaw: fastest turn (rad/s), slideYaw, slideLat: the same with the handbrake; ask: sideways pull the full lock asks for, in grips of the tyres. The three are joined smoothly (lockAsk): much lock when slow, little at speed.
 // limit, give, more: the tyres follow the wheel up to limit (in grips; 1.1 to 1.25 g for these cars). Past it each further bit of wheel gives only the share give, and less and less of it: the front washes wide, bit by bit
-export const STEER = { hands: .026, rate: 16, key: [.27, .155], tau: .094, lock: 5, yaw: 2.2, ask: 1.9, slideYaw: 2.45, slideLat: 1.3, limit: .6, give: .6, more: 1.1 };
+export const STEER = { hands: .026, rate: 16, key: [.27, .155], tau: .11, lock: 5, yaw: 2.2, ask: 1.9, slideYaw: 2.45, slideLat: 1.3, limit: .6, give: .6, more: 1.1 };
 const EX = Math.exp, join = (a, b, c) => 1 / Math.cbrt(a * a * a + b * b * b + c * c * c);
 // what the tyres make of an asked for sideways pull (both in grips), and back
 export const wash = a => a <= STEER.limit ? a : STEER.limit + STEER.more * (1 - EX(-STEER.give * (a - STEER.limit) / STEER.more));

@@ -2,7 +2,7 @@
 import { Track, wrapA, lerp } from './track.js';
 import { mulberry } from './config.js';
 import { feats, RL } from './feats.js';
-import { FEEL, brakeForce, STEER, pathOf, lockAsk, wheelFor, slideAt, handle, turnWheel, pullIn, pushIn, scrub, motor, coast, glance, yawOut, slideBody, SLIDE, GEAR } from './tilt.js'; // the tilt steering is told the speed, and whether the road is straight enough to re-centre the hands
+import { FEEL, brakeForce, STEER, pathOf, wheelFor, slideAt, handle, turnWheel, pullIn, pushIn, scrub, motor, coast, glance, yawOut, slideBody, SLIDE, GEAR } from './tilt.js'; // the tilt steering is told the speed, and whether the road is straight enough to re-centre the hands
 const cl = (v, a, b) => v < a ? a : v > b ? b : v, sgn = Math.sign, abs = Math.abs;
 export const DT = 1 / 120;
 // the player's brake in races (rivals have their own): m/s2 at speed, the bite it starts with and how fast it builds (share a second) and lets go, what it takes off a slide, how much it helps the nose into a bend
@@ -34,8 +34,8 @@ export const mixLevel = v => { const K = ['easy', 'normal', 'hard'], i = Math.ma
 export const TURN = { idle: .06, nose: .12, rub: 6, daze: .5 };
 // Steering help Easy, the same for a tilt, a key and a thumb. The wheel is the player's: the help never turns it against him and never takes any of it away in the open. It adds two things:
 // a turn he has begun to follow the street gets at least as much wheel as the street needs (from lo to hi of steering), and with hands that have been level for a while (wait s) the car follows the street, blended in and out over fade s.
-// near, calm: with such level hands the nose settles along the street (1/s, rad/s at most: too slow to be seen as a swing back). push, stop, gap: easing off before a wall (m/s2 at most, per metre and per m/s, metres kept): in full with level hands, a share (lean) of it when he steers that way himself. ahead: s, the wheel needs a moment
-export const HELP = { lo: .02, hi: .12, wait: .5, fade: .45, near: 1, calm: .03, push: 30, stop: [14, 7], gap: 1.3, lean: .45, ahead: .17, tired: .75 };
+// The nose is never turned back along the street for him: that was felt as the car correcting him. push, stop, gap: easing off before a wall (m/s2 at most, per metre and per m/s, metres kept): in full with level hands, a share (lean) of it when he steers that way himself. ahead: s, the wheel needs a moment
+export const HELP = { lo: .02, hi: .12, wait: .5, fade: .45, push: 30, stop: [14, 7], gap: 1.3, lean: .45, ahead: .17, tired: .75 };
 const ss = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 export class Race {
   constructor(track, cars, o = {}) {
@@ -163,7 +163,7 @@ export class Race {
     // how long the hands have been level: only then does the street hold the car
     c.lv = a < .04 && c.rt < .5 ? (c.lv ?? 1) + dt : 0; c.hold1 = cl((c.hold1 ?? 1) + (c.lv > Q.wait ? dt : -dt) / Q.fade, 0, 1); const same = st * kf > 0, on = ss(Q.lo, Q.hi, a), h = ss(0, 1, c.hold1), level = 1 - ss(Q.lo, .12, a);
     c.sup = cl((c.sup ?? 1) + cl((same ? Math.max(on, c.hold1) : a > .12 ? c.sup ?? 1 : c.hold1) - (c.sup ?? 1), -dt / Q.fade, dt / Q.fade), 0, 1);
-    const w = need * c.sup * (same ? 1 : level) * (1 - Q.tired * (c.lazy || 0)); let sa = same ? sgn(st) * Math.max(a, abs(w)) : st + w; sa += cl(-Math.sin(e) * Q.near / v, -Q.calm / v, Q.calm / v) * h * level / lockAsk(v, G);
+    const w = need * c.sup * (same ? 1 : level) * (1 - Q.tired * (c.lazy || 0)); let sa = same ? sgn(st) * Math.max(a, abs(w)) : st + w;
     // a wall close by: the car eases off towards it
     const ex = c.v * Math.sin(e), wide = c.p.hw * Math.cos(e) + c.p.hl * abs(Math.sin(e)) * .82; for (const sd of [-1, 1]) { const room = Math.min(T.at(T.lim[sd > 0 ? 1 : 0], c.s), T.at(T.lim[sd > 0 ? 1 : 0], c.s + c.v * .15)) - wide - c.d * sd, push = Math.min(Q.push, Math.max(0, Q.stop[0] * (Q.gap - room) + Q.stop[1] * ex * sd)) / (v * v); if (!push) continue; const k = pathOf(cl(sa, -1, 1), v, G); if (st * sd > .01) sa = sd * wheelFor(Math.max(Math.min(k * sd, 0), k * sd - push * Math.max(Q.lean * on, h)), v, G); else if (st * sd > -.02) sa = wheelFor(k - sd * push * h, v, G); }
     return cl(sa, -1, 1);
